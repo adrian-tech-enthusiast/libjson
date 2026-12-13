@@ -44,7 +44,16 @@ void json_destroy(struct json *object) {
   }
   // Free the value if it's not NULL
   if (object->value != NULL) {
-    free(object->value);
+    // An object's or an array's value is the first node of its children
+    // chain, so destroy the subtree recursively; freeing the first node
+    // alone would leak every node below it.
+    if (object->type == JSON_object || object->type == JSON_array) {
+      json_destroy((struct json *)object->value);
+    } else {
+      // A string's, a number's or a boolean's value is one heap block,
+      // so free it directly.
+      free(object->value);
+    }
     object->value = NULL;
   }
   // Free the object itself.
