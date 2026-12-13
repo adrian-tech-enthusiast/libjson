@@ -10,10 +10,14 @@
  * "employee.age" and "employee.city". It then checks the lookups that must
  * return NULL instead of crashing: a NULL object, a NULL path, an empty
  * object, a path through an array ("items.0"), and a path whose segment is a
- * prefix of a key ("employee.nam"). It also checks that "employee..name"
- * finds the same node as "employee.name", empty segments being skipped. If a
- * lookup fails, returns where NULL is expected, or the node at a path does
- * not hold the expected value, an error message is printed to stderr.
+ * prefix of a key ("employee.nam"). It also checks that json_find_node_by_index
+ * returns an array's element by its position: the elements 0 and 1 of the array
+ * at "items" in {"items":[10,20]} are found, with their values, while index 2,
+ * past the last element, index -1, and index 0 of an empty array return NULL.
+ * It also checks that "employee..name" finds the same node as "employee.name",
+ * empty segments being skipped. If a lookup fails, returns where NULL is
+ * expected, or the node at a path does not hold the expected value, an error
+ * message is printed to stderr.
  *
  * @return int
  *   EXIT_SUCCESS if all tests pass, otherwise EXIT_FAILURE.
