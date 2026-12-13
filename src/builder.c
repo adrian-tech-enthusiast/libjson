@@ -106,6 +106,7 @@ struct json *json_object(const char *key, void *value) {
   }
   char *object_key = strdup(key);
   if (object_key == NULL) {
+    free(object);
     return NULL;
   }
   object->key = object_key;
@@ -125,6 +126,7 @@ struct json *json_object_string(const char *key, const char *string) {
   // Add the JSON string value.
   object->value = json_string(string);
   if (object->value == NULL) {
+    free(object->key);
     free(object);
     return NULL;
   }
@@ -143,6 +145,7 @@ struct json *json_object_number(const char *key, const double number) {
   // Add the JSON number value.
   object->value = json_number(number);
   if (object->value == NULL) {
+    free(object->key);
     free(object);
     return NULL;
   }
