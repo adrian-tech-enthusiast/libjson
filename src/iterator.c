@@ -17,10 +17,14 @@ struct json* json_find_node(struct json* object, const char* path, const char de
       free(route);
       return NULL;
    }
+   // Build the delimiter as a two-character string. strtok needs a
+   // '\0'-terminated string; passing the address of the single char would
+   // make strtok read the stack bytes that follow it as delimiters too.
+   char delimiter_string[] = {delimiter, '\0'};
    // Set the node.
    struct json* node = object;
    // Get the current key.
-   char* key = strtok(route, &delimiter);
+   char* key = strtok(route, delimiter_string);
    if (key == NULL) {
       free(route);
       return NULL;
@@ -42,7 +46,7 @@ struct json* json_find_node(struct json* object, const char* path, const char de
          return NULL;
       }
       // Move to the next path token.
-      key = strtok(NULL, &delimiter);
+      key = strtok(NULL, delimiter_string);
    }
    // Free the route.
    free(route);
