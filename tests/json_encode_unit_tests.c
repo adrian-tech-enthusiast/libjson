@@ -4,7 +4,7 @@
 #include "../include/json.h"
 #include "json_encode_unit_tests.h"
 
-int run_json_encode_compare(char *expected, char *encoded) {
+static int run_json_encode_compare(char *expected, char *encoded) {
   // Compare the encoded empty JSON string with the expected empty JSON string.
   if (strcmp(encoded, expected) != 0) {
     fprintf(stderr, "Encoded empty JSON value '%s' does not match expected empty JSON value '%s'.\n", encoded, expected);
@@ -17,7 +17,7 @@ int run_json_encode_compare(char *expected, char *encoded) {
   return EXIT_SUCCESS;
 }
 
-int run_json_encode_unit_tests_a() {
+static int run_json_encode_unit_tests_a(void) {
   // Create the following JSON object:
   // {
   //   "employee": {
@@ -56,7 +56,7 @@ int run_json_encode_unit_tests_a() {
   return result;
 }
 
-int run_json_encode_unit_tests_b() {
+static int run_json_encode_unit_tests_b(void) {
   // Create the following JSON object: {}.
   struct json *empty_json = json_empty_object();
   if (empty_json == NULL) {
@@ -83,7 +83,7 @@ int run_json_encode_unit_tests_b() {
   return result;
 }
 
-int run_json_encode_unit_tests_c() {
+static int run_json_encode_unit_tests_c(void) {
   // Create the following JSON object:
   // {
   //   "empty_property": {}
@@ -114,7 +114,7 @@ int run_json_encode_unit_tests_c() {
   return result;
 }
 
-int run_json_encode_unit_tests_d() {
+static int run_json_encode_unit_tests_d(void) {
   // Create the following JSON object:
   // [
   //   [1,2,3,4],
@@ -159,7 +159,7 @@ int run_json_encode_unit_tests_d() {
   return result;
 }
 
-int run_json_encode_unit_tests_e() {
+static int run_json_encode_unit_tests_e(void) {
   // Create the following JSON object:
   // {
   //   "name": "John",
@@ -199,7 +199,7 @@ int run_json_encode_unit_tests_e() {
 /**
  * {@inheritdoc}
  */
-int run_json_encode_unit_tests() {
+int run_json_encode_unit_tests(void) {
   if (run_json_encode_unit_tests_a() == EXIT_FAILURE) {
     return EXIT_FAILURE;
   }

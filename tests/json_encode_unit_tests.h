@@ -10,6 +10,6 @@
  * @return int
  *   EXIT_SUCCESS if the tests pass, EXIT_FAILURE otherwise.
  */
-int run_json_encode_unit_tests();
+int run_json_encode_unit_tests(void);
 
 #endif

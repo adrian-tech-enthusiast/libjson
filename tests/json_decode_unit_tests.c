@@ -10,7 +10,7 @@
  * This function finds a JSON node specified by the given path within the JSON object.
  * If the node or its value is not found, an error message is printed to stderr.
  *
- * @param const struct json *json_object
+ * @param struct json *json_object
  *   The JSON object from which to retrieve the node value.
  * @param const char *path
  *   The path to the desired JSON node, using '.' as a separator for nested nodes.
@@ -18,8 +18,8 @@
  * @return void *
  *   The pointer to the value of the JSON node, or NULL if the node or its value is not found.
  */
-static void *get_json_node_value(const struct json *json_object, const char *path) {
-  struct json *node = json_find_node((struct json *)json_object, path, '.');
+static void *get_json_node_value(struct json *json_object, const char *path) {
+  struct json *node = json_find_node(json_object, path, '.');
   if (node == NULL || node->value == NULL) {
     fprintf(stderr, "Failed to find or decode '%s' in JSON.\n", path);
     return NULL;
@@ -34,7 +34,7 @@ static void *get_json_node_value(const struct json *json_object, const char *pat
  * with the expected string value. If the values match, it prints the decoded value.
  * If they do not match, an error message is printed to stderr.
  *
- * @param const struct json *json_object
+ * @param struct json *json_object
  *   The JSON object to check against.
  * @param const char *path
  *   The path to the JSON node containing the string value.
@@ -44,7 +44,7 @@ static void *get_json_node_value(const struct json *json_object, const char *pat
  * @return int
  *   EXIT_SUCCESS if the value matches the expected, otherwise EXIT_FAILURE.
  */
-static int check_json_string(const struct json *json_object, const char *path, const char *expected_value) {
+static int check_json_string(struct json *json_object, const char *path, const char *expected_value) {
   void *raw_value = get_json_node_value(json_object, path);
   if (raw_value == NULL) {
     return EXIT_FAILURE;
@@ -65,7 +65,7 @@ static int check_json_string(const struct json *json_object, const char *path, c
  * with the expected double value. If the values match, it prints the decoded value.
  * If they do not match, an error message is printed to stderr.
  *
- * @param const struct json *json_object
+ * @param struct json *json_object
  *   The JSON object to check against.
  * @param const char *path
  *   The path to the JSON node containing the double value.
@@ -75,7 +75,7 @@ static int check_json_string(const struct json *json_object, const char *path, c
  * @return int
  *   EXIT_SUCCESS if the value matches the expected, otherwise EXIT_FAILURE.
  */
-static int check_json_double(const struct json *json_object, const char *path, double expected_value) {
+static int check_json_double(struct json *json_object, const char *path, double expected_value) {
   void *raw_value = get_json_node_value(json_object, path);
   if (raw_value == NULL) {
     return EXIT_FAILURE;
@@ -92,7 +92,7 @@ static int check_json_double(const struct json *json_object, const char *path, d
 /**
  * {@inheritdoc}
  */
-int run_json_decode_unit_tests() {
+int run_json_decode_unit_tests(void) {
   // JSON string to be decoded.
   char json_string[] = "{\"employee\":{\"name\":\"John\",\"age\":30,\"city\":\"New York\"}}";
 

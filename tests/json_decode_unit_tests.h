@@ -12,6 +12,6 @@
  * @return int
  *   EXIT_SUCCESS if all tests pass, otherwise EXIT_FAILURE.
  */
-int run_json_decode_unit_tests();
+int run_json_decode_unit_tests(void);
 
 #endif

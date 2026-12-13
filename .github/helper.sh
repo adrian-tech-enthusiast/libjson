@@ -16,6 +16,8 @@
 #   Defaults to 'native'; a caller may override it by exporting MARCH before
 #   sourcing this file (the release workflow sets 'x86-64-v2' for portable
 #   release files).
+# - FAMILY_FLAGS: The family's gcc flag set, added to every compile line below
+#   (the scripts in this folder that compile the test app use it too).
 #
 # Functions provided:
 # - get_files_to_compile: Retrieves a list of header and source files to compile.
@@ -34,6 +36,13 @@
 # keeps the old behavior; a caller that exports MARCH before sourcing this file
 # overrides it (the release workflow sets 'x86-64-v2').
 MARCH=${MARCH:-native};
+
+# The family's gcc flag set, on top of the base flags (-Wall -Werror
+# -pedantic-errors) that every compile line carries. -ffp-contract=off keeps gcc
+# from fusing a multiply and an add into one instruction (FMA), so the compiler
+# adds no difference between machines; the warnings are the family's chosen set,
+# one set for the whole family, so every library is checked the same way.
+FAMILY_FLAGS='-Wextra -Werror=return-mismatch -Werror=int-conversion -Werror=implicit-function-declaration -Werror=incompatible-pointer-types -Wconversion -Wdouble-promotion -Wformat=2 -Wformat-overflow=2 -Wformat-truncation=2 -Wwrite-strings -Wcast-qual -Wmissing-prototypes -Wmissing-declarations -Wstrict-prototypes -Wold-style-definition -Wshadow -Wnull-dereference -Wcast-align=strict -Wpointer-arith -Wundef -Wvla -Walloca -Wredundant-decls -Wjump-misses-init -Wlogical-op -Wduplicated-cond -Wduplicated-branches -Winit-self -Warray-bounds=2 -Wshift-overflow=2 -Wstringop-overflow=4 -Wbad-function-cast -Wnested-externs -ffp-contract=off';
 
 # Function to get the list of code files to compile.
 #
@@ -92,7 +101,7 @@ build_app() {
   cd "$build_path" || exit;
 
   # Compile the given files.
-  gcc -O3 -march="$MARCH" -g -fpic -save-temps -Wall -Werror -pedantic-errors -o "$app_name" $files_to_compile $dependencies;
+  gcc -O3 -march="$MARCH" -g -fpic -save-temps -Wall -Werror -pedantic-errors $FAMILY_FLAGS -o "$app_name" $files_to_compile $dependencies;
   if [ $? -ne 0 ]; then
     echo "Compile Failed!";
     exit 1;
@@ -140,7 +149,7 @@ create_libraries() {
   cd "$build_path" || exit;
 
   # Build the objects for the library.
-  gcc -O3 -shared -march="$MARCH" -g -fpic -save-temps -Wall -Werror -pedantic-errors $files_to_compile $dependencies;
+  gcc -O3 -shared -march="$MARCH" -g -fpic -save-temps -Wall -Werror -pedantic-errors $FAMILY_FLAGS $files_to_compile $dependencies;
   if [ $? -ne 0 ]; then
     echo "Compile Failed!";
     exit 1;

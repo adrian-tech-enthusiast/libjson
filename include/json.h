@@ -316,7 +316,7 @@ struct json *json_bool(const int bool_value);
  * @return struct json*
  *   Returns the JSON null instance; otherwise, NULL.
  */
-struct json *json_null();
+struct json *json_null(void);
 
 /**
  * Create a empty JSON object instance.
@@ -324,7 +324,7 @@ struct json *json_null();
  * @return struct json*
  *   Returns the JSON object instance; otherwise, NULL.
  */
-struct json *json_empty_object();
+struct json *json_empty_object(void);
 
 /**
  * Create a JSON object instance.
@@ -386,7 +386,7 @@ struct json *json_object_number_string(const char *key, const double number);
  * @return struct json*
  *   Returns the JSON array instance; otherwise, NULL.
  */
-struct json *json_array();
+struct json *json_array(void);
 
 /**
  * Add the the given child JSON element onto the container JSON.
