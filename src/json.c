@@ -1,4 +1,5 @@
 #include <stdlib.h>
+#include <string.h>
 #include "decoder.h"
 #include "encoder.h"
 #include "../include/json.h"
@@ -69,15 +70,27 @@ void json_destroy_multiple(struct json **items, int size) {
  * {@inheritdoc}
  */
 struct json *json_decode(const char *json_string) {
+  // The tokenizer takes a mutable string and stores the pointer; give it a copy
+  // of the input, so the caller's string is never written through.
+  if (json_string == NULL) {
+    return NULL;
+  }
+  char *json_string_copy = strdup(json_string);
+  if (json_string_copy == NULL) {
+    return NULL;
+  }
   // Init the String Tokenizer instance.
-  struct StringTokenizer *tokenizer = st_create((char *)json_string);
+  struct StringTokenizer *tokenizer = st_create(json_string_copy);
   if (tokenizer == NULL) {
+    free(json_string_copy);
     return NULL;
   }
   // Try to decode the JSON string.
   struct json *json_object = _decode_json(tokenizer);
   // Free the tokenizer memory.
   st_destroy(tokenizer);
+  // Free the copy of the input string.
+  free(json_string_copy);
   // Return the decoded JSON object.
   return json_object;
 }

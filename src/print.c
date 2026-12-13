@@ -1,5 +1,6 @@
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 #include <strutils.h>
 #include "print.h"
 
@@ -7,9 +8,19 @@
  * {@inheritdoc}
  */
 void json_string_print(const char* json_string) {
+   // The tokenizer takes a mutable string and stores the pointer; give it a copy
+   // of the input, so the caller's string is never written through.
+   if (json_string == NULL) {
+      return;
+   }
+   char* json_string_copy = strdup(json_string);
+   if (json_string_copy == NULL) {
+      return;
+   }
    // Init the String Tokenizer instance.
-   struct StringTokenizer *tokenizer = st_create((char*)json_string);
+   struct StringTokenizer *tokenizer = st_create(json_string_copy);
    if (tokenizer == NULL) {
+      free(json_string_copy);
       return;
    }
    // Print the JSON file without spaces.
@@ -24,6 +35,8 @@ void json_string_print(const char* json_string) {
    }
    // Free the tokenizer memory.
    st_destroy(tokenizer);
+   // Free the copy of the input string.
+   free(json_string_copy);
 }
 
 /**

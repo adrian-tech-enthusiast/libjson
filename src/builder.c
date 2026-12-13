@@ -72,21 +72,21 @@ struct json *json_bool(const int bool_value) {
 /**
  * {@inheritdoc}
  */
-struct json *json_null() {
+struct json *json_null(void) {
   return json_create(JSON_null, NULL);
 }
 
 /**
  * {@inheritdoc}
  */
-struct json *json_array() {
+struct json *json_array(void) {
   return json_create(JSON_array, NULL);
 }
 
 /**
  * {@inheritdoc}
  */
-struct json *json_empty_object() {
+struct json *json_empty_object(void) {
   return json_create(JSON_object, NULL);
 }
 
