@@ -6,8 +6,9 @@
  *
  * This function decodes a JSON string representing employee data, checks specific attributes
  * (name, age, and city) against expected values, and prints the decoded values if they match.
- * If decoding fails or any attribute does not match the expected value, appropriate error messages
- * are printed to stderr.
+ * It then decodes arrays of objects and encodes each decoded document back, checking that every
+ * document encodes back unchanged, so each object element stays apart from the next element.
+ * If decoding fails or any check fails, appropriate error messages are printed to stderr.
  *
  * @return int
  *   EXIT_SUCCESS if all tests pass, otherwise EXIT_FAILURE.

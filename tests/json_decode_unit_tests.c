@@ -90,6 +90,83 @@ static int check_json_double(struct json *json_object, const char *path, double 
 }
 
 /**
+ * Check that a decoded array keeps each of its object elements apart:
+ * decode the document, encode the result back, and compare the two.
+ *
+ * A decoded object is the chain of its members, linked through next, the
+ * same link the array elements use. An object element whose last link is
+ * merged with the element after it encodes back as different text, or as
+ * invalid JSON; the check fails when a document does not encode back
+ * unchanged. Each decoded document is destroyed at the end of its case, so
+ * the memory checks that run the tests fail the run while any node of it
+ * leaks.
+ *
+ * @return int
+ *   EXIT_SUCCESS if every document encodes back unchanged,
+ *   otherwise EXIT_FAILURE.
+ */
+static int check_decoded_arrays_keep_objects_apart(void) {
+  // Each row is a document to decode; every document must encode back
+  // unchanged, so each row is also its own expected result.
+  const char *documents[] = {
+    // An array of two one-member objects: the second object's member must
+    // not merge into the first object.
+    "[{\"a\":1},{\"b\":2}]",
+    // An object with two members followed by a number: the members must
+    // stay inside their object element, and the number must stay a
+    // separate element.
+    "[{\"a\":1,\"b\":2},3]",
+    // The array of objects as the value of an object member.
+    "{\"x\":[{\"a\":1,\"b\":2},{\"c\":3}]}",
+    // An array of a one-member and a two-member object, with string
+    // values.
+    "[{\"a\":\"x\"},{\"b\":\"y\",\"c\":\"z\"}]",
+    // An array of objects that each hold an array, with string values.
+    "[{\"a\":[\"x\",\"y\"]},{\"b\":[\"z\"]}]",
+  };
+  // The number of documents in the table.
+  const size_t document_count = sizeof(documents) / sizeof(documents[0]);
+
+  // Loop through the documents.
+  for (size_t i = 0; i < document_count; ++i) {
+    const char *document = documents[i];
+
+    // Decode the document; the decode must succeed.
+    struct json *decoded = json_decode(document);
+    if (decoded == NULL) {
+      fprintf(stderr, "Failed to decode '%s'.\n", document);
+      return EXIT_FAILURE;
+    }
+
+    // Encode the decoded document back to text.
+    char *encoded = json_encode(decoded);
+    if (encoded == NULL) {
+      fprintf(stderr, "Failed to encode the decoded '%s'.\n", document);
+      json_destroy(decoded);
+      return EXIT_FAILURE;
+    }
+
+    // The document must encode back unchanged: every object element must
+    // encode as one element of the array.
+    if (strcmp(encoded, document) != 0) {
+      fprintf(stderr, "The decoded '%s' encodes back to '%s'.\n", document, encoded);
+      free(encoded);
+      json_destroy(decoded);
+      return EXIT_FAILURE;
+    }
+
+    // Print the result.
+    printf("Decoded '%s' and encoded it back unchanged.\n", document);
+
+    // Clean up allocated memory.
+    free(encoded);
+    json_destroy(decoded);
+  }
+
+  return EXIT_SUCCESS;
+}
+
+/**
  * {@inheritdoc}
  */
 int run_json_decode_unit_tests(void) {
@@ -124,6 +201,11 @@ int run_json_decode_unit_tests(void) {
 
   // Clean up allocated memory.
   json_destroy(json_object);
+
+  // Check that a decoded array keeps each of its object elements apart.
+  if (check_decoded_arrays_keep_objects_apart() == EXIT_FAILURE) {
+    return EXIT_FAILURE;
+  }
 
   return EXIT_SUCCESS;
 }
