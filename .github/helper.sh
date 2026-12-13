@@ -11,6 +11,12 @@
 # Source this script in other bash scripts to use the provided functions:
 #   source /path/to/helper.sh;
 #
+# Variables:
+# - MARCH: CPU target passed to gcc's -march flag by the build functions below.
+#   Defaults to 'native'; a caller may override it by exporting MARCH before
+#   sourcing this file (the release workflow sets 'x86-64-v2' for portable
+#   release files).
+#
 # Functions provided:
 # - get_files_to_compile: Retrieves a list of header and source files to compile.
 # - clean_directory: Cleans up a specified directory.
@@ -21,6 +27,11 @@
 # - remove_precompiled_headers: Removes precompiled header files from a specified directory.
 # - clean_project_precompiled_headers: Cleans precompiled header files from the project directories.
 # - ensure_sudo: Ensures the script or function is run with sudo privileges.
+
+# CPU target for the -march flag used by the build functions below. The default
+# keeps the old behavior; a caller that exports MARCH before sourcing this file
+# overrides it (the release workflow sets 'x86-64-v2').
+MARCH=${MARCH:-native};
 
 # Function to get the list of code files to compile.
 #
@@ -79,7 +90,7 @@ build_app() {
   cd "$build_path" || exit;
 
   # Compile the given files.
-  gcc -O3 -march=native -g -fpic -save-temps -Wall -Werror -pedantic-errors -o "$app_name" $files_to_compile $dependencies;
+  gcc -O3 -march="$MARCH" -g -fpic -save-temps -Wall -Werror -pedantic-errors -o "$app_name" $files_to_compile $dependencies;
   if [ $? -ne 0 ]; then
     echo "Compile Failed!";
     exit 1;
@@ -127,7 +138,7 @@ create_libraries() {
   cd "$build_path" || exit;
 
   # Build the objects for the library.
-  gcc -O3 -shared -march=native -g -fpic -save-temps -Wall -Werror -pedantic-errors $files_to_compile $dependencies;
+  gcc -O3 -shared -march="$MARCH" -g -fpic -save-temps -Wall -Werror -pedantic-errors $files_to_compile $dependencies;
   if [ $? -ne 0 ]; then
     echo "Compile Failed!";
     exit 1;
