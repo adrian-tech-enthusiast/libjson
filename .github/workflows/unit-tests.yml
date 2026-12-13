@@ -32,3 +32,59 @@ jobs:
       - name: Build and run Unit Testing
         run: |
           .github/build.sh
+
+  sanitizers:
+    name: Run Unit Testing under the sanitizers
+    runs-on: ubuntu-latest
+    env:
+      MARCH: x86-64-v2
+    steps:
+      - name: Set ownership
+        run: |
+          chown -R $(id -u):$(id -g) $PWD
+
+      - name: Checkout Repo
+        uses: actions/checkout@v4
+
+      - name: Build and run Unit Testing under the sanitizers
+        run: |
+          .github/sanitizer.sh
+
+  valgrind:
+    name: Run Unit Testing under Valgrind
+    runs-on: ubuntu-latest
+    env:
+      MARCH: x86-64-v2
+    steps:
+      - name: Set ownership
+        run: |
+          chown -R $(id -u):$(id -g) $PWD
+
+      - name: Checkout Repo
+        uses: actions/checkout@v4
+
+      - name: Install Valgrind
+        run: |
+          sudo apt-get update;
+          sudo apt-get install -y valgrind;
+
+      - name: Build and run Unit Testing under Valgrind
+        run: |
+          .github/valgrind.sh
+
+  analyzer:
+    name: Run the static analyzer
+    runs-on: ubuntu-latest
+    env:
+      MARCH: x86-64-v2
+    steps:
+      - name: Set ownership
+        run: |
+          chown -R $(id -u):$(id -g) $PWD
+
+      - name: Checkout Repo
+        uses: actions/checkout@v4
+
+      - name: Build with the static analyzer
+        run: |
+          .github/analyzer.sh

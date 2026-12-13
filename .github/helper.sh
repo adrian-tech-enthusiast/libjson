@@ -22,6 +22,8 @@
 # - clean_directory: Cleans up a specified directory.
 # - build_app: Builds the main application executable.
 # - create_libraries: Creates shared and static libraries from source files.
+# - build_dependency_library: Builds a dependency from its source at a pinned tag
+#   into a local prefix, without sudo.
 # - install_library_from_local: Installs shared libraries and header files locally from local source code.
 # - install_library_from_remote: Installs shared libraries and header files from a remote GitHub repository.
 # - remove_precompiled_headers: Removes precompiled header files from a specified directory.
@@ -163,6 +165,65 @@ create_libraries() {
 
   # Go back to where we were before.
   cd "$current_path" || exit;
+}
+
+# Function to build a dependency library from its source, into a local prefix.
+#
+# The CI memory jobs build the dependencies from source so that their checks see
+# inside them, and without sudo, which the system-wide install scripts need. The
+# function clones the dependency repository at its pinned tag, builds its sources
+# into one shared library, and copies its public headers into the prefix.
+#
+# Arguments:
+#   $1 - Name of the dependency repository (e.g. "libstr").
+#   $2 - Tag to build (e.g. "v1.1.0").
+#   $3 - Directory to clone the source into (it must not exist yet).
+#   $4 - Prefix directory; the library goes in "$prefix/lib" and the headers in
+#        "$prefix/include".
+#   $5 - Extra compiler flags (e.g. the sanitizer flags); may be empty.
+#
+# Usage:
+#   build_dependency_library "libstr" "v1.1.0" "$DEPS_PATH/libstr" "$PREFIX_PATH" "";
+build_dependency_library() {
+  # Get arguments.
+  local repo_name=$1;
+  local repo_tag=$2;
+  local clone_path=$3;
+  local prefix_path=$4;
+  local extra_flags=$5;
+  local repo_url="https://github.com/adrian-tech-enthusiast/$repo_name.git";
+
+  # Clone the repository at the pinned tag.
+  git clone --depth 1 --branch "$repo_tag" "$repo_url" "$clone_path";
+  if [ $? -ne 0 ]; then
+    echo "Clone Failed! Could not clone $repo_name at $repo_tag.";
+    exit 1;
+  fi;
+
+  # Create the prefix directories for the library and the headers.
+  mkdir -p "$prefix_path/lib" "$prefix_path/include";
+  if [ $? -ne 0 ]; then
+    echo "Build Failed! Could not create the prefix directories in $prefix_path.";
+    exit 1;
+  fi;
+
+  # Get the dependency source files.
+  local source_files=$(find "$clone_path/src" -maxdepth 1 -type f -name "*.c" | sort);
+
+  # Build the shared library with the extra flags.
+  gcc -O3 -march="$MARCH" -g -fpic -shared $extra_flags -Wl,-soname,$repo_name.so -o "$prefix_path/lib/$repo_name.so" $source_files;
+  if [ $? -ne 0 ]; then
+    echo "Compile Failed! Could not build $repo_name.";
+    exit 1;
+  fi;
+
+  # Copy the public headers into the prefix.
+  local header_files=$(find "$clone_path/include" -maxdepth 1 -type f -name "*.h" | sort);
+  cp $header_files "$prefix_path/include/";
+  if [ $? -ne 0 ]; then
+    echo "Install Failed! Could not copy the $repo_name headers.";
+    exit 1;
+  fi;
 }
 
 # Function to ensure the script is run with sudo.
