@@ -34,7 +34,7 @@ void json_object_print(struct json* object) {
    char* json_string = json_encode(object);
    if (json_string == NULL) {
       printf("Failed to encode JSON.\n");
-      return NULL;
+      return;
    }
    // Print the JSON string.
    printf("Encode JSON: ");
