@@ -140,8 +140,13 @@ struct json *json_find_node(struct json *object, const char *path, const char de
 /**
  * Find node by index in the given JSON object.
  *
+ * When the node is an array, the element at the given index is found,
+ * counting from 0; a negative index, or one past the last element, finds
+ * nothing. On any other node, the object member whose key is the index's
+ * digits is found.
+ *
  * @param struct json* object
- *   The JSON object to search.
+ *   The JSON object or array to search.
  * @param const int index
  *   The index to search.
  *

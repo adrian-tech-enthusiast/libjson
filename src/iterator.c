@@ -94,19 +94,45 @@ struct json *json_find_node(struct json *object, const char *path, const char de
 /**
  * {@inheritdoc}
  */
-struct json* json_find_node_by_index(struct json* object, const int index) {
-   // JSON require all the index to be strings.
-   char* path = itos(index);
-   if (path == NULL) {
+struct json *json_find_node_by_index(struct json *object, const int index) {
+  // Check the incoming pointer; a NULL object finds nothing.
+  if (object == NULL) {
+    return NULL;
+  }
+  // An array's element is reached by its position: walk the elements,
+  // counting from 0, and return the one at the index.
+  if (object->type == JSON_array) {
+    // A negative index finds nothing.
+    if (index < 0) {
       return NULL;
-   }
-   // Find the node.
-   struct json* node = json_find_node(object, path, '.');
-   // Free the memory.
-   free(path);
-   path = NULL;
-   // Return the JSON node.
-   return node;
+    }
+    // Set the element being checked to the array's first element.
+    struct json *element = (struct json *)object->value;
+    // Set the position of the element being checked, counting from 0.
+    int position = 0;
+    // Walk the elements up to the given index; an index past the last
+    // element ends the walk on NULL.
+    while (element != NULL && position < index) {
+      element = element->next;
+      position = position + 1;
+    }
+    // Return the element at the index, or NULL when the array is empty or
+    // the index is past its last element.
+    return element;
+  }
+  // JSON requires all the keys to be strings, so on any other node the index
+  // is turned into a string and looked up as a key.
+  char *path = itos(index);
+  if (path == NULL) {
+    return NULL;
+  }
+  // Find the node.
+  struct json *node = json_find_node(object, path, '.');
+  // Free the memory.
+  free(path);
+  path = NULL;
+  // Return the JSON node.
+  return node;
 }
 
 /**
