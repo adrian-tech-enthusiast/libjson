@@ -139,6 +139,22 @@ struct json *_decode_json_array(struct StringTokenizer *tokenizer) {
     if (current == NULL) {
       return NULL;
     }
+    // A decoded object is the chain of its members, linked through next,
+    // the same link the array elements use. Wrap the chain in one node
+    // without a key, the form json_empty_object() and json_push() build,
+    // so the array's chain never touches the members. Only an object
+    // member carries a key: json_create sets every node's key to NULL,
+    // and only _decode_json_object assigns one.
+    if (current->key != NULL) {
+      struct json *object_element = json_create(JSON_object, current);
+      if (object_element == NULL) {
+        // Free the element just decoded and the elements decoded so far.
+        json_destroy(current);
+        json_destroy(head);
+        return NULL;
+      }
+      current = object_element;
+    }
     // Get the next valid token.
     st_next_token(tokenizer);
     token = st_current_token(tokenizer);
