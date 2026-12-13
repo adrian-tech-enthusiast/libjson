@@ -2,18 +2,20 @@
 #define MALLOC_WRAPPER_H
 
 /**
- * Reset the malloc call counter and stop failing calls.
+ * Reset the call counter and stop failing calls.
  *
- * The wrapper (tests/malloc_wrapper.c) counts every malloc call since the
- * last reset and fails one of them on request, so a test can run each
- * allocation failure path of a function in turn. These functions exist only
- * in a build that defines JSON_TEST_MALLOC_WRAPPER and links the test app
- * with -Wl,--wrap=malloc; every other build compiles the wrapper away.
+ * The wrapper (tests/malloc_wrapper.c) counts every allocation call of the
+ * test app since the last reset — malloc and strdup calls together — and
+ * fails one of them on request, so a test can run each allocation failure
+ * path of a function in turn. These functions exist only in a build that
+ * defines JSON_TEST_MALLOC_WRAPPER and links the test app with
+ * -Wl,--wrap=malloc and -Wl,--wrap=strdup; every other build compiles the
+ * wrapper away.
  */
 void malloc_wrapper_reset(void);
 
 /**
- * Fail the call_number-th malloc call since the last reset.
+ * Fail the call_number-th allocation call since the last reset.
  *
  * @param int call_number
  *   The 1-based number of the call to fail; 0 fails no call.
@@ -21,7 +23,7 @@ void malloc_wrapper_reset(void);
 void malloc_wrapper_fail_call_number(int call_number);
 
 /**
- * The number of malloc calls seen since the last reset.
+ * The number of allocation calls seen since the last reset.
  *
  * @return int
  *   The number of calls the wrapper has seen.
