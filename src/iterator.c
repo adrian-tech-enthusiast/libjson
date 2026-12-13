@@ -4,54 +4,91 @@
 #include "../include/json.h"
 
 /**
+ * Check whether a node's key equals a path segment.
+ *
+ * A node without a key (an array, one of its elements, an empty object)
+ * never equals a segment. A key equals a segment only when it has the
+ * segment's length and characters.
+ *
+ * @param const char *key
+ *   The node's key, or NULL when the node has no key.
+ * @param const char *segment
+ *   The first character of the path segment.
+ * @param size_t segment_length
+ *   The length of the path segment.
+ *
+ * @return int
+ *   1 when the key equals the segment, otherwise 0.
+ */
+static int key_matches_segment(const char *key, const char *segment, size_t segment_length) {
+  // A node without a key never matches a path segment.
+  if (key == NULL) {
+    return 0;
+  }
+  // The key must have the segment's length.
+  if (strlen(key) != segment_length) {
+    return 0;
+  }
+  // The key must have the segment's characters.
+  return strncmp(key, segment, segment_length) == 0;
+}
+
+/**
  * {@inheritdoc}
  */
-struct json* json_find_node(struct json* object, const char* path, const char delimiter) {
-   // Clone the path.
-   char* route = strdup(path);
-   if (route == NULL) {
+struct json *json_find_node(struct json *object, const char *path, const char delimiter) {
+  // Check the incoming pointers; a NULL object or path finds nothing.
+  if (object == NULL || path == NULL) {
+    return NULL;
+  }
+  // Build the delimiter as a two-character string; strcspn takes a
+  // '\0'-terminated string of delimiters.
+  char delimiter_string[] = {delimiter, '\0'};
+  // Set the node being searched.
+  struct json *node = object;
+  // Set the cursor to the start of the path.
+  const char *cursor = path;
+  // Remember whether any segment matched a key, so that a path with no
+  // segments returns NULL, as strtok's version did.
+  int matched_any_segment = 0;
+  // Walk the path one segment at a time, without copying or writing it.
+  while (*cursor != '\0') {
+    // Measure the segment that starts at the cursor.
+    size_t segment_length = strcspn(cursor, delimiter_string);
+    const char *segment = cursor;
+    // Move the cursor past the segment and past the delimiter that follows it.
+    cursor = cursor + segment_length;
+    if (*cursor != '\0') {
+      cursor = cursor + 1;
+    }
+    // Skip empty segments, as strtok skipped them.
+    if (segment_length == 0) {
+      continue;
+    }
+    // Find the sibling whose key equals the segment. A node without a key
+    // never matches, so the search moves on to its next sibling.
+    while (node != NULL && key_matches_segment(node->key, segment, segment_length) == 0) {
+      node = node->next;
+    }
+    // Check if the segment was found.
+    if (node == NULL) {
+      // The given path does not exist in the JSON object.
       return NULL;
-   }
-   // Validates the object type.
-   if (object->type != JSON_object) {
-      free(route);
+    }
+    // Set the node to its value; the path descends into the value.
+    node = (struct json *)node->value;
+    if (node == NULL) {
       return NULL;
-   }
-   // Build the delimiter as a two-character string. strtok needs a
-   // '\0'-terminated string; passing the address of the single char would
-   // make strtok read the stack bytes that follow it as delimiters too.
-   char delimiter_string[] = {delimiter, '\0'};
-   // Set the node.
-   struct json* node = object;
-   // Get the current key.
-   char* key = strtok(route, delimiter_string);
-   if (key == NULL) {
-      free(route);
-      return NULL;
-   }
-   // Find the object with the target key.
-   while (key != NULL) {
-      // Check if the current object has the target key.
-      while (node != NULL && strcmp(node->key, key) != 0) {
-         node = node->next;
-      }
-      // Set the cursor to the node value.
-      if (node != NULL) {
-         node = (struct json*)node->value;
-      }
-      // Check if the key was found.
-      if (node == NULL) {
-         // The given path does not exist in the JSON object.
-         free(route);
-         return NULL;
-      }
-      // Move to the next path token.
-      key = strtok(NULL, delimiter_string);
-   }
-   // Free the route.
-   free(route);
-   // Return the target node.
-   return node;
+    }
+    // Remember that a segment matched.
+    matched_any_segment = 1;
+  }
+  // A path with no segments finds nothing, as strtok's version did.
+  if (matched_any_segment == 0) {
+    return NULL;
+  }
+  // Return the target node.
+  return node;
 }
 
 /**
