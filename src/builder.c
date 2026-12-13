@@ -27,6 +27,9 @@ struct json *json_number(const double number) {
   // Build the JSON double instance.
   size_t size = sizeof(double);
   double *value = (double *)malloc(size);
+  if (value == NULL) {
+    return NULL;
+  }
   *value = number;
   struct json *object = json_create(JSON_number, value);
   if (object == NULL) {
@@ -60,6 +63,9 @@ struct json *json_number_string(const double number) {
 struct json *json_bool(const int bool_value) {
   // Build the JSON boolean instance.
   int *value = (int *)malloc(sizeof(int));
+  if (value == NULL) {
+    return NULL;
+  }
   *value = bool_value;
   struct json *object = json_create(JSON_boolean, value);
   if (object == NULL) {
