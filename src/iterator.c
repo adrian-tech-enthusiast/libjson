@@ -65,6 +65,15 @@ struct json *json_find_node(struct json *object, const char *path, const char de
     if (segment_length == 0) {
       continue;
     }
+    // An object built with json_empty_object() and json_push(), and an
+    // object element of a decoded array, is one node without a key whose
+    // value is the chain of its members, the form the encoder already reads.
+    // Search the members instead, so a built object behaves like a decoded
+    // one; an empty object has no members, so its value is NULL and the
+    // search below finds nothing.
+    if (node != NULL && node->key == NULL && node->type == JSON_object) {
+      node = (struct json *)node->value;
+    }
     // Find the sibling whose key equals the segment. A node without a key
     // never matches, so the search moves on to its next sibling.
     while (node != NULL && key_matches_segment(node->key, segment, segment_length) == 0) {

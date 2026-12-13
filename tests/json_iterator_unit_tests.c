@@ -393,7 +393,7 @@ int run_json_iterator_unit_tests(void) {
     return EXIT_FAILURE;
   }
 
-  // An empty object has no key, so no path segment matches in it.
+  // An empty object has no members, so no path finds a node in it.
   struct json *empty_object = json_empty_object();
   if (empty_object == NULL) {
     fprintf(stderr, "Failed to create an empty JSON object.\n");
