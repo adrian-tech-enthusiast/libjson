@@ -81,6 +81,34 @@ static int check_number_at_path(struct json *object, const char *path, double ex
 }
 
 /**
+ * Check that a json_find_node lookup finds no node and returns NULL.
+ *
+ * This function runs the lookup of the given path and checks that it returns
+ * NULL. A NULL object, a NULL path, a path that reaches an array or an empty
+ * object, and a path whose segment is not one of the keys must all return NULL.
+ *
+ * @param struct json *object
+ *   The JSON object to search, which may be NULL.
+ * @param const char *path
+ *   The path to search for, which may be NULL.
+ * @param const char *description
+ *   What the lookup is, for the error message; the path itself may be NULL, so
+ *   it is not printed.
+ *
+ * @return int
+ *   EXIT_SUCCESS if the lookup returns NULL, otherwise EXIT_FAILURE.
+ */
+static int check_not_found_at_path(struct json *object, const char *path, const char *description) {
+  // Run the lookup; it must return NULL.
+  struct json *node = json_find_node(object, path, '.');
+  if (node != NULL) {
+    fprintf(stderr, "%s did not return NULL.\n", description);
+    return EXIT_FAILURE;
+  }
+  return EXIT_SUCCESS;
+}
+
+/**
  * {@inheritdoc}
  */
 int run_json_iterator_unit_tests(void) {
@@ -116,6 +144,60 @@ int run_json_iterator_unit_tests(void) {
     return EXIT_FAILURE;
   }
   if (check_string_at_path(employee, "employee.city", "New York") == EXIT_FAILURE) {
+    json_destroy(employee);
+    return EXIT_FAILURE;
+  }
+
+  // A NULL object and a NULL path return NULL instead of crashing.
+  if (check_not_found_at_path(NULL, "a", "The lookup in a NULL object") == EXIT_FAILURE) {
+    json_destroy(employee);
+    return EXIT_FAILURE;
+  }
+  if (check_not_found_at_path(employee, NULL, "The lookup of a NULL path") == EXIT_FAILURE) {
+    json_destroy(employee);
+    return EXIT_FAILURE;
+  }
+
+  // An empty object has no key, so no path segment matches in it.
+  struct json *empty_object = json_empty_object();
+  if (empty_object == NULL) {
+    fprintf(stderr, "Failed to create an empty JSON object.\n");
+    json_destroy(employee);
+    return EXIT_FAILURE;
+  }
+  if (check_not_found_at_path(empty_object, "a", "The lookup in an empty object") == EXIT_FAILURE) {
+    json_destroy(empty_object);
+    json_destroy(employee);
+    return EXIT_FAILURE;
+  }
+  json_destroy(empty_object);
+
+  // A decoded object whose "items" key holds an array: a path segment cannot
+  // reach an array's element, so the lookup returns NULL instead of reading a
+  // node without a key.
+  struct json *decoded = json_decode("{\"items\":[10]}");
+  if (decoded == NULL) {
+    fprintf(stderr, "Failed to decode the JSON object.\n");
+    json_destroy(employee);
+    return EXIT_FAILURE;
+  }
+  if (check_not_found_at_path(decoded, "items.0", "The lookup of 'items.0' through an array") == EXIT_FAILURE) {
+    json_destroy(decoded);
+    json_destroy(employee);
+    return EXIT_FAILURE;
+  }
+  json_destroy(decoded);
+
+  // Empty segments are skipped, so "employee..name" finds the same node as
+  // "employee.name".
+  if (check_string_at_path(employee, "employee..name", "John") == EXIT_FAILURE) {
+    json_destroy(employee);
+    return EXIT_FAILURE;
+  }
+
+  // A segment that is a prefix of a key finds nothing: the key must have the
+  // segment's length and characters.
+  if (check_not_found_at_path(employee, "employee.nam", "The lookup of a key prefix") == EXIT_FAILURE) {
     json_destroy(employee);
     return EXIT_FAILURE;
   }
