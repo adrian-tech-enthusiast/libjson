@@ -33,31 +33,39 @@ void json_destroy(struct json *object) {
     // Uninitialized JSON object.
     return;
   }
-  // Recursively destroy the next object in the chain.
-  if (object->next != NULL) {
-    json_destroy(object->next);
-  }
-  // Free the key if it's not NULL
-  if (object->key != NULL) {
-    free(object->key);
-    object->key = NULL;
-  }
-  // Free the value if it's not NULL
-  if (object->value != NULL) {
-    // An object's or an array's value is the first node of its children
-    // chain, so destroy the subtree recursively; freeing the first node
-    // alone would leak every node below it.
-    if (object->type == JSON_object || object->type == JSON_array) {
-      json_destroy((struct json *)object->value);
-    } else {
-      // A string's, a number's or a boolean's value is one heap block,
-      // so free it directly.
-      free(object->value);
+  // Walk the object and its following siblings with a loop: a recursive
+  // call per sibling would take one stack frame per element of the chain,
+  // and a long chain, an array of a million elements for example, would
+  // overflow the stack.
+  struct json *current = object;
+  while (current != NULL) {
+    // Keep the following sibling before freeing this node.
+    struct json *next_sibling = current->next;
+    // Free the key if it's not NULL
+    if (current->key != NULL) {
+      free(current->key);
+      current->key = NULL;
     }
-    object->value = NULL;
+    // Free the value if it's not NULL
+    if (current->value != NULL) {
+      // An object's or an array's value is the first node of its children
+      // chain, so destroy the subtree recursively; freeing the first node
+      // alone would leak every node below it. This recursion follows the
+      // nesting depth, which stays small; the sibling walk is the loop.
+      if (current->type == JSON_object || current->type == JSON_array) {
+        json_destroy((struct json *)current->value);
+      } else {
+        // A string's, a number's or a boolean's value is one heap block,
+        // so free it directly.
+        free(current->value);
+      }
+      current->value = NULL;
+    }
+    // Free the object itself.
+    free(current);
+    // Move to the following sibling.
+    current = next_sibling;
   }
-  // Free the object itself.
-  free(object);
 }
 
 /**
