@@ -109,6 +109,71 @@ static int check_not_found_at_path(struct json *object, const char *path, const 
 }
 
 /**
+ * Check the element json_find_node_by_index returns for an array's index.
+ *
+ * This function finds the element at the given index and checks that it is
+ * a JSON number holding the expected value.
+ *
+ * @param struct json *array
+ *   The JSON array to search.
+ * @param const int index
+ *   The index of the desired element, counting from 0.
+ * @param double expected_value
+ *   The expected number value of the element at the index.
+ *
+ * @return int
+ *   EXIT_SUCCESS if the element is found and holds the expected value, otherwise EXIT_FAILURE.
+ */
+static int check_element_at_index(struct json *array, const int index, double expected_value) {
+  // Find the element at the index.
+  struct json *node = json_find_node_by_index(array, index);
+  if (node == NULL) {
+    fprintf(stderr, "Failed to find the element at index %d in the JSON array.\n", index);
+    return EXIT_FAILURE;
+  }
+  // Check that the element is a JSON number.
+  if (node->type != JSON_number || node->value == NULL) {
+    fprintf(stderr, "The element at index %d is not a JSON number.\n", index);
+    return EXIT_FAILURE;
+  }
+  // Check the number value.
+  double value = *(double *)node->value;
+  if (value != expected_value) {
+    fprintf(stderr, "The value '%lf' at index %d does not match expected value '%lf'.\n", value, index, expected_value);
+    return EXIT_FAILURE;
+  }
+  printf("Found element at index %d: %lf.\n", index, value);
+  return EXIT_SUCCESS;
+}
+
+/**
+ * Check that a json_find_node_by_index lookup finds no element and returns NULL.
+ *
+ * This function runs the lookup of the given index and checks that it returns
+ * NULL. An index past the last element, a negative index, and index 0 of an
+ * empty array must all return NULL.
+ *
+ * @param struct json *object
+ *   The JSON array to search.
+ * @param const int index
+ *   The index to search for.
+ * @param const char *description
+ *   What the lookup is, for the error message.
+ *
+ * @return int
+ *   EXIT_SUCCESS if the lookup returns NULL, otherwise EXIT_FAILURE.
+ */
+static int check_not_found_at_index(struct json *object, const int index, const char *description) {
+  // Run the lookup; it must return NULL.
+  struct json *node = json_find_node_by_index(object, index);
+  if (node != NULL) {
+    fprintf(stderr, "%s did not return NULL.\n", description);
+    return EXIT_FAILURE;
+  }
+  return EXIT_SUCCESS;
+}
+
+/**
  * {@inheritdoc}
  */
 int run_json_iterator_unit_tests(void) {
@@ -187,6 +252,61 @@ int run_json_iterator_unit_tests(void) {
     return EXIT_FAILURE;
   }
   json_destroy(decoded);
+
+  // An array's element, reached by its index instead of a path: decode an
+  // object whose "items" key holds [10,20], take the array with
+  // json_get_array, and find its elements 0 and 1, with their values.
+  struct json *decoded_with_array = json_decode("{\"items\":[10,20]}");
+  if (decoded_with_array == NULL) {
+    fprintf(stderr, "Failed to decode the JSON object with an array.\n");
+    json_destroy(employee);
+    return EXIT_FAILURE;
+  }
+  struct json *items = json_get_array(decoded_with_array, "items");
+  if (items == NULL) {
+    fprintf(stderr, "Failed to find the array at 'items'.\n");
+    json_destroy(decoded_with_array);
+    json_destroy(employee);
+    return EXIT_FAILURE;
+  }
+  if (check_element_at_index(items, 0, 10.0) == EXIT_FAILURE) {
+    json_destroy(decoded_with_array);
+    json_destroy(employee);
+    return EXIT_FAILURE;
+  }
+  if (check_element_at_index(items, 1, 20.0) == EXIT_FAILURE) {
+    json_destroy(decoded_with_array);
+    json_destroy(employee);
+    return EXIT_FAILURE;
+  }
+  // An index past the last element finds nothing.
+  if (check_not_found_at_index(items, 2, "The lookup of index 2, past the last element") == EXIT_FAILURE) {
+    json_destroy(decoded_with_array);
+    json_destroy(employee);
+    return EXIT_FAILURE;
+  }
+  // A negative index finds nothing.
+  if (check_not_found_at_index(items, -1, "The lookup of the negative index -1") == EXIT_FAILURE) {
+    json_destroy(decoded_with_array);
+    json_destroy(employee);
+    return EXIT_FAILURE;
+  }
+  json_destroy(decoded_with_array);
+
+  // Index 0 of an empty array finds nothing. The decoder cannot decode an
+  // empty array, so the empty array is built with json_array().
+  struct json *empty_array = json_array();
+  if (empty_array == NULL) {
+    fprintf(stderr, "Failed to create an empty JSON array.\n");
+    json_destroy(employee);
+    return EXIT_FAILURE;
+  }
+  if (check_not_found_at_index(empty_array, 0, "The lookup of index 0 in an empty array") == EXIT_FAILURE) {
+    json_destroy(empty_array);
+    json_destroy(employee);
+    return EXIT_FAILURE;
+  }
+  json_destroy(empty_array);
 
   // Empty segments are skipped, so "employee..name" finds the same node as
   // "employee.name".
