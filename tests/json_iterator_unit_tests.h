@@ -7,9 +7,13 @@
  * This function builds a nested JSON object with the builder functions, then
  * checks that json_find_node finds the node at each nested path: it verifies
  * the type and the value of the node found for the paths "employee.name",
- * "employee.age" and "employee.city". If a lookup fails or the node at a
- * path does not hold the expected value, an error message is printed to
- * stderr.
+ * "employee.age" and "employee.city". It then checks the lookups that must
+ * return NULL instead of crashing: a NULL object, a NULL path, an empty
+ * object, a path through an array ("items.0"), and a path whose segment is a
+ * prefix of a key ("employee.nam"). It also checks that "employee..name"
+ * finds the same node as "employee.name", empty segments being skipped. If a
+ * lookup fails, returns where NULL is expected, or the node at a path does
+ * not hold the expected value, an error message is printed to stderr.
  *
  * @return int
  *   EXIT_SUCCESS if all tests pass, otherwise EXIT_FAILURE.
