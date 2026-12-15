@@ -12,7 +12,7 @@
  *   The filepath with the JSON content.
  *
  * @return int
- *   Returns 1 when the the JSON file was saved, otherwise 0.
+ *   Returns 0 when the JSON file was saved, otherwise 1.
  */
 int json_save(struct json* json_object, const char* filepath);
 
