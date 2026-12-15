@@ -125,6 +125,11 @@ void json_destroy_multiple(struct json **items, int size);
 /**
  * Find node in the given JSON object.
  *
+ * An object built with json_empty_object() and json_push(), and an object
+ * element of a decoded array, is one node without a key whose value is the
+ * chain of its members: the search looks for each segment in that chain, so
+ * both behave like a decoded object.
+ *
  * @param struct json* object
  *   The JSON object to search.
  * @param const char* path

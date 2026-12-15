@@ -174,6 +174,176 @@ static int check_not_found_at_index(struct json *object, const int index, const 
 }
 
 /**
+ * Check that a built object and its decoded version find the same nodes.
+ *
+ * This function builds the document {"employee":{"name":"John","age":30,
+ * "city":"New York"}} with json_empty_object() and json_push, so every object
+ * is one node without a key whose value is the chain of its members, and
+ * decodes the same document from text. Both must find the same nodes for
+ * every path: the paths through the built document, the paths into the built
+ * employee object itself (the issue's reproduction), and the same paths in
+ * the decoded document.
+ *
+ * @return int
+ *   EXIT_SUCCESS if both find the same nodes for every path,
+ *   otherwise EXIT_FAILURE.
+ */
+static int check_built_and_decoded_find_same_nodes(void) {
+  // Build the employee object used by the encode tests:
+  // {
+  //   "name": "John",
+  //   "age": 30,
+  //   "city": "New York"
+  // }
+  // Every object is one node without a key (json_empty_object), and json_push
+  // builds its members as the chain in the node's value.
+  struct json *employee = json_empty_object();
+  if (employee == NULL) {
+    fprintf(stderr, "Failed to create the built employee object.\n");
+    return EXIT_FAILURE;
+  }
+  json_push(employee, json_object_string("name", "John"));
+  json_push(employee, json_object_number("age", 30));
+  json_push(employee, json_object_string("city", "New York"));
+  // Build the document: {"employee": <the built employee object>}. The built
+  // document owns the employee object, its member's value, so destroying it
+  // destroys the employee object too.
+  struct json *built = json_empty_object();
+  if (built == NULL) {
+    fprintf(stderr, "Failed to create the built document.\n");
+    json_destroy(employee);
+    return EXIT_FAILURE;
+  }
+  json_push(built, json_object("employee", employee));
+
+  // Decode the same document from text.
+  struct json *decoded = json_decode("{\"employee\":{\"name\":\"John\",\"age\":30,\"city\":\"New York\"}}");
+  if (decoded == NULL) {
+    fprintf(stderr, "Failed to decode the built document's text.\n");
+    json_destroy(built);
+    return EXIT_FAILURE;
+  }
+
+  // The built document finds the nodes of the decoded one: the same type and
+  // the same value at each path through "employee".
+  if (check_string_at_path(built, "employee.name", "John") == EXIT_FAILURE) {
+    json_destroy(decoded);
+    json_destroy(built);
+    return EXIT_FAILURE;
+  }
+  if (check_number_at_path(built, "employee.age", 30.0) == EXIT_FAILURE) {
+    json_destroy(decoded);
+    json_destroy(built);
+    return EXIT_FAILURE;
+  }
+  if (check_string_at_path(built, "employee.city", "New York") == EXIT_FAILURE) {
+    json_destroy(decoded);
+    json_destroy(built);
+    return EXIT_FAILURE;
+  }
+
+  // The built employee object, one node without a key, finds its own members:
+  // the issue's reproduction, where the lookup returned NULL.
+  if (check_string_at_path(employee, "name", "John") == EXIT_FAILURE) {
+    json_destroy(decoded);
+    json_destroy(built);
+    return EXIT_FAILURE;
+  }
+  if (check_number_at_path(employee, "age", 30.0) == EXIT_FAILURE) {
+    json_destroy(decoded);
+    json_destroy(built);
+    return EXIT_FAILURE;
+  }
+  if (check_string_at_path(employee, "city", "New York") == EXIT_FAILURE) {
+    json_destroy(decoded);
+    json_destroy(built);
+    return EXIT_FAILURE;
+  }
+
+  // The decoded document finds the same nodes for the same paths.
+  if (check_string_at_path(decoded, "employee.name", "John") == EXIT_FAILURE) {
+    json_destroy(decoded);
+    json_destroy(built);
+    return EXIT_FAILURE;
+  }
+  if (check_number_at_path(decoded, "employee.age", 30.0) == EXIT_FAILURE) {
+    json_destroy(decoded);
+    json_destroy(built);
+    return EXIT_FAILURE;
+  }
+  if (check_string_at_path(decoded, "employee.city", "New York") == EXIT_FAILURE) {
+    json_destroy(decoded);
+    json_destroy(built);
+    return EXIT_FAILURE;
+  }
+
+  // Clean up allocated memory.
+  json_destroy(decoded);
+  json_destroy(built);
+
+  return EXIT_SUCCESS;
+}
+
+/**
+ * Check that the members of an array's object element are found.
+ *
+ * The decoder keeps each object element of an array in one node without a
+ * key (#37), the form json_empty_object() and json_push build. This function
+ * decodes an array of two objects, takes each element with
+ * json_find_node_by_index, and finds the member of each: "a" in the first
+ * element and "b" in the second; the member of the other element is not found
+ * in it.
+ *
+ * @return int
+ *   EXIT_SUCCESS if every element's member is found in that element,
+ *   otherwise EXIT_FAILURE.
+ */
+static int check_object_element_members_are_found(void) {
+  // Decode an array of two objects: the first holds "a", the second "b".
+  struct json *decoded_array = json_decode("[{\"a\":\"x\"},{\"b\":2}]");
+  if (decoded_array == NULL) {
+    fprintf(stderr, "Failed to decode the JSON array of objects.\n");
+    return EXIT_FAILURE;
+  }
+
+  // The first element, the node without a key whose value is the chain of
+  // its members: the search must find "a" in it.
+  struct json *first_element = json_find_node_by_index(decoded_array, 0);
+  if (first_element == NULL) {
+    fprintf(stderr, "Failed to find the first element of the JSON array.\n");
+    json_destroy(decoded_array);
+    return EXIT_FAILURE;
+  }
+  if (check_string_at_path(first_element, "a", "x") == EXIT_FAILURE) {
+    json_destroy(decoded_array);
+    return EXIT_FAILURE;
+  }
+  // "b" is the second element's member: the search must not find it in the
+  // first element.
+  if (check_not_found_at_path(first_element, "b", "The lookup of 'b' in the first element") == EXIT_FAILURE) {
+    json_destroy(decoded_array);
+    return EXIT_FAILURE;
+  }
+
+  // The second element finds its own member, with its value.
+  struct json *second_element = json_find_node_by_index(decoded_array, 1);
+  if (second_element == NULL) {
+    fprintf(stderr, "Failed to find the second element of the JSON array.\n");
+    json_destroy(decoded_array);
+    return EXIT_FAILURE;
+  }
+  if (check_number_at_path(second_element, "b", 2.0) == EXIT_FAILURE) {
+    json_destroy(decoded_array);
+    return EXIT_FAILURE;
+  }
+
+  // Clean up allocated memory.
+  json_destroy(decoded_array);
+
+  return EXIT_SUCCESS;
+}
+
+/**
  * {@inheritdoc}
  */
 int run_json_iterator_unit_tests(void) {
@@ -223,7 +393,7 @@ int run_json_iterator_unit_tests(void) {
     return EXIT_FAILURE;
   }
 
-  // An empty object has no key, so no path segment matches in it.
+  // An empty object has no members, so no path finds a node in it.
   struct json *empty_object = json_empty_object();
   if (empty_object == NULL) {
     fprintf(stderr, "Failed to create an empty JSON object.\n");
@@ -318,6 +488,18 @@ int run_json_iterator_unit_tests(void) {
   // A segment that is a prefix of a key finds nothing: the key must have the
   // segment's length and characters.
   if (check_not_found_at_path(employee, "employee.nam", "The lookup of a key prefix") == EXIT_FAILURE) {
+    json_destroy(employee);
+    return EXIT_FAILURE;
+  }
+
+  // A built object, one node without a key whose value is the chain of its
+  // members, and its decoded version find the same nodes for every path, and
+  // the members of a decoded array's object elements are found (#38).
+  if (check_built_and_decoded_find_same_nodes() == EXIT_FAILURE) {
+    json_destroy(employee);
+    return EXIT_FAILURE;
+  }
+  if (check_object_element_members_are_found() == EXIT_FAILURE) {
     json_destroy(employee);
     return EXIT_FAILURE;
   }
