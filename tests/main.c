@@ -39,11 +39,11 @@ int main(void) {
     // Unit tests failed.
     return EXIT_FAILURE;
   }
-  // The allocation failure checks need the malloc wrapper, which only the
-  // build that defines JSON_TEST_MALLOC_WRAPPER provides (see
+  // The allocation failure checks need the wrapper around malloc and strdup,
+  // which only the build that defines JSON_TEST_MALLOC_WRAPPER provides (see
   // tests/malloc_wrapper.c).
 #ifdef JSON_TEST_MALLOC_WRAPPER
-  printf("\n------------------------------ Unit Test: json_number() and json_bool() allocation failures ------------------------------\n");
+  printf("\n------------------------------ Unit Test: builder allocation failures ------------------------------\n");
   if (run_json_builder_allocation_unit_tests() == EXIT_FAILURE) {
     // Unit tests failed.
     return EXIT_FAILURE;

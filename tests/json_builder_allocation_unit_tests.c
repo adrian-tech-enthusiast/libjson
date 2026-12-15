@@ -1,12 +1,13 @@
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 #include "../include/json.h"
 #include "json_builder_allocation_unit_tests.h"
 #include "malloc_wrapper.h"
 
-// These checks need the malloc wrapper, which only the build that defines
-// JSON_TEST_MALLOC_WRAPPER and links the test app with -Wl,--wrap=malloc
-// provides; every other build compiles them away.
+// These checks need the allocation wrapper, which only the build that defines
+// JSON_TEST_MALLOC_WRAPPER and links the test app with -Wl,--wrap=malloc and
+// -Wl,--wrap=strdup provides; every other build compiles them away.
 #ifdef JSON_TEST_MALLOC_WRAPPER
 
 /**
@@ -102,6 +103,187 @@ static int check_json_bool_allocation_failures(void) {
 }
 
 /**
+ * Check that json_object returns NULL when one of its allocations fails.
+ *
+ * The check counts the allocations of one successful call, checks the node
+ * it builds, then fails each of those calls in turn and requires NULL back:
+ * json_object duplicates its key with strdup, and the wrapper fails strdup
+ * calls too, so failing each call in turn runs every failure path of the
+ * builder. The value is NULL on purpose: a JSON_object node hands its value
+ * to json_destroy as the head of a children chain, so a plain pointer there
+ * would make the check's own destroy misread it.
+ *
+ * @return int
+ *   EXIT_SUCCESS if every failing allocation returns NULL and the
+ *   successful call builds the object node, otherwise EXIT_FAILURE.
+ */
+static int check_json_object_allocation_failures(void) {
+  // Count the allocations of one successful call, no failing call armed.
+  malloc_wrapper_reset();
+  struct json *node = json_object("key", NULL);
+  int allocation_count = malloc_wrapper_call_count();
+  if (node == NULL) {
+    fprintf(stderr, "Error: json_object returned NULL with no failing call.\n");
+    return EXIT_FAILURE;
+  }
+  // Check the successful call still builds the object node under the wrapper.
+  if (node->type != JSON_object || node->key == NULL || node->value != NULL) {
+    fprintf(stderr, "Error: json_object did not build the object node under the wrapper.\n");
+    json_destroy(node);
+    return EXIT_FAILURE;
+  }
+  // Check the key the node holds.
+  if (strcmp(node->key, "key") != 0) {
+    fprintf(stderr, "Error: json_object did not store the key under the wrapper.\n");
+    json_destroy(node);
+    return EXIT_FAILURE;
+  }
+  json_destroy(node);
+
+  // Fail each allocation in turn; json_object must return NULL every time.
+  for (int call_to_fail = 1; call_to_fail <= allocation_count; ++call_to_fail) {
+    malloc_wrapper_reset();
+    malloc_wrapper_fail_call_number(call_to_fail);
+    struct json *failed_node = json_object("key", NULL);
+    // Disarm the wrapper before reporting, so nothing else runs failed.
+    malloc_wrapper_reset();
+    if (failed_node != NULL) {
+      fprintf(stderr, "Error: json_object returned a node with its %d-th allocation failing.\n", call_to_fail);
+      json_destroy(failed_node);
+      return EXIT_FAILURE;
+    }
+  }
+  printf("json_object returned NULL for each of its %d allocations failing in turn.\n", allocation_count);
+  return EXIT_SUCCESS;
+}
+
+/**
+ * Check that json_object_string returns NULL when one of its allocations fails.
+ *
+ * The check counts the allocations of one successful call, checks the node
+ * it builds, then fails each of those calls in turn and requires NULL back:
+ * the builder duplicates the key and the value with strdup, and the wrapper
+ * fails strdup calls too, so failing each call in turn runs every failure
+ * path of the builder.
+ *
+ * @return int
+ *   EXIT_SUCCESS if every failing allocation returns NULL and the
+ *   successful call builds the string object node, otherwise EXIT_FAILURE.
+ */
+static int check_json_object_string_allocation_failures(void) {
+  // Count the allocations of one successful call, no failing call armed.
+  malloc_wrapper_reset();
+  struct json *node = json_object_string("key", "value");
+  int allocation_count = malloc_wrapper_call_count();
+  if (node == NULL) {
+    fprintf(stderr, "Error: json_object_string returned NULL with no failing call.\n");
+    return EXIT_FAILURE;
+  }
+  // Check the successful call still builds the string object node under the wrapper.
+  if (node->type != JSON_object || node->key == NULL || node->value == NULL) {
+    fprintf(stderr, "Error: json_object_string did not build the string object node under the wrapper.\n");
+    json_destroy(node);
+    return EXIT_FAILURE;
+  }
+  // Check the key the node holds.
+  if (strcmp(node->key, "key") != 0) {
+    fprintf(stderr, "Error: json_object_string did not store the key under the wrapper.\n");
+    json_destroy(node);
+    return EXIT_FAILURE;
+  }
+  // Check the value node and the string it holds.
+  struct json *value = (struct json *)node->value;
+  if (value->type != JSON_string || value->value == NULL) {
+    fprintf(stderr, "Error: json_object_string did not build the string value node under the wrapper.\n");
+    json_destroy(node);
+    return EXIT_FAILURE;
+  }
+  const char *string = (const char *)value->value;
+  if (strcmp(string, "value") != 0) {
+    fprintf(stderr, "Error: json_object_string did not store the value under the wrapper.\n");
+    json_destroy(node);
+    return EXIT_FAILURE;
+  }
+  json_destroy(node);
+
+  // Fail each allocation in turn; json_object_string must return NULL every time.
+  for (int call_to_fail = 1; call_to_fail <= allocation_count; ++call_to_fail) {
+    malloc_wrapper_reset();
+    malloc_wrapper_fail_call_number(call_to_fail);
+    struct json *failed_node = json_object_string("key", "value");
+    // Disarm the wrapper before reporting, so nothing else runs failed.
+    malloc_wrapper_reset();
+    if (failed_node != NULL) {
+      fprintf(stderr, "Error: json_object_string returned a node with its %d-th allocation failing.\n", call_to_fail);
+      json_destroy(failed_node);
+      return EXIT_FAILURE;
+    }
+  }
+  printf("json_object_string returned NULL for each of its %d allocations failing in turn.\n", allocation_count);
+  return EXIT_SUCCESS;
+}
+
+/**
+ * Check that json_object_number returns NULL when one of its allocations fails.
+ *
+ * The check counts the allocations of one successful call, checks the node
+ * it builds, then fails each of those calls in turn and requires NULL back:
+ * the builder duplicates its key with strdup, and the wrapper fails strdup
+ * calls too, so failing each call in turn runs every failure path of the
+ * builder.
+ *
+ * @return int
+ *   EXIT_SUCCESS if every failing allocation returns NULL and the
+ *   successful call builds the number object node, otherwise EXIT_FAILURE.
+ */
+static int check_json_object_number_allocation_failures(void) {
+  // Count the allocations of one successful call, no failing call armed.
+  malloc_wrapper_reset();
+  struct json *node = json_object_number("key", 3.14);
+  int allocation_count = malloc_wrapper_call_count();
+  if (node == NULL) {
+    fprintf(stderr, "Error: json_object_number returned NULL with no failing call.\n");
+    return EXIT_FAILURE;
+  }
+  // Check the successful call still builds the number object node under the wrapper.
+  if (node->type != JSON_object || node->key == NULL || node->value == NULL) {
+    fprintf(stderr, "Error: json_object_number did not build the number object node under the wrapper.\n");
+    json_destroy(node);
+    return EXIT_FAILURE;
+  }
+  // Check the key the node holds.
+  if (strcmp(node->key, "key") != 0) {
+    fprintf(stderr, "Error: json_object_number did not store the key under the wrapper.\n");
+    json_destroy(node);
+    return EXIT_FAILURE;
+  }
+  // Check the value node and the number it holds.
+  struct json *value = (struct json *)node->value;
+  if (value->type != JSON_number || *(double *)value->value != 3.14) {
+    fprintf(stderr, "Error: json_object_number did not build the number value node under the wrapper.\n");
+    json_destroy(node);
+    return EXIT_FAILURE;
+  }
+  json_destroy(node);
+
+  // Fail each allocation in turn; json_object_number must return NULL every time.
+  for (int call_to_fail = 1; call_to_fail <= allocation_count; ++call_to_fail) {
+    malloc_wrapper_reset();
+    malloc_wrapper_fail_call_number(call_to_fail);
+    struct json *failed_node = json_object_number("key", 3.14);
+    // Disarm the wrapper before reporting, so nothing else runs failed.
+    malloc_wrapper_reset();
+    if (failed_node != NULL) {
+      fprintf(stderr, "Error: json_object_number returned a node with its %d-th allocation failing.\n", call_to_fail);
+      json_destroy(failed_node);
+      return EXIT_FAILURE;
+    }
+  }
+  printf("json_object_number returned NULL for each of its %d allocations failing in turn.\n", allocation_count);
+  return EXIT_SUCCESS;
+}
+
+/**
  * {@inheritdoc}
  */
 int run_json_builder_allocation_unit_tests(void) {
@@ -109,6 +291,15 @@ int run_json_builder_allocation_unit_tests(void) {
     return EXIT_FAILURE;
   }
   if (check_json_bool_allocation_failures() == EXIT_FAILURE) {
+    return EXIT_FAILURE;
+  }
+  if (check_json_object_allocation_failures() == EXIT_FAILURE) {
+    return EXIT_FAILURE;
+  }
+  if (check_json_object_string_allocation_failures() == EXIT_FAILURE) {
+    return EXIT_FAILURE;
+  }
+  if (check_json_object_number_allocation_failures() == EXIT_FAILURE) {
     return EXIT_FAILURE;
   }
   return EXIT_SUCCESS;
