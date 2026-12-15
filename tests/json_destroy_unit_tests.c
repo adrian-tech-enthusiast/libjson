@@ -4,6 +4,11 @@
 #include "../include/json.h"
 #include "json_destroy_unit_tests.h"
 
+// The number of nodes in the long sibling chain the destroy check builds.
+// The value comes from issue #34's reproduction: a one-million-element
+// array decoded fine and overflowed the stack when it was destroyed.
+static const size_t long_chain_length = 1000000;
+
 /**
  * Check that the destroy functions accept NULL: destroying nothing must
  * return without doing anything.
@@ -214,6 +219,72 @@ static int check_destroy_multiple_nested_documents(void) {
 }
 
 /**
+ * Check that json_destroy frees a chain of one million sibling nodes:
+ * the children of an array, the shape a decoded array of a million
+ * numbers has.
+ *
+ * The chain is linked through the nodes' next and prev pointers directly,
+ * because json_push walks the whole chain on every call, so a million
+ * pushes are slow. The check passes when the chain holds the expected
+ * number of nodes and json_destroy completes; destroying the chain must
+ * not overflow the stack, and the memory checks that run the tests fail
+ * the run while any node of the chain leaks.
+ *
+ * @return int
+ *   EXIT_SUCCESS if the chain holds long_chain_length nodes and
+ *   json_destroy completes, otherwise EXIT_FAILURE.
+ */
+static int check_destroy_long_sibling_chain(void) {
+  // Build the array: its value is the chain of its elements, as a decoded
+  // array holds them.
+  struct json *array = json_array();
+  if (array == NULL) {
+    fprintf(stderr, "Failed to create the JSON array.\n");
+    return EXIT_FAILURE;
+  }
+
+  // Link one million number nodes into the array's children through next
+  // and prev directly, the links json_push and the decoder set.
+  struct json *last_child = NULL;
+  for (size_t i = 0; i < long_chain_length; ++i) {
+    struct json *number = json_number((double)i);
+    if (number == NULL) {
+      fprintf(stderr, "Failed to create the number nodes of the chain.\n");
+      json_destroy(array);
+      return EXIT_FAILURE;
+    }
+    if (last_child == NULL) {
+      // The first child becomes the array's value, the chain's head.
+      array->value = number;
+    } else {
+      last_child->next = number;
+      number->prev = last_child;
+    }
+    last_child = number;
+  }
+
+  // Count the nodes of the chain, so the check fails when the chain is not
+  // the length it must destroy.
+  size_t node_count = 0;
+  struct json *iterator = (struct json *)array->value;
+  while (iterator != NULL) {
+    node_count = node_count + 1;
+    iterator = iterator->next;
+  }
+  if (node_count != long_chain_length) {
+    fprintf(stderr, "The chain holds %zu nodes, not %zu.\n", node_count, long_chain_length);
+    json_destroy(array);
+    return EXIT_FAILURE;
+  }
+
+  // Destroy the array: freeing the chain must walk the siblings without
+  // taking one stack frame per element, and every node must be freed.
+  json_destroy(array);
+  printf("Destroyed the chain of %zu numbers.\n", long_chain_length);
+  return EXIT_SUCCESS;
+}
+
+/**
  * {@inheritdoc}
  */
 int run_json_destroy_unit_tests(void) {
@@ -227,6 +298,9 @@ int run_json_destroy_unit_tests(void) {
     return EXIT_FAILURE;
   }
   if (check_destroy_multiple_nested_documents() == EXIT_FAILURE) {
+    return EXIT_FAILURE;
+  }
+  if (check_destroy_long_sibling_chain() == EXIT_FAILURE) {
     return EXIT_FAILURE;
   }
   return EXIT_SUCCESS;

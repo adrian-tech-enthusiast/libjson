@@ -98,7 +98,16 @@ struct json *json_decode(const char *json_string);
 char *json_encode(struct json *object);
 
 /**
- * Free the memory associted to a JSON object.
+ * Free the memory associated to a JSON object.
+ *
+ * Frees the node, its following siblings in the chain, and everything
+ * below them: a container's children are freed with it. The siblings are
+ * freed with a loop, so a chain of any length, an array of a million
+ * elements for example, is freed without overflowing the stack.
+ *
+ * A child pushed with json_push() belongs to its container from then on:
+ * destroying the container frees the child, so the caller must not
+ * destroy it again.
  *
  * @param struct json* object
  *   The JSON object to be cleaned.
