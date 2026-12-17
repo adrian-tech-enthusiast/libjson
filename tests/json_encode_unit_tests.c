@@ -356,6 +356,169 @@ static int run_json_encode_unit_tests_g(void) {
   return EXIT_SUCCESS;
 }
 
+static int run_json_encode_unit_tests_h(void) {
+  // Create a boolean node without a value: json_create() takes any value
+  // pointer, so json_create(JSON_boolean, NULL) is a node whose value is
+  // missing.
+  struct json *boolean = json_create(JSON_boolean, NULL);
+  if (boolean == NULL) {
+    fprintf(stderr, "Failed to create the JSON boolean.\n");
+    return EXIT_FAILURE;
+  }
+  // Encode it: the encoder reads the value pointer, which is NULL here, so
+  // the encoding must fail and return NULL instead of crashing.
+  char *encoded = json_encode(boolean);
+  if (encoded != NULL) {
+    fprintf(stderr, "Encoding a boolean without a value returned '%s'; expected NULL.\n", encoded);
+    free(encoded);
+    json_destroy(boolean);
+    return EXIT_FAILURE;
+  }
+  // Clean up allocated memory.
+  json_destroy(boolean);
+  return EXIT_SUCCESS;
+}
+
+static int run_json_encode_unit_tests_i(void) {
+  // Create the following JSON array:
+  // [
+  //   true
+  // ]
+  // The boolean's value is 2, neither 0 nor 1: it encodes as true.
+  struct json *container = json_array();
+  if (container == NULL) {
+    fprintf(stderr, "Failed to create the JSON array.\n");
+    return EXIT_FAILURE;
+  }
+  // Create the member node that holds the boolean.
+  struct json *boolean = json_bool(2);
+  if (boolean == NULL) {
+    fprintf(stderr, "Failed to create the JSON boolean.\n");
+    json_destroy(container);
+    return EXIT_FAILURE;
+  }
+  // The container takes ownership of the boolean.
+  json_push(container, boolean);
+  // Encode the array.
+  char expected[] = "[true]";
+  char *encoded = json_encode(container);
+  if (encoded == NULL) {
+    fprintf(stderr, "Failed to encode the JSON array.\n");
+    json_destroy(container);
+    return EXIT_FAILURE;
+  }
+  // Compare the encoded JSON string with the expected JSON string.
+  int result = run_json_encode_compare(expected, encoded);
+  // Clean up allocated memory.
+  free(encoded);
+  json_destroy(container);
+  return result;
+}
+
+static int run_json_encode_unit_tests_j(void) {
+  // Create the following JSON array: [].
+  // An array with no elements: its value is NULL.
+  struct json *container = json_array();
+  if (container == NULL) {
+    fprintf(stderr, "Failed to create the JSON array.\n");
+    return EXIT_FAILURE;
+  }
+  // Encode the array.
+  char expected[] = "[]";
+  char *encoded = json_encode(container);
+  if (encoded == NULL) {
+    fprintf(stderr, "Failed to encode the empty JSON array.\n");
+    json_destroy(container);
+    return EXIT_FAILURE;
+  }
+  // Compare the encoded JSON string with the expected JSON string.
+  int result = run_json_encode_compare(expected, encoded);
+  // Clean up allocated memory.
+  free(encoded);
+  json_destroy(container);
+  return result;
+}
+
+static int run_json_encode_unit_tests_k(void) {
+  // Create the following JSON array:
+  // [
+  //   true,
+  //   false
+  // ]
+  // A value of 1 encodes as true and 0 as false: the behaviour the fix keeps.
+  struct json *container = json_array();
+  if (container == NULL) {
+    fprintf(stderr, "Failed to create the JSON array.\n");
+    return EXIT_FAILURE;
+  }
+  // Create the member nodes that hold the two booleans.
+  struct json *true_boolean = json_bool(1);
+  if (true_boolean == NULL) {
+    fprintf(stderr, "Failed to create the true JSON boolean.\n");
+    json_destroy(container);
+    return EXIT_FAILURE;
+  }
+  struct json *false_boolean = json_bool(0);
+  if (false_boolean == NULL) {
+    fprintf(stderr, "Failed to create the false JSON boolean.\n");
+    json_destroy(container);
+    return EXIT_FAILURE;
+  }
+  // The container takes ownership of the two booleans.
+  json_push(container, true_boolean);
+  json_push(container, false_boolean);
+  // Encode the array.
+  char expected[] = "[true,false]";
+  char *encoded = json_encode(container);
+  if (encoded == NULL) {
+    fprintf(stderr, "Failed to encode the JSON array.\n");
+    json_destroy(container);
+    return EXIT_FAILURE;
+  }
+  // Compare the encoded JSON string with the expected JSON string.
+  int result = run_json_encode_compare(expected, encoded);
+  // Clean up allocated memory.
+  free(encoded);
+  json_destroy(container);
+  return result;
+}
+
+static int run_json_encode_unit_tests_l(void) {
+  // Create the following JSON object:
+  // {
+  //   "a": []
+  // }
+  // The member "a" holds an empty array.
+  struct json *object = json_object("a", NULL);
+  if (object == NULL) {
+    fprintf(stderr, "Failed to create the JSON object.\n");
+    return EXIT_FAILURE;
+  }
+  // Create the member's value: the empty array.
+  struct json *empty_array = json_array();
+  if (empty_array == NULL) {
+    fprintf(stderr, "Failed to create the empty JSON array.\n");
+    json_destroy(object);
+    return EXIT_FAILURE;
+  }
+  // The object takes ownership of the empty array.
+  json_push(object, empty_array);
+  // Encode the object.
+  char expected[] = "{\"a\":[]}";
+  char *encoded = json_encode(object);
+  if (encoded == NULL) {
+    fprintf(stderr, "Failed to encode the JSON object.\n");
+    json_destroy(object);
+    return EXIT_FAILURE;
+  }
+  // Compare the encoded JSON string with the expected JSON string.
+  int result = run_json_encode_compare(expected, encoded);
+  // Clean up allocated memory.
+  free(encoded);
+  json_destroy(object);
+  return result;
+}
+
 /**
  * {@inheritdoc}
  */
@@ -379,6 +542,21 @@ int run_json_encode_unit_tests(void) {
     return EXIT_FAILURE;
   }
   if (run_json_encode_unit_tests_g() == EXIT_FAILURE) {
+    return EXIT_FAILURE;
+  }
+  if (run_json_encode_unit_tests_h() == EXIT_FAILURE) {
+    return EXIT_FAILURE;
+  }
+  if (run_json_encode_unit_tests_i() == EXIT_FAILURE) {
+    return EXIT_FAILURE;
+  }
+  if (run_json_encode_unit_tests_j() == EXIT_FAILURE) {
+    return EXIT_FAILURE;
+  }
+  if (run_json_encode_unit_tests_k() == EXIT_FAILURE) {
+    return EXIT_FAILURE;
+  }
+  if (run_json_encode_unit_tests_l() == EXIT_FAILURE) {
     return EXIT_FAILURE;
   }
   return EXIT_SUCCESS;
