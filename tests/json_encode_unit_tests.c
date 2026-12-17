@@ -4,7 +4,7 @@
 #include "../include/json.h"
 #include "json_encode_unit_tests.h"
 
-static int run_json_encode_compare(char *expected, char *encoded) {
+static int run_json_encode_compare(const char *expected, char *encoded) {
   // Compare the encoded empty JSON string with the expected empty JSON string.
   if (strcmp(encoded, expected) != 0) {
     fprintf(stderr, "Encoded empty JSON value '%s' does not match expected empty JSON value '%s'.\n", encoded, expected);
@@ -15,6 +15,34 @@ static int run_json_encode_compare(char *expected, char *encoded) {
   printf("Expected JSON string: '%s'.\n", expected);
   printf("--------------------------------------------------------------------------------------\n");
   return EXIT_SUCCESS;
+}
+
+/**
+ * Build the JSON object {"x": number} for one double value.
+ *
+ * @param const double number
+ *   The value of the object's single member "x".
+ *
+ * @return struct json *
+ *   The JSON object instance, or NULL on failure. The caller owns the
+ *   object and destroys it with json_destroy().
+ */
+static struct json *create_single_number_object(const double number) {
+  // Create the empty object that receives the single member.
+  struct json *object = json_empty_object();
+  if (object == NULL) {
+    return NULL;
+  }
+  // Create the member node that holds the number.
+  struct json *member = json_object_number("x", number);
+  if (member == NULL) {
+    json_destroy(object);
+    return NULL;
+  }
+  // The object takes ownership of the member.
+  json_push(object, member);
+  // The object is ready.
+  return object;
 }
 
 static int run_json_encode_unit_tests_a(void) {
@@ -196,6 +224,138 @@ static int run_json_encode_unit_tests_e(void) {
   return result;
 }
 
+static int run_json_encode_unit_tests_f(void) {
+  // Pin the encoded text of non-integer numbers: a number node holding
+  // 0.1 encodes as 0.10000000000000001, and 2.5 encodes as 2.5.
+  const double numbers[] = {0.1, 2.5};
+  const char *expected[] = {
+    // One tenth needs 17 significant digits to decode back the same double.
+    "{\"x\":0.10000000000000001}",
+    // Two and a half is exact in decimal, so it keeps its short form.
+    "{\"x\":2.5}",
+  };
+  // The number of values in the table.
+  const size_t count = sizeof(numbers) / sizeof(numbers[0]);
+
+  // Loop through the values.
+  for (size_t i = 0; i < count; ++i) {
+    // Build the {"x": value} object.
+    struct json *object = create_single_number_object(numbers[i]);
+    if (object == NULL) {
+      fprintf(stderr, "Failed to create the JSON object for '%s'.\n", expected[i]);
+      return EXIT_FAILURE;
+    }
+    // Encode the object.
+    char *encoded = json_encode(object);
+    if (encoded == NULL) {
+      fprintf(stderr, "Failed to encode the JSON object for '%s'.\n", expected[i]);
+      json_destroy(object);
+      return EXIT_FAILURE;
+    }
+    // Compare the encoded JSON string with the expected JSON string.
+    int result = run_json_encode_compare(expected[i], encoded);
+    // Clean up allocated memory.
+    free(encoded);
+    json_destroy(object);
+    if (result == EXIT_FAILURE) {
+      return EXIT_FAILURE;
+    }
+  }
+  return EXIT_SUCCESS;
+}
+
+/**
+ * Encode one value, decode the text back, and compare the decoded double
+ * with the original, bit for bit.
+ *
+ * @param const double value
+ *   The original double value.
+ * @param const char *name
+ *   The value's name, for the result messages.
+ *
+ * @return int
+ *   EXIT_SUCCESS when the round trip gives back the same double, otherwise
+ *   EXIT_FAILURE.
+ */
+static int run_json_encode_round_trip_row(const double value, const char *name) {
+  // Build the {"x": value} object.
+  struct json *object = create_single_number_object(value);
+  if (object == NULL) {
+    fprintf(stderr, "Failed to create the JSON object for '%s'.\n", name);
+    return EXIT_FAILURE;
+  }
+  // Encode the object.
+  char *encoded = json_encode(object);
+  if (encoded == NULL) {
+    fprintf(stderr, "Failed to encode the JSON object for '%s'.\n", name);
+    json_destroy(object);
+    return EXIT_FAILURE;
+  }
+  // Decode the encoded text.
+  struct json *decoded = json_decode(encoded);
+  if (decoded == NULL) {
+    fprintf(stderr, "Failed to decode '%s'.\n", encoded);
+    free(encoded);
+    json_destroy(object);
+    return EXIT_FAILURE;
+  }
+  // Find the number node of the member "x".
+  struct json *node = json_find_node(decoded, "x", '.');
+  if (node == NULL || node->value == NULL) {
+    fprintf(stderr, "Failed to find 'x' in '%s'.\n", encoded);
+    json_destroy(decoded);
+    free(encoded);
+    json_destroy(object);
+    return EXIT_FAILURE;
+  }
+  // The node holds the decoded double; compare it bit for bit.
+  double *decoded_value = (double *)node->value;
+  if (memcmp(decoded_value, &value, sizeof(double)) != 0) {
+    fprintf(stderr, "The decoded value for '%s' is not the same double as the original.\n", name);
+    json_destroy(decoded);
+    free(encoded);
+    json_destroy(object);
+    return EXIT_FAILURE;
+  }
+  // Print the result.
+  printf("Round trip for '%s': encoded '%s', decoded the same double.\n", name, encoded);
+  // Clean up allocated memory.
+  free(encoded);
+  json_destroy(decoded);
+  json_destroy(object);
+  // The round trip kept the same double.
+  return EXIT_SUCCESS;
+}
+
+static int run_json_encode_unit_tests_g(void) {
+  // Check that decoding the encoded text gives back the same double, bit
+  // for bit, for each value of the table.
+  const double numbers[] = {0.1, 1.0 / 3.0, 1e-300, -2.5e17, 123456789.123456789};
+  const char *names[] = {
+    // One tenth: encodes with 17 significant digits.
+    "0.1",
+    // One third: encodes with 17 significant digits.
+    "1.0 / 3.0",
+    // A very small value: encodes in exponent form.
+    "1e-300",
+    // A large negative value: encodes in exponent form with a plus sign.
+    "-2.5e17",
+    // A long decimal: encodes with 17 significant digits.
+    "123456789.123456789",
+  };
+  // The number of values in the table.
+  const size_t count = sizeof(numbers) / sizeof(numbers[0]);
+
+  // Loop through the values.
+  for (size_t i = 0; i < count; ++i) {
+    // Run the round trip for one value.
+    if (run_json_encode_round_trip_row(numbers[i], names[i]) == EXIT_FAILURE) {
+      return EXIT_FAILURE;
+    }
+  }
+  return EXIT_SUCCESS;
+}
+
 /**
  * {@inheritdoc}
  */
@@ -213,6 +373,12 @@ int run_json_encode_unit_tests(void) {
     return EXIT_FAILURE;
   }
   if (run_json_encode_unit_tests_e() == EXIT_FAILURE) {
+    return EXIT_FAILURE;
+  }
+  if (run_json_encode_unit_tests_f() == EXIT_FAILURE) {
+    return EXIT_FAILURE;
+  }
+  if (run_json_encode_unit_tests_g() == EXIT_FAILURE) {
     return EXIT_FAILURE;
   }
   return EXIT_SUCCESS;
