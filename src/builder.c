@@ -161,8 +161,13 @@ struct json *json_object_number_string(const char *key, const double number) {
   if (value_string == NULL) {
     return NULL;
   }
-  // Create a JSON string object instance.
-  return json_object_string(key, value_string);
+  // Create a JSON string object instance; it duplicates the string into the
+  // node it builds, so the conversion is freed below whatever this call
+  // returns.
+  struct json *object = json_object_string(key, value_string);
+  // Free the string the conversion allocated; the node holds its own copy.
+  free(value_string);
+  return object;
 }
 
 /**
