@@ -66,7 +66,9 @@ struct json* _decode_json_null(struct StringTokenizer* tokenizer);
  * Decodes a JSON array value.
  *
  * An empty array, [], decodes to the array without elements that
- * json_array() builds.
+ * json_array() builds. A document that fails to decode frees the elements
+ * decoded so far before the NULL return, so no node of the partial array
+ * is left to the caller.
  *
  * @param struct StringTokenizer* tokenizer
  *   The string tokenizer instance.
@@ -80,7 +82,9 @@ struct json* _decode_json_array(struct StringTokenizer* tokenizer);
  * Decodes a JSON object value.
  *
  * An empty object, {}, decodes to the object without members that
- * json_empty_object() builds.
+ * json_empty_object() builds. A document that fails to decode frees the
+ * members decoded so far before the NULL return, so no node of the partial
+ * object is left to the caller.
  *
  * @param struct StringTokenizer* tokenizer
  *   The string tokenizer instance.
