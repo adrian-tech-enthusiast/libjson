@@ -248,6 +248,14 @@ struct json *_decode_json_array(struct StringTokenizer *tokenizer) {
     // Get the next valid token.
     st_next_token(tokenizer);
     token = st_current_token(tokenizer);
+    // An empty array closes right after '[': the decode returns the array
+    // without elements that json_array() builds. Only the first pass can
+    // close here, while head is still NULL and no element is linked yet; a
+    // ']' on a later pass closes a list that already holds elements, and
+    // the decode fails on it below, as before.
+    if (token == ']' && head == NULL) {
+      return json_array();
+    }
     // Decodes the array value.
     current = _decode_json(tokenizer);
     if (current == NULL) {
@@ -288,13 +296,13 @@ struct json *_decode_json_array(struct StringTokenizer *tokenizer) {
     return NULL;
   }
   // Create the array instance.
-  struct json *json_array = json_create(JSON_array, head);
-  if (json_array == NULL) {
+  struct json *decoded_array = json_create(JSON_array, head);
+  if (decoded_array == NULL) {
     free(head);
     return NULL;
   }
   // JSON array decoding completed.
-  return json_array;
+  return decoded_array;
 }
 
 /**
@@ -314,6 +322,14 @@ struct json *_decode_json_object(struct StringTokenizer *tokenizer) {
     // Move to the next valid token.
     st_next_token(tokenizer);
     token = st_current_token(tokenizer);
+    // An empty object closes right after '{': the decode returns the object
+    // without members that json_empty_object() builds. Only the first pass
+    // can close here, while head is still NULL and no member is linked yet;
+    // a '}' on a later pass closes a list that already holds members, and
+    // the decode fails on it below, as before.
+    if (token == '}' && head == NULL) {
+      return json_empty_object();
+    }
     // Extract the object key.
     char *key = st_sub_string(tokenizer, '\"', '\"');
     if (key == NULL) {
