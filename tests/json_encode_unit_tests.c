@@ -1,3 +1,4 @@
+#include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -520,6 +521,112 @@ static int run_json_encode_unit_tests_l(void) {
 }
 
 /**
+ * Encode one value and check that the encode refuses it.
+ *
+ * The value is NaN or an infinity: JSON has no NaN or infinity
+ * (RFC 8259, section 6), so the encode must fail and return NULL,
+ * instead of writing text json_decode cannot read back.
+ *
+ * @param const double value
+ *   The value of the object's single member "x".
+ * @param const char *name
+ *   The value's name, for the result messages.
+ *
+ * @return int
+ *   EXIT_SUCCESS when json_encode() returned NULL, otherwise
+ *   EXIT_FAILURE.
+ */
+static int run_json_encode_rejects_non_finite_row(const double value, const char *name) {
+  // Build the {"x": value} object.
+  struct json *object = create_single_number_object(value);
+  if (object == NULL) {
+    fprintf(stderr, "Failed to create the JSON object for '%s'.\n", name);
+    return EXIT_FAILURE;
+  }
+  // Encode the object: the value is not finite, so the encode must fail.
+  char *encoded = json_encode(object);
+  if (encoded != NULL) {
+    fprintf(stderr, "Encoding the '%s' member returned '%s'; expected NULL.\n", name, encoded);
+    free(encoded);
+    json_destroy(object);
+    return EXIT_FAILURE;
+  }
+  // Clean up allocated memory.
+  json_destroy(object);
+  // The encode refused the value.
+  return EXIT_SUCCESS;
+}
+
+static int run_json_encode_unit_tests_m(void) {
+  // JSON has no NaN or infinity (RFC 8259, section 6): an object holding one
+  // fails to encode, instead of writing the bare words nan, inf and -inf that
+  // json_decode cannot read back.
+  const double numbers[] = {NAN, INFINITY, -INFINITY};
+  const char *names[] = {
+    // Not a number.
+    "NAN",
+    // Positive infinity.
+    "INFINITY",
+    // Negative infinity.
+    "-INFINITY",
+  };
+  // The number of values in the table.
+  const size_t count = sizeof(numbers) / sizeof(numbers[0]);
+
+  // Loop through the values.
+  for (size_t i = 0; i < count; ++i) {
+    // Run the check for one value.
+    if (run_json_encode_rejects_non_finite_row(numbers[i], names[i]) == EXIT_FAILURE) {
+      return EXIT_FAILURE;
+    }
+  }
+  return EXIT_SUCCESS;
+}
+
+static int run_json_encode_unit_tests_n(void) {
+  // Create the following JSON array:
+  // [
+  //   1,
+  //   NaN
+  // ]
+  // The finite number encodes, but the NaN member fails the whole encode:
+  // the array must return NULL, not partial text.
+  struct json *container = json_array();
+  if (container == NULL) {
+    fprintf(stderr, "Failed to create the JSON array.\n");
+    return EXIT_FAILURE;
+  }
+  // Create the member node that holds the finite number.
+  struct json *finite_number = json_number(1);
+  if (finite_number == NULL) {
+    fprintf(stderr, "Failed to create the finite JSON number.\n");
+    json_destroy(container);
+    return EXIT_FAILURE;
+  }
+  // Create the member node that holds the NaN.
+  struct json *nan_number = json_number(NAN);
+  if (nan_number == NULL) {
+    fprintf(stderr, "Failed to create the NaN JSON number.\n");
+    json_destroy(container);
+    return EXIT_FAILURE;
+  }
+  // The container takes ownership of the two members.
+  json_push(container, finite_number);
+  json_push(container, nan_number);
+  // Encode the array: the NaN member must fail the encode.
+  char *encoded = json_encode(container);
+  if (encoded != NULL) {
+    fprintf(stderr, "Encoding the array with a NaN member returned '%s'; expected NULL.\n", encoded);
+    free(encoded);
+    json_destroy(container);
+    return EXIT_FAILURE;
+  }
+  // Clean up allocated memory.
+  json_destroy(container);
+  return EXIT_SUCCESS;
+}
+
+/**
  * {@inheritdoc}
  */
 int run_json_encode_unit_tests(void) {
@@ -557,6 +664,12 @@ int run_json_encode_unit_tests(void) {
     return EXIT_FAILURE;
   }
   if (run_json_encode_unit_tests_l() == EXIT_FAILURE) {
+    return EXIT_FAILURE;
+  }
+  if (run_json_encode_unit_tests_m() == EXIT_FAILURE) {
+    return EXIT_FAILURE;
+  }
+  if (run_json_encode_unit_tests_n() == EXIT_FAILURE) {
     return EXIT_FAILURE;
   }
   return EXIT_SUCCESS;
