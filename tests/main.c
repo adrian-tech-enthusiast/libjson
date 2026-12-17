@@ -1,6 +1,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include "json_builder_allocation_unit_tests.h"
+#include "json_builder_unit_tests.h"
 #include "json_decode_unit_tests.h"
 #include "json_destroy_unit_tests.h"
 #include "json_encode_unit_tests.h"
@@ -36,6 +37,11 @@ int main(void) {
   }
   printf("\n------------------------------ Unit Test: json_destroy() ------------------------------\n");
   if (run_json_destroy_unit_tests() == EXIT_FAILURE) {
+    // Unit tests failed.
+    return EXIT_FAILURE;
+  }
+  printf("\n------------------------------ Unit Test: json builders ------------------------------\n");
+  if (run_json_builder_unit_tests() == EXIT_FAILURE) {
     // Unit tests failed.
     return EXIT_FAILURE;
   }
