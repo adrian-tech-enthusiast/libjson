@@ -29,6 +29,9 @@ struct json* _decode_json_string(struct StringTokenizer* tokenizer);
 /**
  * Decodes a JSON number value.
  *
+ * The number must be valid JSON (RFC 8259, section 6): a run that is not
+ * one JSON number, or that overflows a double, fails the decode.
+ *
  * @param struct StringTokenizer* tokenizer
  *   The string tokenizer instance.
  *

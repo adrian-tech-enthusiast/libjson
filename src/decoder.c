@@ -1,3 +1,5 @@
+#include <errno.h>
+#include <math.h>
 #include <stddef.h>
 #include "decoder.h"
 
@@ -101,14 +103,125 @@ struct json *_decode_json_null(struct StringTokenizer *tokenizer) {
 }
 
 /**
+ * Checks whether a run of characters is one JSON number.
+ *
+ * The run must match the JSON number grammar (RFC 8259, section 6): an
+ * optional '-', then '0' alone or a digit from 1 to 9 followed by any
+ * digits, then optionally '.' and one or more digits, then optionally 'e'
+ * or 'E', an optional '+' or '-', and one or more digits. The whole run
+ * must match: runs that are not JSON numbers, such as "1.2.3", "-", "01",
+ * "+1", "1." and "1e", are rejected.
+ *
+ * @param const char *text
+ *   The run of characters to check, a NUL-terminated string.
+ *
+ * @return int
+ *   Returns 1 if the whole run is one JSON number, otherwise 0.
+ */
+static int is_json_number(const char *text) {
+  // Set the index into the run.
+  size_t position = 0;
+  // Consume the optional minus sign.
+  if (text[position] == '-') {
+    position++;
+  }
+  // Read the integer part: '0' alone, or a digit from 1 to 9 followed by
+  // any digits. A run whose integer part starts with '0' and carries
+  // another digit, such as '01', is not a JSON number, so '0' ends the
+  // part on its own.
+  const char integer_digit = text[position];
+  if (integer_digit == '0') {
+    position++;
+  } else if (integer_digit >= '1' && integer_digit <= '9') {
+    position++;
+    while (text[position] >= '0' && text[position] <= '9') {
+      position++;
+    }
+  } else {
+    // No integer digit at all, as in '-', '.5' or '+1'.
+    return 0;
+  }
+  // Read the optional fraction: '.' followed by one or more digits.
+  if (text[position] == '.') {
+    position++;
+    if (text[position] < '0' || text[position] > '9') {
+      // A '.' with no digit after it, as in '1.'.
+      return 0;
+    }
+    while (text[position] >= '0' && text[position] <= '9') {
+      position++;
+    }
+  }
+  // Read the optional exponent: 'e' or 'E', an optional '+' or '-', and
+  // one or more digits.
+  if (text[position] == 'e' || text[position] == 'E') {
+    position++;
+    if (text[position] == '+' || text[position] == '-') {
+      position++;
+    }
+    if (text[position] < '0' || text[position] > '9') {
+      // An exponent with no digit after it, as in '1e' or '1e+'.
+      return 0;
+    }
+    while (text[position] >= '0' && text[position] <= '9') {
+      position++;
+    }
+  }
+  // The whole run must be one number: the scan must reach the NUL. A
+  // character left over, as the second point of '1.2.3' or the second
+  // digit of '01', rejects the run.
+  if (text[position] != '\0') {
+    return 0;
+  }
+  // The run is one JSON number.
+  return 1;
+}
+
+/**
  * {@inheritdoc}
  */
 struct json *_decode_json_number(struct StringTokenizer *tokenizer) {
-  // Extract double value from string.
-  double *value = st_extract_double(tokenizer);
-  if (value == NULL) {
+  // Extract the run of numeric characters at the current position.
+  char *numbers = st_extract_numbers(tokenizer);
+  if (numbers == NULL) {
     return NULL;
   }
+  // The run must be one JSON number (RFC 8259, section 6); a run that is
+  // not, such as "1.2.3" or "01", is rejected instead of read as a
+  // different value.
+  if (is_json_number(numbers) == 0) {
+    // Not a JSON number: free the run and fail the decode.
+    free(numbers);
+    return NULL;
+  }
+  // Convert the run to a double. The check above leaves the run as exactly
+  // one JSON number, so strtod() reads the whole run and needs no end
+  // pointer. Clear errno first: the call sets it only on a range error, and
+  // a stale ERANGE would reject a valid value.
+  errno = 0;
+  double converted = strtod(numbers, NULL);
+  // The number must fit a double: an overflow sets ERANGE and returns
+  // HUGE_VAL or -HUGE_VAL. JSON numbers decode to finite doubles, as #44
+  // requires on the way out; a value that underflows toward 0 stays
+  // accepted, as the conversion returns it.
+  if (errno == ERANGE && (converted == HUGE_VAL || converted == -HUGE_VAL)) {
+    // An overflow: free the run and fail the decode.
+    free(numbers);
+    return NULL;
+  }
+  // Allocate the number's value.
+  size_t size = sizeof(double);
+  double *value = (double *)malloc(size);
+  if (value == NULL) {
+    // The failed step frees everything allocated so far: the numbers string
+    // must not leak on the failure path.
+    free(numbers);
+    return NULL;
+  }
+  // Store the converted value.
+  *value = converted;
+  // Free the memory used for the string numbers.
+  free(numbers);
   // Init the JSON object instance.
   struct json *json_object = json_create(JSON_number, value);
   if (json_object == NULL) {
