@@ -20,8 +20,9 @@ struct json *_decode_json(struct StringTokenizer *tokenizer) {
   if (token == '\"') {
     return _decode_json_string(tokenizer);
   }
-  // Check for number token.
-  if (token == '-' || token >= '0' || token <= '9') {
+  // Check for number token: a JSON number starts with '-' or a digit,
+  // and the digit test joins with &&, so other tokens fall through.
+  if (token == '-' || (token >= '0' && token <= '9')) {
     return _decode_json_number(tokenizer);
   }
   // Check for boolean tokens(true or false).
