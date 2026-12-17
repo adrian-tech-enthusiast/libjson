@@ -2,10 +2,12 @@
 #include <stdlib.h>
 #include "json_builder_allocation_unit_tests.h"
 #include "json_builder_unit_tests.h"
+#include "json_decode_allocation_unit_tests.h"
 #include "json_decode_unit_tests.h"
 #include "json_destroy_unit_tests.h"
 #include "json_encode_unit_tests.h"
 #include "json_iterator_unit_tests.h"
+#include "json_open_unit_tests.h"
 #include "json_save_unit_tests.h"
 
 /**
@@ -17,6 +19,11 @@
 int main(void) {
   printf("------------------------------ Unit Test: json_decode() ------------------------------\n");
   if (run_json_decode_unit_tests() == EXIT_FAILURE) {
+    // Unit tests failed.
+    return EXIT_FAILURE;
+  }
+  printf("\n------------------------------ Unit Test: json_open() ------------------------------\n");
+  if (run_json_open_unit_tests() == EXIT_FAILURE) {
     // Unit tests failed.
     return EXIT_FAILURE;
   }
@@ -49,6 +56,11 @@ int main(void) {
   // which only the build that defines JSON_TEST_MALLOC_WRAPPER provides (see
   // tests/malloc_wrapper.c).
 #ifdef JSON_TEST_MALLOC_WRAPPER
+  printf("\n------------------------------ Unit Test: decode allocation failures ------------------------------\n");
+  if (run_json_decode_allocation_unit_tests() == EXIT_FAILURE) {
+    // Unit tests failed.
+    return EXIT_FAILURE;
+  }
   printf("\n------------------------------ Unit Test: builder allocation failures ------------------------------\n");
   if (run_json_builder_allocation_unit_tests() == EXIT_FAILURE) {
     // Unit tests failed.
