@@ -78,13 +78,19 @@ int _encode_json_boolean(struct json *json_object, struct StringTokenizer *token
   }
   // Get the bool value as int.
   int *value = (int *)json_object->value;
-  // Append the true token.
-  if (*value == 1 && st_append_string(tokenizer, "true") == 0) {
-    return 1;
+  // A boolean without a value fails to encode, like any other invalid node.
+  if (value == NULL) {
+    return 0;
   }
-  // Append the false token.
-  if (*value == 0 && st_append_string(tokenizer, "false") == 0) {
-    return 1;
+  // Choose the token: any non-zero value encodes as true, and 0 as false.
+  const char *token = "false";
+  if (*value != 0) {
+    token = "true";
+  }
+  // Append the token; libstr returns 0 on success and 1 on failure, the
+  // opposite of this function's own return.
+  if (st_append_string(tokenizer, token) == 1) {
+    return 0;
   }
   // Boolean encoding completed.
   return 1;
@@ -117,9 +123,11 @@ int _encode_json_array(struct json *json_object, struct StringTokenizer *tokeniz
   if (st_append_string(tokenizer, "[") == 1) {
     return 0;
   }
-  // Loop through the comma separated array elements.
+  // Loop through the comma separated array elements; the condition checks
+  // each element before the body runs, so an empty array, whose value is
+  // NULL, encodes as [].
   struct json *current = json_object->value;
-  do {
+  while (current != NULL) {
     // Append the value.
     if (_encode_json(current, tokenizer) == 0) {
       return 0;
@@ -130,7 +138,7 @@ int _encode_json_array(struct json *json_object, struct StringTokenizer *tokeniz
     }
     // Move forward to the next sibling array.
     current = current->next;
-  } while (current != NULL);
+  }
   // Append the end array token.
   if (st_append_string(tokenizer, "]") == 1) {
     return 0;
