@@ -244,6 +244,52 @@ static int check_json_null_node(struct json *node, const char *document) {
 }
 
 /**
+ * Helper function to check a decoded JSON number node.
+ *
+ * This function checks that the given node, decoded from a document, is a
+ * number whose value equals the expected one. A number's value is one heap
+ * double. The node is checked directly instead of by path, because an array
+ * element has no key, and the path helpers of this file report a NULL value
+ * as "not found", which cannot describe a node by its type alone.
+ *
+ * @param struct json *node
+ *   The decoded JSON node to check, or NULL when decoding found no node.
+ * @param const char *document
+ *   The document the node was decoded from, for the failure message.
+ * @param double expected_value
+ *   The expected number value.
+ *
+ * @return int
+ *   EXIT_SUCCESS if the node is the expected number, otherwise EXIT_FAILURE.
+ */
+static int check_json_number_node(struct json *node, const char *document, double expected_value) {
+  // Check the node was decoded.
+  if (node == NULL) {
+    fprintf(stderr, "Failed to decode a node of '%s'.\n", document);
+    return EXIT_FAILURE;
+  }
+  // Check the node holds a number.
+  if (node->type != JSON_number) {
+    fprintf(stderr, "The node of '%s' is not a number.\n", document);
+    return EXIT_FAILURE;
+  }
+  // Check the node carries a value.
+  if (node->value == NULL) {
+    fprintf(stderr, "The number node of '%s' carries no value.\n", document);
+    return EXIT_FAILURE;
+  }
+  // Read the node's value; a number's value is one heap double.
+  double *decoded_value = (double *)node->value;
+  if (*decoded_value != expected_value) {
+    fprintf(stderr, "The number of '%s' is %lf, not %lf.\n", document, *decoded_value, expected_value);
+    return EXIT_FAILURE;
+  }
+  // Print the result.
+  printf("The number of '%s' is %lf.\n", document, *decoded_value);
+  return EXIT_SUCCESS;
+}
+
+/**
  * Check that documents holding booleans and nulls decode into the nodes
  * they describe.
  *
@@ -303,6 +349,153 @@ static int check_decoded_documents_hold_booleans_and_nulls(void) {
 }
 
 /**
+ * Check that a document whose number is not valid JSON decodes to NULL.
+ *
+ * json_decode() must reject every number that is not a JSON number (RFC
+ * 8259, section 6) instead of reading part of it as a different value:
+ * '[-]' is not 0, '[1.2.3]' is not 1.2, '[01]' is not 1, and '1e999'
+ * overflows a double, which has no finite value. A document that decodes
+ * fails the check, and its tree is destroyed before the failure is
+ * reported, so the memory checks that run the tests see the failure alone
+ * and no leak with it.
+ *
+ * @return int
+ *   EXIT_SUCCESS if every document decodes to NULL, otherwise EXIT_FAILURE.
+ */
+static int check_invalid_numbers_are_rejected(void) {
+  // Each row is a document whose number is not valid JSON; the decode must
+  // return NULL for every document.
+  const char *documents[] = {
+    // A minus sign with no digit after it.
+    "[-]",
+    // Two decimal points in one run.
+    "[1.2.3]",
+    // A minus sign inside the run.
+    "[1-2]",
+    // A decimal point with no integer digit.
+    "[.5]",
+    // A leading zero before another digit.
+    "[01]",
+    // A leading plus sign, which JSON forbids.
+    "[+1]",
+    // A decimal point with no digit after it.
+    "[1.]",
+    // A minus sign before a decimal point with no integer digit.
+    "[-.5]",
+    // An exponent with no digit after it.
+    "[1e]",
+    // An exponent sign with no digit after it.
+    "[1e+]",
+    // A number that overflows a double.
+    "[1e999]",
+  };
+  // The number of documents in the table.
+  const size_t document_count = sizeof(documents) / sizeof(documents[0]);
+
+  // Loop through the documents.
+  for (size_t i = 0; i < document_count; ++i) {
+    const char *document = documents[i];
+
+    // Decode the document; the decode must fail.
+    struct json *decoded = json_decode(document);
+    if (decoded != NULL) {
+      // The document decoded; free the tree it decoded, so the run reports
+      // the failure and leaks nothing of its own.
+      json_destroy(decoded);
+      fprintf(stderr, "Decoded '%s', whose number is not valid JSON.\n", document);
+      return EXIT_FAILURE;
+    }
+
+    // Print the result.
+    printf("'%s' is rejected.\n", document);
+  }
+
+  return EXIT_SUCCESS;
+}
+
+/**
+ * Check that a valid JSON number decodes to the value it decoded to before.
+ *
+ * The grammar check must not change a valid number: '[0]', '[-0]', '[10]',
+ * '[1.5]', '[1e5]', '[2E-3]', '[-0.5e+10]' and '{"a":-12.25}' decode to the
+ * same doubles they decoded to before. The number is the array's only
+ * element, or the object's member "a". Each decoded document is destroyed at
+ * the end of its case, so the memory checks that run the tests fail the run
+ * while any node of it leaks.
+ *
+ * @return int
+ *   EXIT_SUCCESS if every valid number keeps its value,
+ *   otherwise EXIT_FAILURE.
+ */
+static int check_valid_numbers_keep_their_values(void) {
+  // Each row is a document holding one valid number as its only array
+  // element.
+  const char *array_documents[] = {
+    "[0]",
+    "[-0]",
+    "[10]",
+    "[1.5]",
+    "[1e5]",
+    "[2E-3]",
+    "[-0.5e+10]",
+  };
+  // The value each array document's number must decode to, one per row.
+  const double array_values[] = {
+    0.0,
+    -0.0,
+    10.0,
+    1.5,
+    100000.0,
+    0.002,
+    -5000000000.0,
+  };
+  // The number of rows in the two tables.
+  const size_t array_count = sizeof(array_documents) / sizeof(array_documents[0]);
+
+  // Loop through the documents.
+  for (size_t i = 0; i < array_count; ++i) {
+    const char *document = array_documents[i];
+
+    // Decode the document; the decode must succeed.
+    struct json *decoded = json_decode(document);
+    if (decoded == NULL) {
+      fprintf(stderr, "Failed to decode '%s'.\n", document);
+      return EXIT_FAILURE;
+    }
+
+    // Find the number: the array's only element, by its position.
+    struct json *number_node = json_find_node_by_index(decoded, 0);
+    // Check the element is the expected number.
+    if (check_json_number_node(number_node, document, array_values[i]) == EXIT_FAILURE) {
+      json_destroy(decoded);
+      return EXIT_FAILURE;
+    }
+
+    // Clean up allocated memory.
+    json_destroy(decoded);
+  }
+
+  // Decode the object document, whose member "a" holds the number.
+  const char *object_document = "{\"a\":-12.25}";
+  struct json *decoded_object = json_decode(object_document);
+  if (decoded_object == NULL) {
+    fprintf(stderr, "Failed to decode '%s'.\n", object_document);
+    return EXIT_FAILURE;
+  }
+  // Find the member's node by its key.
+  struct json *object_number = json_find_node(decoded_object, "a", '.');
+  // Check the member is the expected number.
+  if (check_json_number_node(object_number, object_document, -12.25) == EXIT_FAILURE) {
+    json_destroy(decoded_object);
+    return EXIT_FAILURE;
+  }
+  // Clean up allocated memory.
+  json_destroy(decoded_object);
+
+  return EXIT_SUCCESS;
+}
+
+/**
  * {@inheritdoc}
  */
 int run_json_decode_unit_tests(void) {
@@ -345,6 +538,16 @@ int run_json_decode_unit_tests(void) {
 
   // Check that documents holding booleans and nulls decode into their nodes.
   if (check_decoded_documents_hold_booleans_and_nulls() == EXIT_FAILURE) {
+    return EXIT_FAILURE;
+  }
+
+  // Check that a document whose number is not valid JSON decodes to NULL.
+  if (check_invalid_numbers_are_rejected() == EXIT_FAILURE) {
+    return EXIT_FAILURE;
+  }
+
+  // Check that a valid number decodes to the value it decoded to before.
+  if (check_valid_numbers_keep_their_values() == EXIT_FAILURE) {
     return EXIT_FAILURE;
   }
 
