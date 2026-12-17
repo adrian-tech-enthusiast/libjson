@@ -123,6 +123,9 @@ char *json_encode(struct json *object) {
   }
   // Try to encode the JSON object.
   if (_encode_json(object, tokenizer) == 0) {
+    // Free the string buffer the tokenizer holds: st_destroy() frees the
+    // instance only, and on this path no caller ever receives the buffer.
+    free(tokenizer->string);
     // Free the tokenizer memory.
     st_destroy(tokenizer);
     return NULL;
