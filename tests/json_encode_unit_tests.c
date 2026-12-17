@@ -627,6 +627,172 @@ static int run_json_encode_unit_tests_n(void) {
 }
 
 /**
+ * Build an object whose member "w" holds a node without a value, and check
+ * that the encode refuses it.
+ *
+ * A string or number node whose value is NULL must fail the encode, as a
+ * boolean without a value does (#23), instead of encoding as nothing and
+ * leaving invalid JSON such as {"w":}, which json_decode cannot read back.
+ *
+ * @param const enum JSONDataType value_type
+ *   The type of the member's value node: JSON_number or JSON_string.
+ * @param const char *name
+ *   The value's name, for the result messages.
+ *
+ * @return int
+ *   EXIT_SUCCESS when json_encode() returned NULL, otherwise
+ *   EXIT_FAILURE.
+ */
+static int run_json_encode_rejects_valueless_member_row(const enum JSONDataType value_type, const char *name) {
+  // Build the member node "w" that receives the value.
+  struct json *object = json_object("w", NULL);
+  if (object == NULL) {
+    fprintf(stderr, "Failed to create the JSON object for '%s'.\n", name);
+    return EXIT_FAILURE;
+  }
+  // Create the member's value: a node without a value. json_create() takes
+  // any value pointer, so json_create(value_type, NULL) is a node whose
+  // value is missing.
+  struct json *value = json_create(value_type, NULL);
+  if (value == NULL) {
+    fprintf(stderr, "Failed to create the JSON value for '%s'.\n", name);
+    json_destroy(object);
+    return EXIT_FAILURE;
+  }
+  // The member takes ownership of the value.
+  json_push(object, value);
+  // Encode the object: the member's value has none, so the encode must fail.
+  char *encoded = json_encode(object);
+  if (encoded != NULL) {
+    fprintf(stderr, "Encoding the object with the '%s' member returned '%s'; expected NULL.\n", name, encoded);
+    free(encoded);
+    json_destroy(object);
+    return EXIT_FAILURE;
+  }
+  // Clean up allocated memory.
+  json_destroy(object);
+  // The encode refused the member without a value.
+  return EXIT_SUCCESS;
+}
+
+static int run_json_encode_unit_tests_o(void) {
+  // A string or number node without a value encodes as nothing, and the
+  // encode still succeeds: json_encode() returns invalid JSON such as
+  // {"w":}, which json_decode cannot read back. The encode must refuse it:
+  // an object whose member "w" holds one of the two nodes returns NULL.
+  const enum JSONDataType value_types[] = {JSON_number, JSON_string};
+  const char *names[] = {
+    // A number node without a value.
+    "number",
+    // A string node without a value.
+    "string",
+  };
+  // The number of types in the table.
+  const size_t count = sizeof(value_types) / sizeof(value_types[0]);
+
+  // Loop through the types.
+  for (size_t i = 0; i < count; ++i) {
+    // Run the check for one type.
+    if (run_json_encode_rejects_valueless_member_row(value_types[i], names[i]) == EXIT_FAILURE) {
+      return EXIT_FAILURE;
+    }
+  }
+  return EXIT_SUCCESS;
+}
+
+static int run_json_encode_unit_tests_q(void) {
+  // Create the following JSON array:
+  // [
+  //   1,
+  //   <a number node without a value>
+  // ]
+  // The finite number encodes, but the member without a value fails the
+  // whole encode: the array must return NULL, not partial text such as
+  // [1,], which json_decode cannot read back.
+  struct json *container = json_array();
+  if (container == NULL) {
+    fprintf(stderr, "Failed to create the JSON array.\n");
+    return EXIT_FAILURE;
+  }
+  // Create the member node that holds the finite number.
+  struct json *finite_number = json_number(1);
+  if (finite_number == NULL) {
+    fprintf(stderr, "Failed to create the finite JSON number.\n");
+    json_destroy(container);
+    return EXIT_FAILURE;
+  }
+  // Create the member node without a value: json_create() takes any value
+  // pointer, so json_create(JSON_number, NULL) is a node whose value is
+  // missing.
+  struct json *valueless_number = json_create(JSON_number, NULL);
+  if (valueless_number == NULL) {
+    fprintf(stderr, "Failed to create the JSON number without a value.\n");
+    json_destroy(container);
+    return EXIT_FAILURE;
+  }
+  // The container takes ownership of the two members.
+  json_push(container, finite_number);
+  json_push(container, valueless_number);
+  // Encode the array: the member without a value must fail the encode.
+  char *encoded = json_encode(container);
+  if (encoded != NULL) {
+    fprintf(stderr, "Encoding the array with a member without a value returned '%s'; expected NULL.\n", encoded);
+    free(encoded);
+    json_destroy(container);
+    return EXIT_FAILURE;
+  }
+  // Clean up allocated memory.
+  json_destroy(container);
+  return EXIT_SUCCESS;
+}
+
+static int run_json_encode_unit_tests_r(void) {
+  // Create the following JSON object:
+  // {
+  //   "s": "a",
+  //   "n": 1.5
+  // }
+  // A string and a number that hold values: the encode must keep writing
+  // them, exactly as before.
+  struct json *object = json_empty_object();
+  if (object == NULL) {
+    fprintf(stderr, "Failed to create the JSON object.\n");
+    return EXIT_FAILURE;
+  }
+  // Create the member node that holds the string.
+  struct json *string_member = json_object_string("s", "a");
+  if (string_member == NULL) {
+    fprintf(stderr, "Failed to create the JSON string member.\n");
+    json_destroy(object);
+    return EXIT_FAILURE;
+  }
+  // Create the member node that holds the number.
+  struct json *number_member = json_object_number("n", 1.5);
+  if (number_member == NULL) {
+    fprintf(stderr, "Failed to create the JSON number member.\n");
+    json_destroy(object);
+    return EXIT_FAILURE;
+  }
+  // The object takes ownership of the two members.
+  json_push(object, string_member);
+  json_push(object, number_member);
+  // Encode the object.
+  char expected[] = "{\"s\":\"a\",\"n\":1.5}";
+  char *encoded = json_encode(object);
+  if (encoded == NULL) {
+    fprintf(stderr, "Failed to encode the JSON object.\n");
+    json_destroy(object);
+    return EXIT_FAILURE;
+  }
+  // Compare the encoded JSON string with the expected JSON string.
+  int result = run_json_encode_compare(expected, encoded);
+  // Clean up allocated memory.
+  free(encoded);
+  json_destroy(object);
+  return result;
+}
+
+/**
  * {@inheritdoc}
  */
 int run_json_encode_unit_tests(void) {
@@ -670,6 +836,15 @@ int run_json_encode_unit_tests(void) {
     return EXIT_FAILURE;
   }
   if (run_json_encode_unit_tests_n() == EXIT_FAILURE) {
+    return EXIT_FAILURE;
+  }
+  if (run_json_encode_unit_tests_o() == EXIT_FAILURE) {
+    return EXIT_FAILURE;
+  }
+  if (run_json_encode_unit_tests_q() == EXIT_FAILURE) {
+    return EXIT_FAILURE;
+  }
+  if (run_json_encode_unit_tests_r() == EXIT_FAILURE) {
     return EXIT_FAILURE;
   }
   return EXIT_SUCCESS;
