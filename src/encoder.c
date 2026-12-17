@@ -46,7 +46,7 @@ int _encode_json_string(struct json *json_object, struct StringTokenizer *tokeni
   }
   // Append the string value.
   char *value = (char *)json_object->value;
-  if (value != NULL && st_append_quoted_string(tokenizer, value) == 0) {
+  if (value != NULL && st_append_quoted_string(tokenizer, value) == 1) {
     return 0;
   }
   // String encoding completed.
@@ -62,7 +62,7 @@ int _encode_json_number(struct json *json_object, struct StringTokenizer *tokeni
   }
   // Append the double value.
   double *value = (double *)json_object->value;
-  if (value != NULL && st_append_double(tokenizer, value) == 0) {
+  if (value != NULL && st_append_double(tokenizer, value) == 1) {
     return 0;
   }
   // Number encoding completed.
@@ -79,11 +79,11 @@ int _encode_json_boolean(struct json *json_object, struct StringTokenizer *token
   // Get the bool value as int.
   int *value = (int *)json_object->value;
   // Append the true token.
-  if (*value == 1 && st_append_string(tokenizer, "true") == 1) {
+  if (*value == 1 && st_append_string(tokenizer, "true") == 0) {
     return 1;
   }
   // Append the false token.
-  if (*value == 0 && st_append_string(tokenizer, "false") == 1) {
+  if (*value == 0 && st_append_string(tokenizer, "false") == 0) {
     return 1;
   }
   // Boolean encoding completed.
@@ -97,8 +97,13 @@ int _encode_json_null(struct json *json_object, struct StringTokenizer *tokenize
   if (json_object->type != JSON_null) {
     return 0;
   }
-  // Append the null token.
-  return st_append_string(tokenizer, "null");
+  // Append the null token; libstr returns 0 on success and 1 on failure, the
+  // opposite of this function's own return.
+  if (st_append_string(tokenizer, "null") == 1) {
+    return 0;
+  }
+  // Null encoding completed.
+  return 1;
 }
 
 /**
@@ -109,7 +114,7 @@ int _encode_json_array(struct json *json_object, struct StringTokenizer *tokeniz
     return 0;
   }
   // Append the start array token.
-  if (st_append_string(tokenizer, "[") == 0) {
+  if (st_append_string(tokenizer, "[") == 1) {
     return 0;
   }
   // Loop through the comma separated array elements.
@@ -120,14 +125,14 @@ int _encode_json_array(struct json *json_object, struct StringTokenizer *tokeniz
       return 0;
     }
     // Append comma(if there is a next sibling).
-    if (current->next != NULL && st_append_string(tokenizer, ",") == 0) {
+    if (current->next != NULL && st_append_string(tokenizer, ",") == 1) {
       return 0;
     }
     // Move forward to the next sibling array.
     current = current->next;
   } while (current != NULL);
   // Append the end array token.
-  if (st_append_string(tokenizer, "]") == 0) {
+  if (st_append_string(tokenizer, "]") == 1) {
     return 0;
   }
   // JSON array encoding completed.
@@ -143,7 +148,7 @@ int _encode_json_object(struct json *json_object, struct StringTokenizer *tokeni
     return 0;
   }
   // Append the start object token '{'.
-  if (st_append_string(tokenizer, "{") == 0) {
+  if (st_append_string(tokenizer, "{") == 1) {
     return 0;
   }
   // Initialize the pointer to iterate through the JSON object's elements.
@@ -157,11 +162,11 @@ int _encode_json_object(struct json *json_object, struct StringTokenizer *tokeni
     // Check if both key and value are non-NULL before processing.
     if (current->key != NULL && current->value != NULL) {
       // Append the key enclosed in quotes.
-      if (st_append_quoted_string(tokenizer, current->key) == 0) {
+      if (st_append_quoted_string(tokenizer, current->key) == 1) {
         return 0;
       }
       // Append the colon token ':' to separate key and value.
-      if (st_append_string(tokenizer, ":") == 0) {
+      if (st_append_string(tokenizer, ":") == 1) {
         return 0;
       }
       // Append the encoded value.
@@ -170,14 +175,14 @@ int _encode_json_object(struct json *json_object, struct StringTokenizer *tokeni
       }
     }
     // Append a comma ',' if there is a next sibling element.
-    if (current->next != NULL && st_append_string(tokenizer, ",") == 0) {
+    if (current->next != NULL && st_append_string(tokenizer, ",") == 1) {
       return 0;
     }
     // Move forward to the next sibling object.
     current = current->next;
   } while (current != NULL);
   // Append the end object token '}'.
-  if (st_append_string(tokenizer, "}") == 0) {
+  if (st_append_string(tokenizer, "}") == 1) {
     return 0;
   }
   // JSON object encoding completed successfully.
