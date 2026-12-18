@@ -496,6 +496,78 @@ static int check_valid_numbers_keep_their_values(void) {
 }
 
 /**
+ * Check that empty objects and arrays decode and encode back unchanged.
+ *
+ * json_decode() must read every document that holds an empty object or an
+ * empty array, alone or as a value: json_encode() already writes {} and [],
+ * so the library could not read back its own output. Each document is
+ * decoded, encoded back to text and compared with the original; a document
+ * that fails to decode, or that does not encode back unchanged, fails the
+ * check. Each decoded document is destroyed at the end of its case, so the
+ * memory checks that run the tests fail the run while any node of it leaks.
+ *
+ * @return int
+ *   EXIT_SUCCESS if every document decodes and encodes back unchanged,
+ *   otherwise EXIT_FAILURE.
+ */
+static int check_empty_objects_and_arrays_decode(void) {
+  // Each row is a document holding an empty object or an empty array,
+  // alone or as a value; every document must encode back unchanged, so
+  // each row is also its own expected result.
+  const char *documents[] = {
+    // An empty object on its own.
+    "{}",
+    // An empty array on its own.
+    "[]",
+    // An empty array as the value of an object member.
+    "{\"a\":[]}",
+    // An empty object as the value of an object member.
+    "{\"a\":{}}",
+    // An empty array and an empty object as the elements of an array.
+    "[[],{}]",
+  };
+  // The number of documents in the table.
+  const size_t document_count = sizeof(documents) / sizeof(documents[0]);
+
+  // Loop through the documents.
+  for (size_t i = 0; i < document_count; ++i) {
+    const char *document = documents[i];
+
+    // Decode the document; the decode must succeed.
+    struct json *decoded = json_decode(document);
+    if (decoded == NULL) {
+      fprintf(stderr, "Failed to decode '%s'.\n", document);
+      return EXIT_FAILURE;
+    }
+
+    // Encode the decoded document back to text.
+    char *encoded = json_encode(decoded);
+    if (encoded == NULL) {
+      fprintf(stderr, "Failed to encode the decoded '%s'.\n", document);
+      json_destroy(decoded);
+      return EXIT_FAILURE;
+    }
+
+    // The document must encode back unchanged.
+    if (strcmp(encoded, document) != 0) {
+      fprintf(stderr, "The decoded '%s' encodes back to '%s'.\n", document, encoded);
+      free(encoded);
+      json_destroy(decoded);
+      return EXIT_FAILURE;
+    }
+
+    // Print the result.
+    printf("Decoded '%s' and encoded it back unchanged.\n", document);
+
+    // Clean up allocated memory.
+    free(encoded);
+    json_destroy(decoded);
+  }
+
+  return EXIT_SUCCESS;
+}
+
+/**
  * {@inheritdoc}
  */
 int run_json_decode_unit_tests(void) {
@@ -548,6 +620,11 @@ int run_json_decode_unit_tests(void) {
 
   // Check that a valid number decodes to the value it decoded to before.
   if (check_valid_numbers_keep_their_values() == EXIT_FAILURE) {
+    return EXIT_FAILURE;
+  }
+
+  // Check that empty objects and arrays decode and encode back unchanged.
+  if (check_empty_objects_and_arrays_decode() == EXIT_FAILURE) {
     return EXIT_FAILURE;
   }
 
