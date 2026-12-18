@@ -105,18 +105,16 @@ static int is_json_whitespace(const char character) {
 /**
  * Moves the tokenizer past a run of JSON whitespace.
  *
- * The scan steps over every whitespace character before the end of the
- * string, and it stops at the first character that is not whitespace or at
- * the end of the string, where st_current_token() returns the closing NUL.
+ * The scan steps the tokenizer past every whitespace character it reports,
+ * and it stops at the first character that is not whitespace or at the end
+ * of the string, where st_current_token() returns the closing NUL.
  *
  * @param struct StringTokenizer *tokenizer
- *   The tokenizer whose position moves past the run of whitespace.
+ *   The tokenizer moved past the run of whitespace.
  */
 static void skip_json_whitespace(struct StringTokenizer *tokenizer) {
-  // Check the bounds before the read: the scan must never run past the
-  // buffer.
-  while (tokenizer->position < tokenizer->length && is_json_whitespace(tokenizer->string[tokenizer->position]) != 0) {
-    tokenizer->position++;
+  while (is_json_whitespace(st_current_token(tokenizer)) != 0) {
+    st_next_token(tokenizer);
   }
 }
 
@@ -150,12 +148,12 @@ struct json *json_decode(const char *json_string) {
   // the tokenizer's position on the value's last character, so step past it
   // and skip the whitespace after the value.
   if (json_object != NULL) {
-    tokenizer->position++;
+    st_next_token(tokenizer);
     skip_json_whitespace(tokenizer);
     // Any other character left means the text holds more than the one JSON
     // value: refuse the decode and free the tree, so the caller gets nothing
     // and nothing of the refused text is left allocated.
-    if (tokenizer->position < tokenizer->length) {
+    if (st_current_token(tokenizer) != '\0') {
       json_destroy(json_object);
       json_object = NULL;
     }
