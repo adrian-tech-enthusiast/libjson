@@ -4,11 +4,14 @@
 /**
  * Runs the JSON open unit tests.
  *
- * This function writes a file holding invalid JSON under build/, opens it
- * with json_open(), and checks that the open returns NULL; the memory
- * checks that run the tests fail the run while any node decoded before the
- * failure leaks. The test file is removed after the check. If the check
- * fails, an error message is printed to stderr.
+ * This function checks json_open on three files under build/: it writes a
+ * valid JSON document, opens it, and checks that the open returns the
+ * decoded tree; it writes a file holding invalid JSON and checks that the
+ * open returns NULL, the memory checks that run the tests failing the run
+ * while any node decoded before the failure leaks; and it opens a path no
+ * file is ever written to, checking that the open returns NULL. The test
+ * files are removed after the checks. If a check fails, an error message is
+ * printed to stderr.
  *
  * @return int
  *   EXIT_SUCCESS if all tests pass, otherwise EXIT_FAILURE.

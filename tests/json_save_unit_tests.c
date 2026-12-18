@@ -1,6 +1,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <math.h>
 #include <filehelper.h>
 #include "../include/json.h"
 #include "../src/save.h"
@@ -14,6 +15,10 @@ static const char *save_file_path = "build/json_save_unit_tests.json";
 // The file the failure test saves into; its directory does not exist, so
 // the write fails.
 static const char *missing_dir_file_path = "build/json_save_unit_tests_missing_dir/output.json";
+
+// The file the unencodable-object test saves into; the save must fail before
+// it writes, so no file may exist at this path.
+static const char *unencodable_file_path = "build/json_save_unit_tests_unencodable.json";
 
 /**
  * Check json_save's success path: the object is saved to the file, and
@@ -107,6 +112,60 @@ static int check_save_failure(void) {
 }
 
 /**
+ * Check json_save's encode-failure path: saving a tree that holds a number
+ * JSON has no text for reports the write failure and writes no file.
+ *
+ * JSON has no NaN (RFC 8259, section 6): the encode refuses a number
+ * holding one, so the save must fail on the encode and must not write the
+ * file. The check builds {"x": NAN}, saves it, and requires the failure
+ * return and no file at the path.
+ *
+ * @return int
+ *   EXIT_SUCCESS if json_save reports the failure and writes no file,
+ *   otherwise EXIT_FAILURE.
+ */
+static int check_save_of_an_unencodable_object(void) {
+  // Build the object to save: {"x": NAN}.
+  struct json *object = json_empty_object();
+  if (object == NULL) {
+    fprintf(stderr, "Failed to create JSON object.\n");
+    return EXIT_FAILURE;
+  }
+  // Add the member whose number the encode refuses.
+  struct json *member = json_object_number("x", NAN);
+  if (member == NULL) {
+    fprintf(stderr, "Failed to create the JSON member holding NaN.\n");
+    json_destroy(object);
+    return EXIT_FAILURE;
+  }
+  json_push(object, member);
+
+  // Save the object; the save must fail, because the encode refuses the NaN.
+  if (json_save(object, unencodable_file_path) != WRITE_FAILURE) {
+    fprintf(stderr, "Saving the object with a NaN member did not report a write failure.\n");
+    json_destroy(object);
+    return EXIT_FAILURE;
+  }
+
+  // The failed save must not write the file: remove() succeeds when it
+  // removes a file, and fails when there is no file to remove, so a success
+  // here means the failed save wrote the file.
+  if (remove(unencodable_file_path) == 0) {
+    fprintf(stderr, "The failed save wrote the file '%s'.\n", unencodable_file_path);
+    remove(unencodable_file_path);
+    json_destroy(object);
+    return EXIT_FAILURE;
+  }
+
+  // Clean up allocated memory.
+  json_destroy(object);
+
+  // Print results.
+  printf("Saving the object with a NaN member reported the write failure and wrote no file.\n");
+  return EXIT_SUCCESS;
+}
+
+/**
  * {@inheritdoc}
  */
 int run_json_save_unit_tests(void) {
@@ -114,6 +173,9 @@ int run_json_save_unit_tests(void) {
     return EXIT_FAILURE;
   }
   if (check_save_failure() == EXIT_FAILURE) {
+    return EXIT_FAILURE;
+  }
+  if (check_save_of_an_unencodable_object() == EXIT_FAILURE) {
     return EXIT_FAILURE;
   }
   return EXIT_SUCCESS;
