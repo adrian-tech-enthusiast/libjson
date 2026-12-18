@@ -62,9 +62,12 @@ static int run_json_encode_unit_tests_a(void) {
   }
 
   // Add properties to the employee object.
-  json_push(employee, json_object_string("name", "John"));
-  json_push(employee, json_object_number("age", 30));
-  json_push(employee, json_object_string("city", "New York"));
+  struct json *name_member = json_object_string("name", "John");
+  json_push(employee, name_member);
+  struct json *age_member = json_object_number("age", 30);
+  json_push(employee, age_member);
+  struct json *city_member = json_object_string("city", "New York");
+  json_push(employee, city_member);
 
   // Encode the employee JSON object.
   char expected_json_string[] = "{\"employee\":{\"name\":\"John\",\"age\":30,\"city\":\"New York\"}}";
@@ -123,7 +126,8 @@ static int run_json_encode_unit_tests_c(void) {
     return EXIT_FAILURE;
   }
   // Add properties to the empty_property object.
-  json_push(empty_property, json_empty_object());
+  struct json *empty_object = json_empty_object();
+  json_push(empty_property, empty_object);
   // Encode the employee JSON object.
   char expected[] = "{\"empty_property\":{}}";
   char *encoded = json_encode(empty_property);
@@ -155,16 +159,24 @@ static int run_json_encode_unit_tests_d(void) {
     return EXIT_FAILURE;
   }
   struct json *row_1 = json_array();
-  json_push(row_1, json_number(1));
-  json_push(row_1, json_number(2));
-  json_push(row_1, json_number(3));
-  json_push(row_1, json_number(4));
+  struct json *number_1 = json_number(1);
+  json_push(row_1, number_1);
+  struct json *number_2 = json_number(2);
+  json_push(row_1, number_2);
+  struct json *number_3 = json_number(3);
+  json_push(row_1, number_3);
+  struct json *number_4 = json_number(4);
+  json_push(row_1, number_4);
 
   struct json *row_2 = json_array();
-  json_push(row_2, json_number(5));
-  json_push(row_2, json_number(6));
-  json_push(row_2, json_number(7));
-  json_push(row_2, json_number(8));
+  struct json *number_5 = json_number(5);
+  json_push(row_2, number_5);
+  struct json *number_6 = json_number(6);
+  json_push(row_2, number_6);
+  struct json *number_7 = json_number(7);
+  json_push(row_2, number_7);
+  struct json *number_8 = json_number(8);
+  json_push(row_2, number_8);
 
   // Add properties to the empty_property object.
   json_push(container, row_1);
@@ -202,9 +214,12 @@ static int run_json_encode_unit_tests_e(void) {
   }
 
   // Add properties to the jobject object.
-  json_push(jobject, json_object_string("name", "John"));
-  json_push(jobject, json_object_number("age", 30));
-  json_push(jobject, json_object_string("city", "New York"));
+  struct json *name_member = json_object_string("name", "John");
+  json_push(jobject, name_member);
+  struct json *age_member = json_object_number("age", 30);
+  json_push(jobject, age_member);
+  struct json *city_member = json_object_string("city", "New York");
+  json_push(jobject, city_member);
 
   // Encode the jobject JSON object.
   char expected_json_string[] = "{\"name\":\"John\",\"age\":30,\"city\":\"New York\"}";

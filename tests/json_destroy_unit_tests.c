@@ -106,13 +106,17 @@ static struct json *build_user_property(void) {
   if (user == NULL) {
     return NULL;
   }
-  json_push(user, json_object_string("name", "John"));
-  json_push(user, json_object_number("age", 30));
+  struct json *name_member = json_object_string("name", "John");
+  json_push(user, name_member);
+  struct json *age_member = json_object_number("age", 30);
+  json_push(user, age_member);
   // The "scores" key node names an array of two numbers.
   struct json *scores = json_object("scores", NULL);
   struct json *scores_array = json_array();
-  json_push(scores_array, json_number(1));
-  json_push(scores_array, json_number(2));
+  struct json *number_1 = json_number(1);
+  json_push(scores_array, number_1);
+  struct json *number_2 = json_number(2);
+  json_push(scores_array, number_2);
   json_push(scores, scores_array);
   json_push(user, scores);
   // The "user" property is built.
@@ -138,12 +142,16 @@ static struct json *build_matrix_property(void) {
   }
   struct json *matrix_array = json_array();
   struct json *first_row = json_array();
-  json_push(first_row, json_number(1));
-  json_push(first_row, json_number(2));
+  struct json *number_1 = json_number(1);
+  json_push(first_row, number_1);
+  struct json *number_2 = json_number(2);
+  json_push(first_row, number_2);
   json_push(matrix_array, first_row);
   struct json *second_row = json_array();
-  json_push(second_row, json_number(3));
-  json_push(second_row, json_number(4));
+  struct json *number_3 = json_number(3);
+  json_push(second_row, number_3);
+  struct json *number_4 = json_number(4);
+  json_push(second_row, number_4);
   json_push(matrix_array, second_row);
   json_push(matrix, matrix_array);
   // The "matrix" property is built.
@@ -242,7 +250,8 @@ static int check_destroy_multiple_nested_documents(void) {
     fprintf(stderr, "Failed to create the JSON object.\n");
     return EXIT_FAILURE;
   }
-  json_push(first, json_object_number("a", 1));
+  struct json *a_member = json_object_number("a", 1);
+  json_push(first, a_member);
 
   // Build the second document: {"b":{"c":"text"}}, an object nested in
   // an object.
@@ -259,7 +268,8 @@ static int check_destroy_multiple_nested_documents(void) {
     json_destroy(first);
     return EXIT_FAILURE;
   }
-  json_push(b, json_object_string("c", "text"));
+  struct json *c_member = json_object_string("c", "text");
+  json_push(b, c_member);
   json_push(second, b);
 
   // Destroy the array of documents, with a NULL slot in the middle; the

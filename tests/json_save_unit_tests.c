@@ -36,8 +36,10 @@ static int check_save_to_file(void) {
     return EXIT_FAILURE;
   }
   // Add properties to the object.
-  json_push(object, json_object_string("name", "John"));
-  json_push(object, json_object_number("age", 30));
+  struct json *name_member = json_object_string("name", "John");
+  json_push(object, name_member);
+  struct json *age_member = json_object_number("age", 30);
+  json_push(object, age_member);
 
   // The file must hold the object's JSON encoding.
   char expected[] = "{\"name\":\"John\",\"age\":30}";
@@ -93,8 +95,10 @@ static int check_save_failure(void) {
     return EXIT_FAILURE;
   }
   // Add properties to the object.
-  json_push(object, json_object_string("name", "John"));
-  json_push(object, json_object_number("age", 30));
+  struct json *name_member = json_object_string("name", "John");
+  json_push(object, name_member);
+  struct json *age_member = json_object_number("age", 30);
+  json_push(object, age_member);
 
   // Save to the missing directory; the write must fail.
   if (json_save(object, missing_dir_file_path) != WRITE_FAILURE) {
