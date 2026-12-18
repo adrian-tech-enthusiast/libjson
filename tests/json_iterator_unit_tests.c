@@ -344,6 +344,192 @@ static int check_object_element_members_are_found(void) {
 }
 
 /**
+ * Check that json_find_node_by_index finds an object member by the index's
+ * digits.
+ *
+ * JSON requires every key to be a string, so on any node that is not an
+ * array the index is turned into a string and looked up as a key. The check
+ * decodes an object whose keys are "0" and "1", finds each member by its
+ * index with its value, and requires nothing for an index that is not a
+ * key, or for the negative index -1.
+ *
+ * @return int
+ *   EXIT_SUCCESS if both members are found by their index and the other
+ *   lookups find nothing, otherwise EXIT_FAILURE.
+ */
+static int check_object_member_by_index(void) {
+  // Decode the object whose keys are the digits 0 and 1.
+  struct json *decoded = json_decode("{\"0\":\"x\",\"1\":2}");
+  if (decoded == NULL) {
+    fprintf(stderr, "Failed to decode the JSON object with digit keys.\n");
+    return EXIT_FAILURE;
+  }
+  // The member at index 0 is the string "x".
+  struct json *first_member = json_find_node_by_index(decoded, 0);
+  if (first_member == NULL || first_member->type != JSON_string || first_member->value == NULL) {
+    fprintf(stderr, "Failed to find the string member at index 0.\n");
+    json_destroy(decoded);
+    return EXIT_FAILURE;
+  }
+  const char *first_value = (const char *)first_member->value;
+  if (strcmp(first_value, "x") != 0) {
+    fprintf(stderr, "The member at index 0 is '%s', not 'x'.\n", first_value);
+    json_destroy(decoded);
+    return EXIT_FAILURE;
+  }
+  // The member at index 1 is the number 2.
+  struct json *second_member = json_find_node_by_index(decoded, 1);
+  if (second_member == NULL || second_member->type != JSON_number || second_member->value == NULL) {
+    fprintf(stderr, "Failed to find the number member at index 1.\n");
+    json_destroy(decoded);
+    return EXIT_FAILURE;
+  }
+  double *second_value = (double *)second_member->value;
+  if (*second_value != 2.0) {
+    fprintf(stderr, "The member at index 1 is %lf, not 2.\n", *second_value);
+    json_destroy(decoded);
+    return EXIT_FAILURE;
+  }
+  // An index that is not a key finds nothing.
+  if (check_not_found_at_index(decoded, 2, "The lookup of index 2, which is not a key") == EXIT_FAILURE) {
+    json_destroy(decoded);
+    return EXIT_FAILURE;
+  }
+  // The negative index finds nothing either.
+  if (check_not_found_at_index(decoded, -1, "The lookup of the negative index -1") == EXIT_FAILURE) {
+    json_destroy(decoded);
+    return EXIT_FAILURE;
+  }
+  // Clean up allocated memory.
+  json_destroy(decoded);
+  printf("json_find_node_by_index found the object members by their index's digits.\n");
+  return EXIT_SUCCESS;
+}
+
+/**
+ * Check that the retrieval functions find only the node type they document.
+ *
+ * json_get_array, json_get_object, json_get_number and
+ * json_get_number_string each find the node at the path and return it only
+ * when the node holds the type the function documents; every other case
+ * returns NULL. The check decodes an object holding a string, a number, an
+ * object and an array member, and checks each function on its own member, on
+ * a member of another type, on a missing path, and on a NULL object.
+ *
+ * @return int
+ *   EXIT_SUCCESS if every function finds only its documented type, otherwise
+ *   EXIT_FAILURE.
+ */
+static int check_retrieval_functions(void) {
+  // Decode the object with one member of each type:
+  // {"s":"text","n":5,"o":{"a":1},"arr":[1,2]}.
+  struct json *decoded = json_decode("{\"s\":\"text\",\"n\":5,\"o\":{\"a\":1},\"arr\":[1,2]}");
+  if (decoded == NULL) {
+    fprintf(stderr, "Failed to decode the JSON object with one member of each type.\n");
+    return EXIT_FAILURE;
+  }
+  // json_get_array finds the array member only.
+  struct json *array = json_get_array(decoded, "arr");
+  if (array == NULL || array->type != JSON_array) {
+    fprintf(stderr, "json_get_array did not find the array member.\n");
+    json_destroy(decoded);
+    return EXIT_FAILURE;
+  }
+  if (json_get_array(decoded, "n") != NULL) {
+    fprintf(stderr, "json_get_array returned the number member.\n");
+    json_destroy(decoded);
+    return EXIT_FAILURE;
+  }
+  if (json_get_array(decoded, "missing") != NULL) {
+    fprintf(stderr, "json_get_array returned a node for the missing path.\n");
+    json_destroy(decoded);
+    return EXIT_FAILURE;
+  }
+  if (json_get_array(NULL, "arr") != NULL) {
+    fprintf(stderr, "json_get_array did not refuse the NULL object.\n");
+    json_destroy(decoded);
+    return EXIT_FAILURE;
+  }
+  // json_get_object finds the object member only.
+  struct json *object = json_get_object(decoded, "o");
+  if (object == NULL || object->type != JSON_object) {
+    fprintf(stderr, "json_get_object did not find the object member.\n");
+    json_destroy(decoded);
+    return EXIT_FAILURE;
+  }
+  if (json_get_object(decoded, "s") != NULL) {
+    fprintf(stderr, "json_get_object returned the string member.\n");
+    json_destroy(decoded);
+    return EXIT_FAILURE;
+  }
+  if (json_get_object(decoded, "missing") != NULL) {
+    fprintf(stderr, "json_get_object returned a node for the missing path.\n");
+    json_destroy(decoded);
+    return EXIT_FAILURE;
+  }
+  // json_get_number finds the number member's value only.
+  void *number = json_get_number(decoded, "n");
+  if (number == NULL) {
+    fprintf(stderr, "json_get_number did not find the number member.\n");
+    json_destroy(decoded);
+    return EXIT_FAILURE;
+  }
+  double *number_value = (double *)number;
+  if (*number_value != 5.0) {
+    fprintf(stderr, "The number member is %lf, not 5.\n", *number_value);
+    json_destroy(decoded);
+    return EXIT_FAILURE;
+  }
+  if (json_get_number(decoded, "s") != NULL) {
+    fprintf(stderr, "json_get_number returned the string member.\n");
+    json_destroy(decoded);
+    return EXIT_FAILURE;
+  }
+  if (json_get_number(decoded, "missing") != NULL) {
+    fprintf(stderr, "json_get_number returned a value for the missing path.\n");
+    json_destroy(decoded);
+    return EXIT_FAILURE;
+  }
+  if (json_get_number(NULL, "n") != NULL) {
+    fprintf(stderr, "json_get_number did not refuse the NULL object.\n");
+    json_destroy(decoded);
+    return EXIT_FAILURE;
+  }
+  // json_get_number_string finds the string member's value only.
+  void *text = json_get_number_string(decoded, "s");
+  if (text == NULL) {
+    fprintf(stderr, "json_get_number_string did not find the string member.\n");
+    json_destroy(decoded);
+    return EXIT_FAILURE;
+  }
+  const char *text_value = (const char *)text;
+  if (strcmp(text_value, "text") != 0) {
+    fprintf(stderr, "The string member is '%s', not 'text'.\n", text_value);
+    json_destroy(decoded);
+    return EXIT_FAILURE;
+  }
+  if (json_get_number_string(decoded, "n") != NULL) {
+    fprintf(stderr, "json_get_number_string returned the number member.\n");
+    json_destroy(decoded);
+    return EXIT_FAILURE;
+  }
+  if (json_get_number_string(decoded, "missing") != NULL) {
+    fprintf(stderr, "json_get_number_string returned a value for the missing path.\n");
+    json_destroy(decoded);
+    return EXIT_FAILURE;
+  }
+  if (json_get_number_string(NULL, "s") != NULL) {
+    fprintf(stderr, "json_get_number_string did not refuse the NULL object.\n");
+    json_destroy(decoded);
+    return EXIT_FAILURE;
+  }
+  // Clean up allocated memory.
+  json_destroy(decoded);
+  printf("The retrieval functions found only the node type they document.\n");
+  return EXIT_SUCCESS;
+}
+
+/**
  * {@inheritdoc}
  */
 int run_json_iterator_unit_tests(void) {
@@ -500,6 +686,19 @@ int run_json_iterator_unit_tests(void) {
     return EXIT_FAILURE;
   }
   if (check_object_element_members_are_found() == EXIT_FAILURE) {
+    json_destroy(employee);
+    return EXIT_FAILURE;
+  }
+
+  // An object member is found by its index's digits, as the lookup's doc
+  // says: on any node that is not an array, the index is a key (#16).
+  if (check_object_member_by_index() == EXIT_FAILURE) {
+    json_destroy(employee);
+    return EXIT_FAILURE;
+  }
+
+  // The retrieval functions find only the node type they document (#16).
+  if (check_retrieval_functions() == EXIT_FAILURE) {
     json_destroy(employee);
     return EXIT_FAILURE;
   }

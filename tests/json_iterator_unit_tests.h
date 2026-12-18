@@ -20,8 +20,12 @@
  * the chain of its members — and its decoded version find the same nodes for
  * every path, that a built object finds its own members (the issue's
  * reproduction), and that json_find_node finds the members of a decoded
- * array's object elements, each element's member found in that element.
- * If a lookup fails, returns where NULL is
+ * array's object elements, each element's member found in that element. It
+ * also checks that json_find_node_by_index finds an object's members by the
+ * index's digits, and that json_get_array, json_get_object, json_get_number
+ * and json_get_number_string find only the node type each function documents,
+ * returning NULL for a member of another type, for a missing path, and for a
+ * NULL object. If a lookup fails, returns where NULL is
  * expected, or the node at a path does not hold the expected value, an error
  * message is printed to stderr.
  *
