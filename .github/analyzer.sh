@@ -43,8 +43,8 @@ PREFIX_PATH="$PROJECT_PATH/build/analyzer/prefix"; # Libraries and headers to li
 BUILD_PATH="$PROJECT_PATH/build/analyzer/build";   # Build directory for the app.
 BIN_PATH="$PROJECT_PATH/build/analyzer/bin";       # Output directory for the app.
 APP_NAME="$BASE_NAME.app";                         # Name of the test app.
-LIBSTR_TAG='v1.1.0';   # Pinned tag of libstr (same pin as install_from_remote.sh).
-LIBFILE_TAG='v1.0.1';  # Pinned tag of libfile (same pin as install_from_remote.sh).
+LIBSTR_TAG='v2.0.0';   # Pinned tag of libstr (same pin as install_from_remote.sh).
+LIBFILE_TAG='v1.0.2';  # Pinned tag of libfile (same pin as install_from_remote.sh).
 
 # Clean the previous dependency sources and build outputs.
 clean_directory "$DEPS_PATH";
