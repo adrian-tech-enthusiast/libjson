@@ -174,6 +174,86 @@ static int check_not_found_at_index(struct json *object, const int index, const 
 }
 
 /**
+ * Check that the built document finds its nodes.
+ *
+ * The built document is {"employee": <the built employee object>}; the check
+ * finds the "name", "age" and "city" nodes through the "employee" path, with
+ * their values. The caller owns the document and destroys it.
+ *
+ * @param struct json *built
+ *   The built document, one node without a key whose value is the chain of
+ *   its members.
+ *
+ * @return int
+ *   EXIT_SUCCESS if the document finds every node, otherwise EXIT_FAILURE.
+ */
+static int check_built_document_finds_its_nodes(struct json *built) {
+  if (check_string_at_path(built, "employee.name", "John") == EXIT_FAILURE) {
+    return EXIT_FAILURE;
+  }
+  if (check_number_at_path(built, "employee.age", 30.0) == EXIT_FAILURE) {
+    return EXIT_FAILURE;
+  }
+  if (check_string_at_path(built, "employee.city", "New York") == EXIT_FAILURE) {
+    return EXIT_FAILURE;
+  }
+  return EXIT_SUCCESS;
+}
+
+/**
+ * Check that the built employee object finds its own members.
+ *
+ * The built employee object is one node without a key whose value is the
+ * chain of its members; the check finds the "name", "age" and "city" members
+ * in it, with their values: the issue's reproduction, where the lookup
+ * returned NULL. The caller owns the object and destroys it.
+ *
+ * @param struct json *employee
+ *   The built employee object to search.
+ *
+ * @return int
+ *   EXIT_SUCCESS if the object finds every member, otherwise EXIT_FAILURE.
+ */
+static int check_employee_object_finds_its_members(struct json *employee) {
+  if (check_string_at_path(employee, "name", "John") == EXIT_FAILURE) {
+    return EXIT_FAILURE;
+  }
+  if (check_number_at_path(employee, "age", 30.0) == EXIT_FAILURE) {
+    return EXIT_FAILURE;
+  }
+  if (check_string_at_path(employee, "city", "New York") == EXIT_FAILURE) {
+    return EXIT_FAILURE;
+  }
+  return EXIT_SUCCESS;
+}
+
+/**
+ * Check that the decoded document finds the same nodes.
+ *
+ * The check finds the "name", "age" and "city" nodes through the "employee"
+ * path of the decoded document, with their values. The caller owns the
+ * document and destroys it.
+ *
+ * @param struct json *decoded
+ *   The decoded document to search.
+ *
+ * @return int
+ *   EXIT_SUCCESS if the document finds every node, otherwise EXIT_FAILURE.
+ */
+static int check_decoded_document_finds_its_nodes(struct json *decoded) {
+  if (check_string_at_path(decoded, "employee.name", "John") == EXIT_FAILURE) {
+    return EXIT_FAILURE;
+  }
+  if (check_number_at_path(decoded, "employee.age", 30.0) == EXIT_FAILURE) {
+    return EXIT_FAILURE;
+  }
+  if (check_string_at_path(decoded, "employee.city", "New York") == EXIT_FAILURE) {
+    return EXIT_FAILURE;
+  }
+  return EXIT_SUCCESS;
+}
+
+/**
  * Check that a built object and its decoded version find the same nodes.
  *
  * This function builds the document {"employee":{"name":"John","age":30,
@@ -226,17 +306,7 @@ static int check_built_and_decoded_find_same_nodes(void) {
 
   // The built document finds the nodes of the decoded one: the same type and
   // the same value at each path through "employee".
-  if (check_string_at_path(built, "employee.name", "John") == EXIT_FAILURE) {
-    json_destroy(decoded);
-    json_destroy(built);
-    return EXIT_FAILURE;
-  }
-  if (check_number_at_path(built, "employee.age", 30.0) == EXIT_FAILURE) {
-    json_destroy(decoded);
-    json_destroy(built);
-    return EXIT_FAILURE;
-  }
-  if (check_string_at_path(built, "employee.city", "New York") == EXIT_FAILURE) {
+  if (check_built_document_finds_its_nodes(built) == EXIT_FAILURE) {
     json_destroy(decoded);
     json_destroy(built);
     return EXIT_FAILURE;
@@ -244,34 +314,14 @@ static int check_built_and_decoded_find_same_nodes(void) {
 
   // The built employee object, one node without a key, finds its own members:
   // the issue's reproduction, where the lookup returned NULL.
-  if (check_string_at_path(employee, "name", "John") == EXIT_FAILURE) {
-    json_destroy(decoded);
-    json_destroy(built);
-    return EXIT_FAILURE;
-  }
-  if (check_number_at_path(employee, "age", 30.0) == EXIT_FAILURE) {
-    json_destroy(decoded);
-    json_destroy(built);
-    return EXIT_FAILURE;
-  }
-  if (check_string_at_path(employee, "city", "New York") == EXIT_FAILURE) {
+  if (check_employee_object_finds_its_members(employee) == EXIT_FAILURE) {
     json_destroy(decoded);
     json_destroy(built);
     return EXIT_FAILURE;
   }
 
   // The decoded document finds the same nodes for the same paths.
-  if (check_string_at_path(decoded, "employee.name", "John") == EXIT_FAILURE) {
-    json_destroy(decoded);
-    json_destroy(built);
-    return EXIT_FAILURE;
-  }
-  if (check_number_at_path(decoded, "employee.age", 30.0) == EXIT_FAILURE) {
-    json_destroy(decoded);
-    json_destroy(built);
-    return EXIT_FAILURE;
-  }
-  if (check_string_at_path(decoded, "employee.city", "New York") == EXIT_FAILURE) {
+  if (check_decoded_document_finds_its_nodes(decoded) == EXIT_FAILURE) {
     json_destroy(decoded);
     json_destroy(built);
     return EXIT_FAILURE;
@@ -624,65 +674,87 @@ static int check_retrieval_functions(void) {
 }
 
 /**
- * {@inheritdoc}
+ * Build the employee object the lookup checks search: a key node "employee"
+ * whose children are the "name", "age" and "city" key nodes.
+ *
+ * The "employee" node holds its children in its value chain, and a decoded
+ * object starts at its first key node, so each lookup path starts with the
+ * "employee" key and has one more segment. The caller owns the object and
+ * destroys it.
+ *
+ * @return struct json *
+ *   The "employee" key node, or NULL on failure.
  */
-int run_json_iterator_unit_tests(void) {
-  // Build the employee object used by the encode tests:
-  // {
-  //   "employee": {
-  //     "name": "John",
-  //     "age": 30,
-  //     "city": "New York"
-  //   }
-  // }
-  // The "employee" node holds its children in its value chain, and a decoded
-  // object starts at its first key node, so each path below starts with the
-  // "employee" key and has one more segment.
+static struct json *build_employee_object(void) {
   struct json *employee = json_object("employee", NULL);
   if (employee == NULL) {
-    fprintf(stderr, "Failed to create JSON object.\n");
-    return EXIT_FAILURE;
+    return NULL;
   }
   // Add properties to the employee object.
   json_push(employee, json_object_string("name", "John"));
   json_push(employee, json_object_number("age", 30));
   json_push(employee, json_object_string("city", "New York"));
+  // The employee object is built.
+  return employee;
+}
 
+/**
+ * Check the lookups on the built employee node.
+ *
+ * The check finds the node at each of the two-segment paths "employee.name",
+ * "employee.age" and "employee.city", with their values, and requires NULL
+ * for a NULL object and for a NULL path instead of crashing. The caller owns
+ * the employee object and destroys it.
+ *
+ * @param struct json *employee
+ *   The built "employee" node to search.
+ *
+ * @return int
+ *   EXIT_SUCCESS if every lookup gives the expected result, otherwise
+ *   EXIT_FAILURE.
+ */
+static int check_employee_node_lookups(struct json *employee) {
   // Find the node at each path; the paths have two segments, and
   // json_find_node must split them on '.' only.
   if (check_string_at_path(employee, "employee.name", "John") == EXIT_FAILURE) {
-    json_destroy(employee);
     return EXIT_FAILURE;
   }
   if (check_number_at_path(employee, "employee.age", 30.0) == EXIT_FAILURE) {
-    json_destroy(employee);
     return EXIT_FAILURE;
   }
   if (check_string_at_path(employee, "employee.city", "New York") == EXIT_FAILURE) {
-    json_destroy(employee);
     return EXIT_FAILURE;
   }
-
   // A NULL object and a NULL path return NULL instead of crashing.
   if (check_not_found_at_path(NULL, "a", "The lookup in a NULL object") == EXIT_FAILURE) {
-    json_destroy(employee);
     return EXIT_FAILURE;
   }
   if (check_not_found_at_path(employee, NULL, "The lookup of a NULL path") == EXIT_FAILURE) {
-    json_destroy(employee);
     return EXIT_FAILURE;
   }
+  return EXIT_SUCCESS;
+}
 
+/**
+ * Check the lookups that find no node: the empty object and the array.
+ *
+ * An empty object has no members, so no path finds a node in it; and a path
+ * segment cannot reach an array's element, so the lookup of "items.0"
+ * through an array returns NULL. The check owns the nodes it builds and
+ * destroys them.
+ *
+ * @return int
+ *   EXIT_SUCCESS if both lookups find nothing, otherwise EXIT_FAILURE.
+ */
+static int check_lookups_that_find_nothing(void) {
   // An empty object has no members, so no path finds a node in it.
   struct json *empty_object = json_empty_object();
   if (empty_object == NULL) {
     fprintf(stderr, "Failed to create an empty JSON object.\n");
-    json_destroy(employee);
     return EXIT_FAILURE;
   }
   if (check_not_found_at_path(empty_object, "a", "The lookup in an empty object") == EXIT_FAILURE) {
     json_destroy(empty_object);
-    json_destroy(employee);
     return EXIT_FAILURE;
   }
   json_destroy(empty_object);
@@ -693,81 +765,158 @@ int run_json_iterator_unit_tests(void) {
   struct json *decoded = json_decode("{\"items\":[10]}");
   if (decoded == NULL) {
     fprintf(stderr, "Failed to decode the JSON object.\n");
-    json_destroy(employee);
     return EXIT_FAILURE;
   }
   if (check_not_found_at_path(decoded, "items.0", "The lookup of 'items.0' through an array") == EXIT_FAILURE) {
     json_destroy(decoded);
-    json_destroy(employee);
     return EXIT_FAILURE;
   }
   json_destroy(decoded);
+  return EXIT_SUCCESS;
+}
 
+/**
+ * Check the lookups of an array's elements by their index.
+ *
+ * The check decodes an object whose "items" key holds [10,20], takes the
+ * array with json_get_array, finds its elements 0 and 1 with their values,
+ * and requires NULL for the index 2, past the last element, and for the
+ * negative index -1. The check owns the decoded object and destroys it.
+ *
+ * @return int
+ *   EXIT_SUCCESS if the elements are found and the other indexes find
+ *   nothing, otherwise EXIT_FAILURE.
+ */
+static int check_array_element_lookups(void) {
   // An array's element, reached by its index instead of a path: decode an
   // object whose "items" key holds [10,20], take the array with
   // json_get_array, and find its elements 0 and 1, with their values.
   struct json *decoded_with_array = json_decode("{\"items\":[10,20]}");
   if (decoded_with_array == NULL) {
     fprintf(stderr, "Failed to decode the JSON object with an array.\n");
-    json_destroy(employee);
     return EXIT_FAILURE;
   }
   struct json *items = json_get_array(decoded_with_array, "items");
   if (items == NULL) {
     fprintf(stderr, "Failed to find the array at 'items'.\n");
     json_destroy(decoded_with_array);
-    json_destroy(employee);
     return EXIT_FAILURE;
   }
   if (check_element_at_index(items, 0, 10.0) == EXIT_FAILURE) {
     json_destroy(decoded_with_array);
-    json_destroy(employee);
     return EXIT_FAILURE;
   }
   if (check_element_at_index(items, 1, 20.0) == EXIT_FAILURE) {
     json_destroy(decoded_with_array);
-    json_destroy(employee);
     return EXIT_FAILURE;
   }
   // An index past the last element finds nothing.
   if (check_not_found_at_index(items, 2, "The lookup of index 2, past the last element") == EXIT_FAILURE) {
     json_destroy(decoded_with_array);
-    json_destroy(employee);
     return EXIT_FAILURE;
   }
   // A negative index finds nothing.
   if (check_not_found_at_index(items, -1, "The lookup of the negative index -1") == EXIT_FAILURE) {
     json_destroy(decoded_with_array);
-    json_destroy(employee);
     return EXIT_FAILURE;
   }
   json_destroy(decoded_with_array);
+  return EXIT_SUCCESS;
+}
 
+/**
+ * Check that index 0 of an empty array finds nothing.
+ *
+ * The decoder cannot decode an empty array, so the check builds the empty
+ * array with json_array(), owns it, and destroys it.
+ *
+ * @return int
+ *   EXIT_SUCCESS if the lookup finds nothing, otherwise EXIT_FAILURE.
+ */
+static int check_empty_array_index_lookup(void) {
   // Index 0 of an empty array finds nothing. The decoder cannot decode an
   // empty array, so the empty array is built with json_array().
   struct json *empty_array = json_array();
   if (empty_array == NULL) {
     fprintf(stderr, "Failed to create an empty JSON array.\n");
-    json_destroy(employee);
     return EXIT_FAILURE;
   }
   if (check_not_found_at_index(empty_array, 0, "The lookup of index 0 in an empty array") == EXIT_FAILURE) {
     json_destroy(empty_array);
-    json_destroy(employee);
     return EXIT_FAILURE;
   }
   json_destroy(empty_array);
+  return EXIT_SUCCESS;
+}
 
+/**
+ * Check the rules of the path segments: the empty segment and the key prefix.
+ *
+ * Empty segments are skipped, so "employee..name" finds the same node as
+ * "employee.name"; a segment that is a prefix of a key finds nothing, because
+ * the key must have the segment's length and characters. The caller owns the
+ * employee object and destroys it.
+ *
+ * @param struct json *employee
+ *   The built "employee" node to search.
+ *
+ * @return int
+ *   EXIT_SUCCESS if both lookups give the expected result, otherwise
+ *   EXIT_FAILURE.
+ */
+static int check_path_segment_rules(struct json *employee) {
   // Empty segments are skipped, so "employee..name" finds the same node as
   // "employee.name".
   if (check_string_at_path(employee, "employee..name", "John") == EXIT_FAILURE) {
+    return EXIT_FAILURE;
+  }
+  // A segment that is a prefix of a key finds nothing: the key must have the
+  // segment's length and characters.
+  if (check_not_found_at_path(employee, "employee.nam", "The lookup of a key prefix") == EXIT_FAILURE) {
+    return EXIT_FAILURE;
+  }
+  return EXIT_SUCCESS;
+}
+
+/**
+ * {@inheritdoc}
+ */
+int run_json_iterator_unit_tests(void) {
+  // Build the employee object the lookups search: a key node "employee"
+  // whose children are the "name", "age" and "city" key nodes.
+  struct json *employee = build_employee_object();
+  if (employee == NULL) {
+    fprintf(stderr, "Failed to create JSON object.\n");
+    return EXIT_FAILURE;
+  }
+
+  // The employee node's lookups: the two-segment paths, the NULL object and
+  // the NULL path.
+  if (check_employee_node_lookups(employee) == EXIT_FAILURE) {
     json_destroy(employee);
     return EXIT_FAILURE;
   }
 
-  // A segment that is a prefix of a key finds nothing: the key must have the
-  // segment's length and characters.
-  if (check_not_found_at_path(employee, "employee.nam", "The lookup of a key prefix") == EXIT_FAILURE) {
+  // The lookups that find no node: the empty object and the array.
+  if (check_lookups_that_find_nothing() == EXIT_FAILURE) {
+    json_destroy(employee);
+    return EXIT_FAILURE;
+  }
+
+  // The array's elements, reached by their index instead of a path.
+  if (check_array_element_lookups() == EXIT_FAILURE) {
+    json_destroy(employee);
+    return EXIT_FAILURE;
+  }
+
+  // Index 0 of an empty array finds nothing.
+  if (check_empty_array_index_lookup() == EXIT_FAILURE) {
+    json_destroy(employee);
+    return EXIT_FAILURE;
+  }
+
+  // The path segment rules: the empty segment and the key prefix.
+  if (check_path_segment_rules(employee) == EXIT_FAILURE) {
     json_destroy(employee);
     return EXIT_FAILURE;
   }

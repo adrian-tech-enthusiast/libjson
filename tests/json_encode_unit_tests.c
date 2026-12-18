@@ -1033,9 +1033,14 @@ static int run_json_encode_unit_tests_w(void) {
 }
 
 /**
- * {@inheritdoc}
+ * Runs the encode checks of the built documents: a nested object, an empty
+ * object, an object with an empty object property, an array of arrays, and
+ * a flat object (the checks a to e).
+ *
+ * @return int
+ *   EXIT_SUCCESS if every check of the group passes, otherwise EXIT_FAILURE.
  */
-int run_json_encode_unit_tests(void) {
+static int run_json_encode_built_document_checks(void) {
   if (run_json_encode_unit_tests_a() == EXIT_FAILURE) {
     return EXIT_FAILURE;
   }
@@ -1051,12 +1056,36 @@ int run_json_encode_unit_tests(void) {
   if (run_json_encode_unit_tests_e() == EXIT_FAILURE) {
     return EXIT_FAILURE;
   }
+  return EXIT_SUCCESS;
+}
+
+/**
+ * Runs the encode checks of the number tables: the pinned text of two
+ * non-integer numbers, and the encode/decode round trip of five doubles
+ * (the checks f and g).
+ *
+ * @return int
+ *   EXIT_SUCCESS if every check of the group passes, otherwise EXIT_FAILURE.
+ */
+static int run_json_encode_number_checks(void) {
   if (run_json_encode_unit_tests_f() == EXIT_FAILURE) {
     return EXIT_FAILURE;
   }
   if (run_json_encode_unit_tests_g() == EXIT_FAILURE) {
     return EXIT_FAILURE;
   }
+  return EXIT_SUCCESS;
+}
+
+/**
+ * Runs the encode checks of the booleans and the empty containers: a
+ * boolean without a value, the booleans true and false, the empty array,
+ * and the empty array as a member's value (the checks h to l).
+ *
+ * @return int
+ *   EXIT_SUCCESS if every check of the group passes, otherwise EXIT_FAILURE.
+ */
+static int run_json_encode_boolean_and_container_checks(void) {
   if (run_json_encode_unit_tests_h() == EXIT_FAILURE) {
     return EXIT_FAILURE;
   }
@@ -1072,27 +1101,86 @@ int run_json_encode_unit_tests(void) {
   if (run_json_encode_unit_tests_l() == EXIT_FAILURE) {
     return EXIT_FAILURE;
   }
+  return EXIT_SUCCESS;
+}
+
+/**
+ * Runs the encode checks of the non-finite numbers: NaN and the two
+ * infinities fail the encode on their own and as members of an array (the
+ * checks m and n).
+ *
+ * @return int
+ *   EXIT_SUCCESS if every check of the group passes, otherwise EXIT_FAILURE.
+ */
+static int run_json_encode_non_finite_checks(void) {
   if (run_json_encode_unit_tests_m() == EXIT_FAILURE) {
     return EXIT_FAILURE;
   }
   if (run_json_encode_unit_tests_n() == EXIT_FAILURE) {
     return EXIT_FAILURE;
   }
+  return EXIT_SUCCESS;
+}
+
+/**
+ * Runs the encode checks of the members without a value: a string or
+ * number node without a value as a member, and the same node as an element
+ * of an array (the checks o and q).
+ *
+ * @return int
+ *   EXIT_SUCCESS if every check of the group passes, otherwise EXIT_FAILURE.
+ */
+static int run_json_encode_valueless_member_checks(void) {
   if (run_json_encode_unit_tests_o() == EXIT_FAILURE) {
     return EXIT_FAILURE;
   }
   if (run_json_encode_unit_tests_q() == EXIT_FAILURE) {
     return EXIT_FAILURE;
   }
+  return EXIT_SUCCESS;
+}
+
+/**
+ * Runs the encode check of the members that hold values: a string and a
+ * number with their values keep encoding exactly as before (the check r).
+ *
+ * @return int
+ *   EXIT_SUCCESS if the check of the group passes, otherwise EXIT_FAILURE.
+ */
+static int run_json_encode_value_holding_member_checks(void) {
   if (run_json_encode_unit_tests_r() == EXIT_FAILURE) {
     return EXIT_FAILURE;
   }
+  return EXIT_SUCCESS;
+}
+
+/**
+ * Runs the encode checks of the empty object before a sibling: the decoded
+ * documents that hold one, and the same array built with the builders (the
+ * checks s and t).
+ *
+ * @return int
+ *   EXIT_SUCCESS if every check of the group passes, otherwise EXIT_FAILURE.
+ */
+static int run_json_encode_empty_object_before_sibling_checks(void) {
   if (run_json_encode_unit_tests_s() == EXIT_FAILURE) {
     return EXIT_FAILURE;
   }
   if (run_json_encode_unit_tests_t() == EXIT_FAILURE) {
     return EXIT_FAILURE;
   }
+  return EXIT_SUCCESS;
+}
+
+/**
+ * Runs the encode checks of the members without a value or a key: the
+ * member without a value first and last in the object, and the node without
+ * a key (the checks u, v and w).
+ *
+ * @return int
+ *   EXIT_SUCCESS if every check of the group passes, otherwise EXIT_FAILURE.
+ */
+static int run_json_encode_valueless_or_keyless_member_checks(void) {
   if (run_json_encode_unit_tests_u() == EXIT_FAILURE) {
     return EXIT_FAILURE;
   }
@@ -1100,6 +1188,37 @@ int run_json_encode_unit_tests(void) {
     return EXIT_FAILURE;
   }
   if (run_json_encode_unit_tests_w() == EXIT_FAILURE) {
+    return EXIT_FAILURE;
+  }
+  return EXIT_SUCCESS;
+}
+
+/**
+ * {@inheritdoc}
+ */
+int run_json_encode_unit_tests(void) {
+  if (run_json_encode_built_document_checks() == EXIT_FAILURE) {
+    return EXIT_FAILURE;
+  }
+  if (run_json_encode_number_checks() == EXIT_FAILURE) {
+    return EXIT_FAILURE;
+  }
+  if (run_json_encode_boolean_and_container_checks() == EXIT_FAILURE) {
+    return EXIT_FAILURE;
+  }
+  if (run_json_encode_non_finite_checks() == EXIT_FAILURE) {
+    return EXIT_FAILURE;
+  }
+  if (run_json_encode_valueless_member_checks() == EXIT_FAILURE) {
+    return EXIT_FAILURE;
+  }
+  if (run_json_encode_value_holding_member_checks() == EXIT_FAILURE) {
+    return EXIT_FAILURE;
+  }
+  if (run_json_encode_empty_object_before_sibling_checks() == EXIT_FAILURE) {
+    return EXIT_FAILURE;
+  }
+  if (run_json_encode_valueless_or_keyless_member_checks() == EXIT_FAILURE) {
     return EXIT_FAILURE;
   }
   return EXIT_SUCCESS;

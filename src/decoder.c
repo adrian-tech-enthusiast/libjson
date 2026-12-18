@@ -312,6 +312,63 @@ struct json *_decode_json_array(struct StringTokenizer *tokenizer) {
 }
 
 /**
+ * Decodes one member of a JSON object.
+ *
+ * The member is one key node: the key string between double quotes, the
+ * colon, and the value decoded by _decode_json(). The helper returns the
+ * member node with its key and value set, or NULL when the key, the colon
+ * or the value fails to decode; the failed step frees the member's own key
+ * and value, and the caller frees the members decoded before this one.
+ *
+ * @param struct StringTokenizer* tokenizer
+ *   The string tokenizer instance, positioned at the start of the member.
+ *
+ * @return struct json*
+ *   Returns the decoded member node; otherwise, NULL.
+ */
+static struct json *decode_object_member(struct StringTokenizer *tokenizer) {
+  // Extract the object key.
+  char *key = st_sub_string(tokenizer, '\"', '\"');
+  if (key == NULL) {
+    // Not a member key: the caller frees the members decoded before this one.
+    return NULL;
+  }
+  // Check for the colon (:) character.
+  st_next_token(tokenizer);
+  char token = st_current_token(tokenizer);
+  if (token != ':') {
+    // The failed step frees everything allocated so far: the key of this
+    // member must not leak on the failure path.
+    free(key);
+    return NULL;
+  }
+  // Get the next valid token.
+  st_next_token(tokenizer);
+  // Decodes the object value.
+  struct json *value = _decode_json(tokenizer);
+  if (value == NULL) {
+    // The failed step frees everything allocated so far: the key of this
+    // member must not leak on the failure path.
+    free(key);
+    return NULL;
+  }
+  // Create the object instance.
+  struct json *member = json_create(JSON_object, value);
+  if (member == NULL) {
+    // The failed step frees everything allocated so far: the key of this
+    // member and the value just decoded with its subtree must not leak.
+    free(key);
+    json_destroy(value);
+    return NULL;
+  }
+  // Set the object value and the key.
+  member->key = key;
+  member->value = value;
+  // The member is decoded.
+  return member;
+}
+
+/**
  * {@inheritdoc}
  */
 struct json *_decode_json_object(struct StringTokenizer *tokenizer) {
@@ -323,7 +380,7 @@ struct json *_decode_json_object(struct StringTokenizer *tokenizer) {
     return NULL;
   }
   // Loop through the comma separated array elements.
-  struct json *head = NULL, *current = NULL, *prev = NULL;
+  struct json *head = NULL, *prev = NULL;
   do {
     // Move to the next valid token.
     st_next_token(tokenizer);
@@ -336,50 +393,14 @@ struct json *_decode_json_object(struct StringTokenizer *tokenizer) {
     if (token == '}' && head == NULL) {
       return json_empty_object();
     }
-    // Extract the object key.
-    char *key = st_sub_string(tokenizer, '\"', '\"');
-    if (key == NULL) {
+    // Decodes one member: its key node, or NULL when the member fails.
+    struct json *current = decode_object_member(tokenizer);
+    if (current == NULL) {
       // The failed step frees everything allocated so far: the members
       // decoded before this one must not leak on the failure path.
       json_destroy(head);
       return NULL;
     }
-    // Check for the colon (:) character.
-    st_next_token(tokenizer);
-    token = st_current_token(tokenizer);
-    if (token != ':') {
-      // The failed step frees everything allocated so far: the key of this
-      // member and the members decoded before it must not leak.
-      free(key);
-      json_destroy(head);
-      return NULL;
-    }
-    // Get the next valid token.
-    st_next_token(tokenizer);
-    token = st_current_token(tokenizer);
-    // Decodes the object value.
-    struct json *value = _decode_json(tokenizer);
-    if (value == NULL) {
-      // The failed step frees everything allocated so far: the key of this
-      // member and the members decoded before it must not leak.
-      free(key);
-      json_destroy(head);
-      return NULL;
-    }
-    // Create the object instance.
-    current = json_create(JSON_object, value);
-    if (current == NULL) {
-      // The failed step frees everything allocated so far: the key of this
-      // member, the value just decoded with its subtree, and the members
-      // decoded before it must not leak.
-      free(key);
-      json_destroy(value);
-      json_destroy(head);
-      return NULL;
-    }
-    // Set the object value and the key.
-    current->key = key;
-    current->value = value;
     // Get the next valid token.
     st_next_token(tokenizer);
     token = st_current_token(tokenizer);
