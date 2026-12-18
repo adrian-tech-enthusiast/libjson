@@ -681,6 +681,14 @@ static int check_retrieval_functions(void) {
  * Build the employee object the lookup checks search: a key node "employee"
  * whose children are the "name", "age" and "city" key nodes.
  *
+ * {
+ *   "employee": {
+ *     "name": "John",
+ *     "age": 30,
+ *     "city": "New York"
+ *   }
+ * }
+ *
  * The "employee" node holds its children in its value chain, and a decoded
  * object starts at its first key node, so each lookup path starts with the
  * "employee" key and has one more segment. The caller owns the object and
