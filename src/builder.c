@@ -8,7 +8,7 @@
  */
 struct json *json_string(const char *string) {
   // Duplicate the string value.
-  char *value = strdup(string);
+  char *value = st_copy_string(string);
   if (value == NULL) {
     return NULL;
   }
@@ -104,7 +104,7 @@ struct json *json_object(const char *key, void *value) {
   if (object == NULL) {
     return NULL;
   }
-  char *object_key = strdup(key);
+  char *object_key = st_copy_string(key);
   if (object_key == NULL) {
     free(object);
     return NULL;

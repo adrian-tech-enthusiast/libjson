@@ -6,7 +6,7 @@
 
 // These checks need the allocation wrapper, which only the build that defines
 // JSON_TEST_MALLOC_WRAPPER and links the test app with -Wl,--wrap=malloc and
-// -Wl,--wrap=strdup provides; every other build compiles them away.
+// -Wl,--wrap=st_copy_string provides; every other build compiles them away.
 #ifdef JSON_TEST_MALLOC_WRAPPER
 
 /**

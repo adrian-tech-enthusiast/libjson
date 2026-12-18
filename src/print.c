@@ -13,7 +13,7 @@ void json_string_print(const char* json_string) {
    if (json_string == NULL) {
       return;
    }
-   char* json_string_copy = strdup(json_string);
+   char* json_string_copy = st_copy_string(json_string);
    if (json_string_copy == NULL) {
       return;
    }

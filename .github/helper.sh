@@ -76,10 +76,11 @@ clean_directory() {
 # Function to build the project.
 #
 # The test app is linked with the malloc wrapper (-Wl,--wrap=malloc) and the
-# strdup wrapper (-Wl,--wrap=strdup), and defines JSON_TEST_MALLOC_WRAPPER, so
-# the allocation failure tests can fail each allocation call in turn and check
-# that every failure path returns NULL (issues #12 and #22); strdup allocates
-# inside libc, so the malloc wrapper alone cannot fail it; see
+# st_copy_string wrapper (-Wl,--wrap=st_copy_string), and defines
+# JSON_TEST_MALLOC_WRAPPER, so the allocation failure tests can fail each
+# allocation call in turn and check that every failure path returns NULL
+# (issues #12 and #22); st_copy_string allocates inside libstr's shared
+# library, where the app's malloc wrapper cannot reach it; see
 # tests/malloc_wrapper.c.
 #
 # Arguments:
@@ -108,10 +109,12 @@ build_app() {
   cd "$build_path" || exit;
 
   # Compile the given files. The app wraps malloc (-Wl,--wrap=malloc) and
-  # strdup (-Wl,--wrap=strdup) and defines JSON_TEST_MALLOC_WRAPPER so the
-  # allocation failure tests can fail each call in turn (issues #12 and #22);
-  # see tests/malloc_wrapper.c.
-  gcc -O3 -march="$MARCH" -g -fpic -save-temps -Wall -Werror -pedantic-errors $FAMILY_FLAGS -DJSON_TEST_MALLOC_WRAPPER -Wl,--wrap=malloc -Wl,--wrap=strdup -o "$app_name" $files_to_compile $dependencies;
+  # st_copy_string (-Wl,--wrap=st_copy_string) and defines
+  # JSON_TEST_MALLOC_WRAPPER so the allocation failure tests can fail each
+  # call in turn (issues #12 and #22); st_copy_string allocates inside
+  # libstr's shared library, where the malloc wrapper cannot reach it; see
+  # tests/malloc_wrapper.c.
+  gcc -O3 -march="$MARCH" -g -fpic -save-temps -Wall -Werror -std=c11 -pedantic-errors $FAMILY_FLAGS -DJSON_TEST_MALLOC_WRAPPER -Wl,--wrap=malloc -Wl,--wrap=st_copy_string -o "$app_name" $files_to_compile $dependencies;
   if [ $? -ne 0 ]; then
     echo "Compile Failed!";
     exit 1;
@@ -159,7 +162,7 @@ create_libraries() {
   cd "$build_path" || exit;
 
   # Build the objects for the library.
-  gcc -O3 -shared -march="$MARCH" -g -fpic -save-temps -Wall -Werror -pedantic-errors $FAMILY_FLAGS $files_to_compile $dependencies;
+  gcc -O3 -shared -march="$MARCH" -g -fpic -save-temps -Wall -Werror -std=c11 -pedantic-errors $FAMILY_FLAGS $files_to_compile $dependencies;
   if [ $? -ne 0 ]; then
     echo "Compile Failed!";
     exit 1;
