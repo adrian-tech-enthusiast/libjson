@@ -407,14 +407,183 @@ static int check_object_member_by_index(void) {
 }
 
 /**
+ * Check that json_get_array finds the array member and nothing else.
+ *
+ * The check calls json_get_array on the object with one member of each
+ * type: it must find the array member "arr", and it must return NULL for
+ * the number member "n", for the missing path "missing", and for the NULL
+ * object. The caller owns the decoded object and frees it.
+ *
+ * @param struct json *decoded
+ *   The decoded object with one member of each type.
+ *
+ * @return int
+ *   EXIT_SUCCESS if json_get_array finds only the array member, otherwise
+ *   EXIT_FAILURE.
+ */
+static int check_json_get_array(struct json *decoded) {
+  // The array member is found with its type.
+  struct json *array = json_get_array(decoded, "arr");
+  if (array == NULL || array->type != JSON_array) {
+    fprintf(stderr, "json_get_array did not find the array member.\n");
+    return EXIT_FAILURE;
+  }
+  // The number member is of another type: NULL.
+  if (json_get_array(decoded, "n") != NULL) {
+    fprintf(stderr, "json_get_array returned the number member.\n");
+    return EXIT_FAILURE;
+  }
+  // The missing path finds nothing.
+  if (json_get_array(decoded, "missing") != NULL) {
+    fprintf(stderr, "json_get_array returned a node for the missing path.\n");
+    return EXIT_FAILURE;
+  }
+  // The NULL object is refused.
+  if (json_get_array(NULL, "arr") != NULL) {
+    fprintf(stderr, "json_get_array did not refuse the NULL object.\n");
+    return EXIT_FAILURE;
+  }
+  return EXIT_SUCCESS;
+}
+
+/**
+ * Check that json_get_object finds the object member and nothing else.
+ *
+ * The check calls json_get_object on the object with one member of each
+ * type: it must find the object member "o", and it must return NULL for
+ * the string member "s" and for the missing path "missing". The caller
+ * owns the decoded object and frees it.
+ *
+ * @param struct json *decoded
+ *   The decoded object with one member of each type.
+ *
+ * @return int
+ *   EXIT_SUCCESS if json_get_object finds only the object member, otherwise
+ *   EXIT_FAILURE.
+ */
+static int check_json_get_object(struct json *decoded) {
+  // The object member is found with its type.
+  struct json *object = json_get_object(decoded, "o");
+  if (object == NULL || object->type != JSON_object) {
+    fprintf(stderr, "json_get_object did not find the object member.\n");
+    return EXIT_FAILURE;
+  }
+  // The string member is of another type: NULL.
+  if (json_get_object(decoded, "s") != NULL) {
+    fprintf(stderr, "json_get_object returned the string member.\n");
+    return EXIT_FAILURE;
+  }
+  // The missing path finds nothing.
+  if (json_get_object(decoded, "missing") != NULL) {
+    fprintf(stderr, "json_get_object returned a node for the missing path.\n");
+    return EXIT_FAILURE;
+  }
+  return EXIT_SUCCESS;
+}
+
+/**
+ * Check that json_get_number finds the number member's value only.
+ *
+ * The check calls json_get_number on the object with one member of each
+ * type: it must find the number member "n" and read its value, and it must
+ * return NULL for the string member "s", for the missing path "missing",
+ * and for the NULL object. The caller owns the decoded object and frees it.
+ *
+ * @param struct json *decoded
+ *   The decoded object with one member of each type.
+ *
+ * @return int
+ *   EXIT_SUCCESS if json_get_number finds only the number member's value,
+ *   otherwise EXIT_FAILURE.
+ */
+static int check_json_get_number(struct json *decoded) {
+  // The number member's value is found.
+  void *number = json_get_number(decoded, "n");
+  if (number == NULL) {
+    fprintf(stderr, "json_get_number did not find the number member.\n");
+    return EXIT_FAILURE;
+  }
+  // The value is the number 5.
+  double *number_value = (double *)number;
+  if (*number_value != 5.0) {
+    fprintf(stderr, "The number member is %lf, not 5.\n", *number_value);
+    return EXIT_FAILURE;
+  }
+  // The string member is of another type: NULL.
+  if (json_get_number(decoded, "s") != NULL) {
+    fprintf(stderr, "json_get_number returned the string member.\n");
+    return EXIT_FAILURE;
+  }
+  // The missing path finds nothing.
+  if (json_get_number(decoded, "missing") != NULL) {
+    fprintf(stderr, "json_get_number returned a value for the missing path.\n");
+    return EXIT_FAILURE;
+  }
+  // The NULL object is refused.
+  if (json_get_number(NULL, "n") != NULL) {
+    fprintf(stderr, "json_get_number did not refuse the NULL object.\n");
+    return EXIT_FAILURE;
+  }
+  return EXIT_SUCCESS;
+}
+
+/**
+ * Check that json_get_number_string finds the string member's value only.
+ *
+ * The check calls json_get_number_string on the object with one member of
+ * each type: it must find the string member "s" and read its text, and it
+ * must return NULL for the number member "n", for the missing path
+ * "missing", and for the NULL object. The caller owns the decoded object
+ * and frees it.
+ *
+ * @param struct json *decoded
+ *   The decoded object with one member of each type.
+ *
+ * @return int
+ *   EXIT_SUCCESS if json_get_number_string finds only the string member's
+ *   value, otherwise EXIT_FAILURE.
+ */
+static int check_json_get_number_string(struct json *decoded) {
+  // The string member's value is found.
+  void *text = json_get_number_string(decoded, "s");
+  if (text == NULL) {
+    fprintf(stderr, "json_get_number_string did not find the string member.\n");
+    return EXIT_FAILURE;
+  }
+  // The value is the text "text".
+  const char *text_value = (const char *)text;
+  if (strcmp(text_value, "text") != 0) {
+    fprintf(stderr, "The string member is '%s', not 'text'.\n", text_value);
+    return EXIT_FAILURE;
+  }
+  // The number member is of another type: NULL.
+  if (json_get_number_string(decoded, "n") != NULL) {
+    fprintf(stderr, "json_get_number_string returned the number member.\n");
+    return EXIT_FAILURE;
+  }
+  // The missing path finds nothing.
+  if (json_get_number_string(decoded, "missing") != NULL) {
+    fprintf(stderr, "json_get_number_string returned a value for the missing path.\n");
+    return EXIT_FAILURE;
+  }
+  // The NULL object is refused.
+  if (json_get_number_string(NULL, "s") != NULL) {
+    fprintf(stderr, "json_get_number_string did not refuse the NULL object.\n");
+    return EXIT_FAILURE;
+  }
+  return EXIT_SUCCESS;
+}
+
+/**
  * Check that the retrieval functions find only the node type they document.
  *
  * json_get_array, json_get_object, json_get_number and
  * json_get_number_string each find the node at the path and return it only
  * when the node holds the type the function documents; every other case
  * returns NULL. The check decodes an object holding a string, a number, an
- * object and an array member, and checks each function on its own member, on
- * a member of another type, on a missing path, and on a NULL object.
+ * object and an array member, and hands it to the check of each retrieval
+ * function, which checks it on its own member, on a member of another type,
+ * on a missing path, and on a NULL object.
  *
  * @return int
  *   EXIT_SUCCESS if every function finds only its documented type, otherwise
@@ -429,97 +598,22 @@ static int check_retrieval_functions(void) {
     return EXIT_FAILURE;
   }
   // json_get_array finds the array member only.
-  struct json *array = json_get_array(decoded, "arr");
-  if (array == NULL || array->type != JSON_array) {
-    fprintf(stderr, "json_get_array did not find the array member.\n");
-    json_destroy(decoded);
-    return EXIT_FAILURE;
-  }
-  if (json_get_array(decoded, "n") != NULL) {
-    fprintf(stderr, "json_get_array returned the number member.\n");
-    json_destroy(decoded);
-    return EXIT_FAILURE;
-  }
-  if (json_get_array(decoded, "missing") != NULL) {
-    fprintf(stderr, "json_get_array returned a node for the missing path.\n");
-    json_destroy(decoded);
-    return EXIT_FAILURE;
-  }
-  if (json_get_array(NULL, "arr") != NULL) {
-    fprintf(stderr, "json_get_array did not refuse the NULL object.\n");
+  if (check_json_get_array(decoded) == EXIT_FAILURE) {
     json_destroy(decoded);
     return EXIT_FAILURE;
   }
   // json_get_object finds the object member only.
-  struct json *object = json_get_object(decoded, "o");
-  if (object == NULL || object->type != JSON_object) {
-    fprintf(stderr, "json_get_object did not find the object member.\n");
-    json_destroy(decoded);
-    return EXIT_FAILURE;
-  }
-  if (json_get_object(decoded, "s") != NULL) {
-    fprintf(stderr, "json_get_object returned the string member.\n");
-    json_destroy(decoded);
-    return EXIT_FAILURE;
-  }
-  if (json_get_object(decoded, "missing") != NULL) {
-    fprintf(stderr, "json_get_object returned a node for the missing path.\n");
+  if (check_json_get_object(decoded) == EXIT_FAILURE) {
     json_destroy(decoded);
     return EXIT_FAILURE;
   }
   // json_get_number finds the number member's value only.
-  void *number = json_get_number(decoded, "n");
-  if (number == NULL) {
-    fprintf(stderr, "json_get_number did not find the number member.\n");
-    json_destroy(decoded);
-    return EXIT_FAILURE;
-  }
-  double *number_value = (double *)number;
-  if (*number_value != 5.0) {
-    fprintf(stderr, "The number member is %lf, not 5.\n", *number_value);
-    json_destroy(decoded);
-    return EXIT_FAILURE;
-  }
-  if (json_get_number(decoded, "s") != NULL) {
-    fprintf(stderr, "json_get_number returned the string member.\n");
-    json_destroy(decoded);
-    return EXIT_FAILURE;
-  }
-  if (json_get_number(decoded, "missing") != NULL) {
-    fprintf(stderr, "json_get_number returned a value for the missing path.\n");
-    json_destroy(decoded);
-    return EXIT_FAILURE;
-  }
-  if (json_get_number(NULL, "n") != NULL) {
-    fprintf(stderr, "json_get_number did not refuse the NULL object.\n");
+  if (check_json_get_number(decoded) == EXIT_FAILURE) {
     json_destroy(decoded);
     return EXIT_FAILURE;
   }
   // json_get_number_string finds the string member's value only.
-  void *text = json_get_number_string(decoded, "s");
-  if (text == NULL) {
-    fprintf(stderr, "json_get_number_string did not find the string member.\n");
-    json_destroy(decoded);
-    return EXIT_FAILURE;
-  }
-  const char *text_value = (const char *)text;
-  if (strcmp(text_value, "text") != 0) {
-    fprintf(stderr, "The string member is '%s', not 'text'.\n", text_value);
-    json_destroy(decoded);
-    return EXIT_FAILURE;
-  }
-  if (json_get_number_string(decoded, "n") != NULL) {
-    fprintf(stderr, "json_get_number_string returned the number member.\n");
-    json_destroy(decoded);
-    return EXIT_FAILURE;
-  }
-  if (json_get_number_string(decoded, "missing") != NULL) {
-    fprintf(stderr, "json_get_number_string returned a value for the missing path.\n");
-    json_destroy(decoded);
-    return EXIT_FAILURE;
-  }
-  if (json_get_number_string(NULL, "s") != NULL) {
-    fprintf(stderr, "json_get_number_string did not refuse the NULL object.\n");
+  if (check_json_get_number_string(decoded) == EXIT_FAILURE) {
     json_destroy(decoded);
     return EXIT_FAILURE;
   }
