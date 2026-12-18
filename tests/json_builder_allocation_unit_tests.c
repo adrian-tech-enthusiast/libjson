@@ -6,8 +6,8 @@
 #include "malloc_wrapper.h"
 
 // These checks need the allocation wrapper, which only the build that defines
-// JSON_TEST_MALLOC_WRAPPER and links the test app with -Wl,--wrap=malloc
-// provides; every other build compiles them away.
+// JSON_TEST_MALLOC_WRAPPER and links the test app with -Wl,--wrap=malloc and
+// -Wl,--wrap=st_copy_string provides; every other build compiles them away.
 #ifdef JSON_TEST_MALLOC_WRAPPER
 
 /**
@@ -107,11 +107,11 @@ static int check_json_bool_allocation_failures(void) {
  *
  * The check counts the allocations of one successful call, checks the node
  * it builds, then fails each of those calls in turn and requires NULL back:
- * json_object duplicates its key, and the key copy allocates through malloc,
- * so failing each call in turn runs every failure path of the builder. The
- * value is NULL on purpose: a JSON_object node hands its value
- * to json_destroy as the head of a children chain, so a plain pointer there
- * would make the check's own destroy misread it.
+ * json_object duplicates its key with st_copy_string, and the wrapper fails
+ * st_copy_string calls too, so failing each call in turn runs every failure
+ * path of the builder. The value is NULL on purpose: a JSON_object node
+ * hands its value to json_destroy as the head of a children chain, so a
+ * plain pointer there would make the check's own destroy misread it.
  *
  * @return int
  *   EXIT_SUCCESS if every failing allocation returns NULL and the
@@ -162,9 +162,9 @@ static int check_json_object_allocation_failures(void) {
  *
  * The check counts the allocations of one successful call, checks the node
  * it builds, then fails each of those calls in turn and requires NULL back:
- * the builder duplicates the key and the value, and each copy allocates
- * through malloc, so failing each call in turn runs every failure path of the
- * builder.
+ * the builder duplicates the key and the value with st_copy_string, and the
+ * wrapper fails st_copy_string calls too, so failing each call in turn runs
+ * every failure path of the builder.
  *
  * @return int
  *   EXIT_SUCCESS if every failing allocation returns NULL and the
@@ -228,8 +228,9 @@ static int check_json_object_string_allocation_failures(void) {
  *
  * The check counts the allocations of one successful call, checks the node
  * it builds, then fails each of those calls in turn and requires NULL back:
- * the builder duplicates its key, and the key copy allocates through malloc,
- * so failing each call in turn runs every failure path of the builder.
+ * the builder duplicates its key with st_copy_string, and the wrapper fails
+ * st_copy_string calls too, so failing each call in turn runs every failure
+ * path of the builder.
  *
  * @return int
  *   EXIT_SUCCESS if every failing allocation returns NULL and the

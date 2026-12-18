@@ -2,7 +2,6 @@
 #include <stdlib.h>
 #include <string.h>
 #include <strutils.h>
-#include "copy.h"
 #include "print.h"
 
 /**
@@ -14,7 +13,7 @@ void json_string_print(const char* json_string) {
    if (json_string == NULL) {
       return;
    }
-   char* json_string_copy = json_copy_string(json_string);
+   char* json_string_copy = st_copy_string(json_string);
    if (json_string_copy == NULL) {
       return;
    }

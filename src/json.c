@@ -1,6 +1,6 @@
 #include <stdlib.h>
 #include <string.h>
-#include "copy.h"
+#include <strutils.h>
 #include "decoder.h"
 #include "encoder.h"
 #include "../include/json.h"
@@ -132,7 +132,7 @@ struct json *json_decode(const char *json_string) {
   if (json_string == NULL) {
     return NULL;
   }
-  char *json_string_copy = json_copy_string(json_string);
+  char *json_string_copy = st_copy_string(json_string);
   if (json_string_copy == NULL) {
     return NULL;
   }
