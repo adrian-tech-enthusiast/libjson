@@ -113,8 +113,12 @@ static int is_json_whitespace(const char character) {
  *   The tokenizer moved past the run of whitespace.
  */
 static void skip_json_whitespace(struct StringTokenizer *tokenizer) {
-  while (is_json_whitespace(st_current_token(tokenizer)) != 0) {
+  // Get the current token in the tokenizer, the character the scan tests.
+  char token = st_current_token(tokenizer);
+  while (is_json_whitespace(token) != 0) {
     st_next_token(tokenizer);
+    // Get the current token again, after the step.
+    token = st_current_token(tokenizer);
   }
 }
 
