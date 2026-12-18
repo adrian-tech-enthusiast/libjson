@@ -111,7 +111,7 @@ build_app() {
   # strdup (-Wl,--wrap=strdup) and defines JSON_TEST_MALLOC_WRAPPER so the
   # allocation failure tests can fail each call in turn (issues #12 and #22);
   # see tests/malloc_wrapper.c.
-  gcc -O3 -march="$MARCH" -g -fpic -save-temps -Wall -Werror -pedantic-errors $FAMILY_FLAGS -DJSON_TEST_MALLOC_WRAPPER -Wl,--wrap=malloc -Wl,--wrap=strdup -o "$app_name" $files_to_compile $dependencies;
+  gcc -O3 -march="$MARCH" -g -fpic -save-temps -Wall -Werror -std=c11 -pedantic-errors $FAMILY_FLAGS -DJSON_TEST_MALLOC_WRAPPER -Wl,--wrap=malloc -Wl,--wrap=strdup -o "$app_name" $files_to_compile $dependencies;
   if [ $? -ne 0 ]; then
     echo "Compile Failed!";
     exit 1;
@@ -159,7 +159,7 @@ create_libraries() {
   cd "$build_path" || exit;
 
   # Build the objects for the library.
-  gcc -O3 -shared -march="$MARCH" -g -fpic -save-temps -Wall -Werror -pedantic-errors $FAMILY_FLAGS $files_to_compile $dependencies;
+  gcc -O3 -shared -march="$MARCH" -g -fpic -save-temps -Wall -Werror -std=c11 -pedantic-errors $FAMILY_FLAGS $files_to_compile $dependencies;
   if [ $? -ne 0 ]; then
     echo "Compile Failed!";
     exit 1;
