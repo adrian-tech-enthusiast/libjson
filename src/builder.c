@@ -1,8 +1,7 @@
-// Calls the POSIX strdup function, which C11 does not declare.
-#define _POSIX_C_SOURCE 200809L
 #include <stdlib.h>
 #include <string.h>
 #include <strutils.h>
+#include "copy.h"
 #include "../include/json.h"
 
 /**
@@ -10,7 +9,7 @@
  */
 struct json *json_string(const char *string) {
   // Duplicate the string value.
-  char *value = strdup(string);
+  char *value = json_copy_string(string);
   if (value == NULL) {
     return NULL;
   }
@@ -106,7 +105,7 @@ struct json *json_object(const char *key, void *value) {
   if (object == NULL) {
     return NULL;
   }
-  char *object_key = strdup(key);
+  char *object_key = json_copy_string(key);
   if (object_key == NULL) {
     free(object);
     return NULL;

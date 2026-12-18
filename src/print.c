@@ -1,9 +1,8 @@
-// Calls the POSIX strdup function, which C11 does not declare.
-#define _POSIX_C_SOURCE 200809L
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <strutils.h>
+#include "copy.h"
 #include "print.h"
 
 /**
@@ -15,7 +14,7 @@ void json_string_print(const char* json_string) {
    if (json_string == NULL) {
       return;
    }
-   char* json_string_copy = strdup(json_string);
+   char* json_string_copy = json_copy_string(json_string);
    if (json_string_copy == NULL) {
       return;
    }
