@@ -1,3 +1,4 @@
+#include <math.h>
 #include <string.h>
 #include "encoder.h"
 
@@ -60,8 +61,15 @@ int _encode_json_number(struct json *json_object, struct StringTokenizer *tokeni
   if (json_object->type != JSON_number) {
     return 0;
   }
-  // Append the double value.
+  // Get the number value.
   double *value = (double *)json_object->value;
+  // JSON has no NaN or infinity (RFC 8259, section 6): a number holding one
+  // fails the encode, instead of writing text json_decode cannot read back.
+  if (value != NULL && isfinite(*value) == 0) {
+    return 0;
+  }
+  // Append the double value; libstr returns 0 on success and 1 on failure,
+  // the opposite of this function's own return.
   if (value != NULL && st_append_double(tokenizer, value) == 1) {
     return 0;
   }

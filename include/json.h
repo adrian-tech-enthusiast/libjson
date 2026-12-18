@@ -89,6 +89,10 @@ struct json *json_decode(const char *json_string);
 /**
  * Returns a string containing the JSON representation of the supplied JSON object.
  *
+ * JSON has no NaN or infinity (RFC 8259, section 6): a tree holding a NaN or
+ * an infinite number fails to encode, and the return is NULL, instead of text
+ * json_decode cannot read back.
+ *
  * @param struct json* object
  *   The JSON object being encoded.
  *
