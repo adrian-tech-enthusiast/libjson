@@ -167,6 +167,142 @@ static int check_decoded_arrays_keep_objects_apart(void) {
 }
 
 /**
+ * Helper function to check a decoded JSON boolean node.
+ *
+ * This function checks that the given node, decoded from a document, is a
+ * boolean whose value equals the expected one. A boolean's value is one
+ * heap int: 1 for true, 0 for false. The node is checked directly instead
+ * of by path, because the value helpers of this file report a NULL value
+ * as "not found", which cannot describe a node by its type alone.
+ *
+ * @param struct json *node
+ *   The decoded JSON node to check, or NULL when decoding found no node.
+ * @param const char *document
+ *   The document the node was decoded from, for the failure message.
+ * @param int expected_value
+ *   The expected boolean value as int.
+ *
+ * @return int
+ *   EXIT_SUCCESS if the node is the expected boolean, otherwise EXIT_FAILURE.
+ */
+static int check_json_boolean_node(struct json *node, const char *document, int expected_value) {
+  // Check the node was decoded.
+  if (node == NULL) {
+    fprintf(stderr, "Failed to decode a node of '%s'.\n", document);
+    return EXIT_FAILURE;
+  }
+  // Check the node holds a boolean.
+  if (node->type != JSON_boolean) {
+    fprintf(stderr, "The node of '%s' is not a boolean.\n", document);
+    return EXIT_FAILURE;
+  }
+  // Check the node carries a value.
+  if (node->value == NULL) {
+    fprintf(stderr, "The boolean node of '%s' carries no value.\n", document);
+    return EXIT_FAILURE;
+  }
+  // Read the node's value; a boolean's value is one heap int.
+  int *decoded_value = (int *)node->value;
+  if (*decoded_value != expected_value) {
+    fprintf(stderr, "The boolean of '%s' is %d, not %d.\n", document, *decoded_value, expected_value);
+    return EXIT_FAILURE;
+  }
+  // Print the result.
+  printf("The boolean of '%s' is %d.\n", document, *decoded_value);
+  return EXIT_SUCCESS;
+}
+
+/**
+ * Helper function to check a decoded JSON null node.
+ *
+ * This function checks that the given node, decoded from a document, is
+ * null. A null node carries no value: its value is NULL by design, so the
+ * check reads the node's type only.
+ *
+ * @param struct json *node
+ *   The decoded JSON node to check, or NULL when decoding found no node.
+ * @param const char *document
+ *   The document the node was decoded from, for the failure message.
+ *
+ * @return int
+ *   EXIT_SUCCESS if the node is null, otherwise EXIT_FAILURE.
+ */
+static int check_json_null_node(struct json *node, const char *document) {
+  // Check the node was decoded.
+  if (node == NULL) {
+    fprintf(stderr, "Failed to decode a node of '%s'.\n", document);
+    return EXIT_FAILURE;
+  }
+  // Check the node holds null.
+  if (node->type != JSON_null) {
+    fprintf(stderr, "The node of '%s' is not null.\n", document);
+    return EXIT_FAILURE;
+  }
+  // Print the result.
+  printf("The node of '%s' is null.\n", document);
+  return EXIT_SUCCESS;
+}
+
+/**
+ * Check that documents holding booleans and nulls decode into the nodes
+ * they describe.
+ *
+ * An object member written true or false must decode into a boolean node
+ * whose value is the int 1 or 0, and an array element written null must
+ * decode into a null node. The object's member is found by its key; an
+ * array element has no key, so it is found by its position. Each decoded
+ * document is destroyed at the end of its case, so the memory checks that
+ * run the tests fail the run while any node of it leaks.
+ *
+ * @return int
+ *   EXIT_SUCCESS if every document decodes into its nodes,
+ *   otherwise EXIT_FAILURE.
+ */
+static int check_decoded_documents_hold_booleans_and_nulls(void) {
+  // Decode the object whose member is the boolean true.
+  const char *true_document = "{\"a\":true}";
+  struct json *true_object = json_decode(true_document);
+  if (true_object == NULL) {
+    fprintf(stderr, "Failed to decode '%s'.\n", true_document);
+    return EXIT_FAILURE;
+  }
+  // Find the member's node by its key.
+  struct json *true_node = json_find_node(true_object, "a", '.');
+  // Check the member is the boolean true, stored as the int 1.
+  if (check_json_boolean_node(true_node, true_document, 1) == EXIT_FAILURE) {
+    json_destroy(true_object);
+    return EXIT_FAILURE;
+  }
+  // Clean up allocated memory.
+  json_destroy(true_object);
+
+  // Decode the array whose elements are null and the boolean false.
+  const char *null_false_document = "[null,false]";
+  struct json *null_false_array = json_decode(null_false_document);
+  if (null_false_array == NULL) {
+    fprintf(stderr, "Failed to decode '%s'.\n", null_false_document);
+    return EXIT_FAILURE;
+  }
+  // Find the array's elements by their position; an element has no key.
+  struct json *null_element = json_find_node_by_index(null_false_array, 0);
+  struct json *false_element = json_find_node_by_index(null_false_array, 1);
+  // Check the first element is null.
+  if (check_json_null_node(null_element, null_false_document) == EXIT_FAILURE) {
+    json_destroy(null_false_array);
+    return EXIT_FAILURE;
+  }
+  // Check the second element is the boolean false, stored as the int 0.
+  if (check_json_boolean_node(false_element, null_false_document, 0) == EXIT_FAILURE) {
+    json_destroy(null_false_array);
+    return EXIT_FAILURE;
+  }
+  // Clean up allocated memory.
+  json_destroy(null_false_array);
+
+  return EXIT_SUCCESS;
+}
+
+/**
  * {@inheritdoc}
  */
 int run_json_decode_unit_tests(void) {
@@ -204,6 +340,11 @@ int run_json_decode_unit_tests(void) {
 
   // Check that a decoded array keeps each of its object elements apart.
   if (check_decoded_arrays_keep_objects_apart() == EXIT_FAILURE) {
+    return EXIT_FAILURE;
+  }
+
+  // Check that documents holding booleans and nulls decode into their nodes.
+  if (check_decoded_documents_hold_booleans_and_nulls() == EXIT_FAILURE) {
     return EXIT_FAILURE;
   }
 
