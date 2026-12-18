@@ -2,6 +2,7 @@
 #include <stdlib.h>
 #include "json_builder_allocation_unit_tests.h"
 #include "json_builder_unit_tests.h"
+#include "json_copy_unit_tests.h"
 #include "json_decode_allocation_unit_tests.h"
 #include "json_decode_unit_tests.h"
 #include "json_destroy_unit_tests.h"
@@ -64,9 +65,9 @@ int main(void) {
     // Unit tests failed.
     return EXIT_FAILURE;
   }
-  // The allocation failure checks need the wrapper around malloc and strdup,
-  // which only the build that defines JSON_TEST_MALLOC_WRAPPER provides (see
-  // tests/malloc_wrapper.c).
+  // The allocation failure and copy checks need the wrapper around malloc and
+  // strdup, which only the build that defines JSON_TEST_MALLOC_WRAPPER provides
+  // (see tests/malloc_wrapper.c).
 #ifdef JSON_TEST_MALLOC_WRAPPER
   printf("\n------------------------------ Unit Test: decode allocation failures ------------------------------\n");
   if (run_json_decode_allocation_unit_tests() == EXIT_FAILURE) {
@@ -75,6 +76,11 @@ int main(void) {
   }
   printf("\n------------------------------ Unit Test: builder allocation failures ------------------------------\n");
   if (run_json_builder_allocation_unit_tests() == EXIT_FAILURE) {
+    // Unit tests failed.
+    return EXIT_FAILURE;
+  }
+  printf("\n------------------------------ Unit Test: json string copy ------------------------------\n");
+  if (run_json_copy_unit_tests() == EXIT_FAILURE) {
     // Unit tests failed.
     return EXIT_FAILURE;
   }
