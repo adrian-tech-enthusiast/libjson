@@ -5,12 +5,11 @@
  * Reset the call counter and stop failing calls.
  *
  * The wrapper (tests/malloc_wrapper.c) counts every allocation call of the
- * test app since the last reset — malloc and strdup calls together — and
- * fails one of them on request, so a test can run each allocation failure
- * path of a function in turn. These functions exist only in a build that
- * defines JSON_TEST_MALLOC_WRAPPER and links the test app with
- * -Wl,--wrap=malloc and -Wl,--wrap=strdup; every other build compiles the
- * wrapper away.
+ * test app since the last reset and fails one of them on request, so a test
+ * can run each allocation failure path of a function in turn. These functions
+ * exist only in a build that defines JSON_TEST_MALLOC_WRAPPER and links the
+ * test app with -Wl,--wrap=malloc; every other build compiles the wrapper
+ * away.
  */
 void malloc_wrapper_reset(void);
 

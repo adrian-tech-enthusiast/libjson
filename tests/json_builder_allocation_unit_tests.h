@@ -10,7 +10,7 @@
  * then fails each of those calls in turn and requires NULL back, so every
  * allocation failure path of every builder runs. The checks exist only in
  * a build that defines JSON_TEST_MALLOC_WRAPPER and links the test app
- * with -Wl,--wrap=malloc and -Wl,--wrap=strdup (see tests/malloc_wrapper.c).
+ * with -Wl,--wrap=malloc (see tests/malloc_wrapper.c).
  * If a check fails, an error message is printed to stderr.
  *
  * @return int
