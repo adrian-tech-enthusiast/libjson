@@ -45,9 +45,15 @@ int _encode_json_string(struct json *json_object, struct StringTokenizer *tokeni
   if (json_object->type != JSON_string) {
     return 0;
   }
-  // Append the string value.
+  // Get the string value.
   char *value = (char *)json_object->value;
-  if (value != NULL && st_append_quoted_string(tokenizer, value) == 1) {
+  // A string without a value fails to encode, like any other invalid node.
+  if (value == NULL) {
+    return 0;
+  }
+  // Append the quoted string value; libstr returns 0 on success and 1 on
+  // failure, the opposite of this function's own return.
+  if (st_append_quoted_string(tokenizer, value) == 1) {
     return 0;
   }
   // String encoding completed.
@@ -63,14 +69,18 @@ int _encode_json_number(struct json *json_object, struct StringTokenizer *tokeni
   }
   // Get the number value.
   double *value = (double *)json_object->value;
+  // A number without a value fails to encode, like any other invalid node.
+  if (value == NULL) {
+    return 0;
+  }
   // JSON has no NaN or infinity (RFC 8259, section 6): a number holding one
   // fails the encode, instead of writing text json_decode cannot read back.
-  if (value != NULL && isfinite(*value) == 0) {
+  if (isfinite(*value) == 0) {
     return 0;
   }
   // Append the double value; libstr returns 0 on success and 1 on failure,
   // the opposite of this function's own return.
-  if (value != NULL && st_append_double(tokenizer, value) == 1) {
+  if (st_append_double(tokenizer, value) == 1) {
     return 0;
   }
   // Number encoding completed.
