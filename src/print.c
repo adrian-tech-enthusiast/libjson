@@ -1,3 +1,5 @@
+// Calls the POSIX strdup function, which C11 does not declare.
+#define _POSIX_C_SOURCE 200809L
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
