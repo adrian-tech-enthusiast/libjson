@@ -44,6 +44,18 @@ static const size_t input_count = 200;
 // The greatest length a random input reaches.
 static const size_t max_input_length = 80;
 
+// The JSON whitespace characters: space, tab, line feed and carriage return
+// (RFC 8259, section 2), the characters a JSON text may carry around its one
+// value.
+static const char json_whitespace[] = {' ', '\t', '\n', '\r'};
+
+// The number of JSON whitespace characters.
+static const size_t json_whitespace_count = sizeof(json_whitespace) / sizeof(json_whitespace[0]);
+
+// The trailing character's range: printable ASCII 0x21 to 0x7E, space
+// (0x20), the only printable whitespace, excluded.
+static const size_t trailing_character_count = 94;
+
 // The buffer sizes the generated text is built in. Enum constants, so the
 // buffers are fixed-size arrays: the build's -Wvla flag refuses
 // variable-length ones.
@@ -89,6 +101,22 @@ static size_t prng_below(const size_t limit) {
   // The generator's next value, reduced into the range.
   const unsigned long long value = prng_next();
   return (size_t)(value % limit);
+}
+
+/**
+ * Checks whether a character is a digit.
+ *
+ * @param const char character
+ *   The character to check.
+ *
+ * @return int
+ *   Returns 1 if the character is one of '0' to '9', otherwise 0.
+ */
+static int is_digit(const char character) {
+  if (character >= '0' && character <= '9') {
+    return 1;
+  }
+  return 0;
 }
 
 /**
@@ -370,13 +398,188 @@ static void fill_random_input(char *input) {
 }
 
 /**
+ * Checks that one document's encoded text round-trips through its tree.
+ *
+ * The check decodes the text back to a tree, encodes that tree again, and
+ * requires the second encoding to be byte for byte the same text, the
+ * round-trip the issue asks for. The check then destroys the tree and frees
+ * the second text, so the memory checks that run the tests fail the run
+ * while any block leaks.
+ *
+ * @param const char *encoded
+ *   The document's encoded text.
+ * @param const size_t number
+ *   The document's number in the run, for the error messages.
+ *
+ * @return int
+ *   EXIT_SUCCESS if the text round-trips, otherwise EXIT_FAILURE.
+ */
+static int check_encoded_text_round_trips(const char *encoded, const size_t number) {
+  // Decode the text back to a tree.
+  struct json *decoded = json_decode(encoded);
+  if (decoded == NULL) {
+    fprintf(stderr, "Error: the random document %zu's text failed to decode.\n", number);
+    return EXIT_FAILURE;
+  }
+  // Encode the decoded tree again.
+  char *reencoded = json_encode(decoded);
+  if (reencoded == NULL) {
+    fprintf(stderr, "Error: the random document %zu's decoded tree failed to re-encode.\n", number);
+    json_destroy(decoded);
+    return EXIT_FAILURE;
+  }
+  // The second encoding must be the same text as the first.
+  if (strcmp(reencoded, encoded) != 0) {
+    fprintf(stderr, "Error: the random document %zu round-tripped to '%s'; expected '%s'.\n", number, reencoded, encoded);
+    free(reencoded);
+    json_destroy(decoded);
+    return EXIT_FAILURE;
+  }
+  // Clean up: destroy the tree and free the second text.
+  json_destroy(decoded);
+  free(reencoded);
+  return EXIT_SUCCESS;
+}
+
+/**
+ * Checks that one document followed by a random printable character other
+ * than whitespace is refused.
+ *
+ * A JSON text is one value (RFC 8259, section 2): the document's text with
+ * one more character after it is not JSON, and json_decode() must refuse it
+ * by returning NULL, instead of dropping the character and returning the
+ * document's tree. The one exception is a digit drawn for a document whose
+ * text ends in a digit: the two digits can form one number, as "1" and '5'
+ * make "15", and the decode may return that number's tree. Every other
+ * character cannot merge with the text, and the decode must refuse it.
+ *
+ * @param const char *encoded
+ *   The document's encoded text.
+ * @param const size_t number
+ *   The document's number in the run, for the error messages.
+ *
+ * @return int
+ *   EXIT_SUCCESS if the text is refused, otherwise EXIT_FAILURE.
+ */
+static int check_trailing_character_is_refused(const char *encoded, const size_t number) {
+  // The appended character: printable ASCII 0x21 to 0x7E, space excluded.
+  const char trailing = (char)(0x21 + prng_below(trailing_character_count));
+  // The document's text's length, never zero: every tree encodes to at
+  // least one character.
+  const size_t encoded_length = strlen(encoded);
+  // The text with the character appended: the text's length, plus the
+  // character and the closing NUL.
+  char *padded = (char *)malloc(encoded_length + 2);
+  if (padded == NULL) {
+    fprintf(stderr, "Error: the random document %zu's padded text failed to allocate.\n", number);
+    return EXIT_FAILURE;
+  }
+  // Copy the text, append the character, and end the text.
+  memcpy(padded, encoded, encoded_length);
+  padded[encoded_length] = trailing;
+  padded[encoded_length + 1] = '\0';
+  // A digit drawn for a text ending in a digit can merge with it into one
+  // number, as "1" and '5' make "15": the decode is not required to refuse
+  // that text. Every other appended character is text after the value.
+  const int merges_into_a_number = is_digit(encoded[encoded_length - 1]) && is_digit(trailing);
+  if (merges_into_a_number == 0) {
+    // Decode the text with the trailing character; the decode must refuse it.
+    struct json *decoded = json_decode(padded);
+    if (decoded != NULL) {
+      // The text decoded; free the tree it decoded, so the run reports the
+      // failure and leaks nothing of its own.
+      json_destroy(decoded);
+      fprintf(stderr, "Error: the random document %zu's text with the trailing character '%c' decoded.\n", number, trailing);
+      free(padded);
+      return EXIT_FAILURE;
+    }
+  }
+  // Clean up the padded text.
+  free(padded);
+  return EXIT_SUCCESS;
+}
+
+/**
+ * Checks that one document with whitespace before and after it decodes to
+ * the same text.
+ *
+ * A JSON text is one value with optional whitespace around it: space, tab,
+ * line feed and carriage return (RFC 8259, section 2). The check builds the
+ * document's text with one random whitespace character before it and one
+ * after, decodes it, and requires the decoded tree to encode back to the
+ * document's text: the whitespace changes nothing about the value. The
+ * check then destroys the tree and frees both texts, so the memory checks
+ * that run the tests fail the run while any block leaks.
+ *
+ * @param const char *encoded
+ *   The document's encoded text.
+ * @param const size_t number
+ *   The document's number in the run, for the error messages.
+ *
+ * @return int
+ *   EXIT_SUCCESS if the padded text decodes to the same text, otherwise
+ *   EXIT_FAILURE.
+ */
+static int check_whitespace_padding_decodes_to_the_same_text(const char *encoded, const size_t number) {
+  // The whitespace character before the text and the one after it, drawn
+  // from the four JSON whitespace characters (RFC 8259, section 2).
+  const char before = json_whitespace[prng_below(json_whitespace_count)];
+  const char after = json_whitespace[prng_below(json_whitespace_count)];
+  // The document's text's length.
+  const size_t encoded_length = strlen(encoded);
+  // The padded text: the text's length, plus the two whitespace characters
+  // and the closing NUL.
+  char *padded = (char *)malloc(encoded_length + 3);
+  if (padded == NULL) {
+    fprintf(stderr, "Error: the random document %zu's padded text failed to allocate.\n", number);
+    return EXIT_FAILURE;
+  }
+  // Build the padded text: the whitespace character, the text, the
+  // whitespace character, and the closing NUL.
+  padded[0] = before;
+  memcpy(padded + 1, encoded, encoded_length);
+  padded[encoded_length + 1] = after;
+  padded[encoded_length + 2] = '\0';
+  // Decode the padded text; the decode must succeed.
+  struct json *decoded = json_decode(padded);
+  if (decoded == NULL) {
+    fprintf(stderr, "Error: the random document %zu's text with whitespace around it failed to decode.\n", number);
+    free(padded);
+    return EXIT_FAILURE;
+  }
+  // The decoded tree must encode.
+  char *reencoded = json_encode(decoded);
+  if (reencoded == NULL) {
+    fprintf(stderr, "Error: the random document %zu's decoded tree failed to encode.\n", number);
+    json_destroy(decoded);
+    free(padded);
+    return EXIT_FAILURE;
+  }
+  // The re-encoding must be the same text as the document's.
+  if (strcmp(reencoded, encoded) != 0) {
+    fprintf(stderr, "Error: the random document %zu's text with whitespace around it decoded to '%s'; expected '%s'.\n", number, reencoded, encoded);
+    free(reencoded);
+    json_destroy(decoded);
+    free(padded);
+    return EXIT_FAILURE;
+  }
+  // Clean up: destroy the tree and free the texts.
+  json_destroy(decoded);
+  free(reencoded);
+  free(padded);
+  return EXIT_SUCCESS;
+}
+
+/**
  * Checks that one random document round-trips through its text.
  *
- * The check builds the document, encodes it, decodes the text back to a
- * tree, and encodes that tree again: the two encodings must be byte for
- * byte the same text, the round-trip the issue asks for. The check then
- * destroys both trees and frees both texts, so the memory checks that run
- * the tests fail the run while any block leaks.
+ * The check builds the document and encodes it, then checks the three
+ * properties a JSON text must keep: its text round-trips through a decode
+ * and an encode; its text with one random printable character other than
+ * whitespace appended is refused; and its text with whitespace before and
+ * after it decodes to the same text. The check then destroys the document
+ * and frees its text, so the memory checks that run the tests fail the run
+ * while any block leaks.
  *
  * @param const size_t number
  *   The document's number in the run, for the error messages.
@@ -398,37 +601,29 @@ static int check_one_random_document(const size_t number) {
     json_destroy(document);
     return EXIT_FAILURE;
   }
-  // Decode the text back to a tree.
-  struct json *decoded = json_decode(encoded);
-  if (decoded == NULL) {
-    fprintf(stderr, "Error: the random document %zu's text failed to decode.\n", number);
-    free(encoded);
+  // The document's text must round-trip through a decode and an encode.
+  if (check_encoded_text_round_trips(encoded, number) == EXIT_FAILURE) {
     json_destroy(document);
+    free(encoded);
     return EXIT_FAILURE;
   }
-  // Encode the decoded tree again.
-  char *reencoded = json_encode(decoded);
-  if (reencoded == NULL) {
-    fprintf(stderr, "Error: the random document %zu's decoded tree failed to re-encode.\n", number);
-    free(encoded);
+  // The document's text followed by one random printable character other
+  // than whitespace must be refused.
+  if (check_trailing_character_is_refused(encoded, number) == EXIT_FAILURE) {
     json_destroy(document);
-    json_destroy(decoded);
+    free(encoded);
     return EXIT_FAILURE;
   }
-  // The second encoding must be the same text as the first.
-  if (strcmp(reencoded, encoded) != 0) {
-    fprintf(stderr, "Error: the random document %zu round-tripped to '%s'; expected '%s'.\n", number, reencoded, encoded);
-    free(encoded);
-    free(reencoded);
+  // The document's text with whitespace before and after it must decode to
+  // the same text.
+  if (check_whitespace_padding_decodes_to_the_same_text(encoded, number) == EXIT_FAILURE) {
     json_destroy(document);
-    json_destroy(decoded);
+    free(encoded);
     return EXIT_FAILURE;
   }
-  // Clean up: destroy both trees and free both texts.
+  // Clean up: destroy the document and free its text.
   json_destroy(document);
-  json_destroy(decoded);
   free(encoded);
-  free(reencoded);
   return EXIT_SUCCESS;
 }
 

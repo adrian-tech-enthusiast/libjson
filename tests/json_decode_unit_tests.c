@@ -649,6 +649,200 @@ static int check_malformed_documents_decode_to_null(void) {
 }
 
 /**
+ * Check that text other than whitespace after the top-level value is
+ * refused.
+ *
+ * A JSON text is one value with optional whitespace around it (RFC 8259,
+ * section 2): json_decode() must refuse every document below, which holds
+ * something other than whitespace after its first complete value, instead
+ * of returning a tree that drops the rest of the text. A document that
+ * decodes fails the check, and its tree is destroyed before the failure is
+ * reported, so the memory checks that run the tests see the failure alone
+ * and no leak with it.
+ *
+ * @return int
+ *   EXIT_SUCCESS if every document decodes to NULL, otherwise
+ *   EXIT_FAILURE.
+ */
+static int check_text_after_the_value_is_refused(void) {
+  // Each row is a document that holds text after its top-level value; the
+  // decode must return NULL for every document.
+  const char *documents[] = {
+    // A number followed by text.
+    "2y08b",
+    // A string followed by text.
+    "\"ab\" junk",
+    // A string followed by the text of another value.
+    "\"ab\"\"cd\"",
+    // An object followed by text.
+    "{}x",
+    // An object followed by a closing brace that closes nothing.
+    "{\"a\":1}}",
+    // An array followed by a comma and another array.
+    "[1],[2]",
+    // An array followed by whitespace and a closing bracket.
+    "[1] ]",
+    // A boolean followed by another boolean.
+    "true false",
+    // Null followed by text.
+    "nullx",
+  };
+  // The number of documents in the table.
+  const size_t document_count = sizeof(documents) / sizeof(documents[0]);
+
+  // Loop through the documents.
+  for (size_t i = 0; i < document_count; ++i) {
+    const char *document = documents[i];
+
+    // Decode the document; the decode must fail.
+    struct json *decoded = json_decode(document);
+    if (decoded != NULL) {
+      // The document decoded; free the tree it decoded, so the run reports
+      // the failure and leaks nothing of its own.
+      json_destroy(decoded);
+      fprintf(stderr, "Decoded '%s', which holds text after its value.\n", document);
+      return EXIT_FAILURE;
+    }
+
+    // Print the result.
+    printf("'%s' is refused.\n", document);
+  }
+
+  return EXIT_SUCCESS;
+}
+
+/**
+ * Check that an empty input and an all-whitespace input are refused.
+ *
+ * A JSON text is one value (RFC 8259, section 2): an input that holds no
+ * value, empty or whitespace only, must decode to NULL. A document that
+ * decodes fails the check, and its tree is destroyed before the failure is
+ * reported, so the memory checks that run the tests see the failure alone
+ * and no leak with it.
+ *
+ * @return int
+ *   EXIT_SUCCESS if every input decodes to NULL, otherwise EXIT_FAILURE.
+ */
+static int check_empty_and_all_whitespace_inputs_are_refused(void) {
+  // Each row is an input that holds no value; the decode must return NULL
+  // for every input.
+  const char *documents[] = {
+    // The empty input.
+    "",
+    // Spaces only.
+    "   ",
+    // Every whitespace character in one input: space, tab, line feed and
+    // carriage return (RFC 8259, section 2).
+    " \t\n\r",
+  };
+  // The number of documents in the table.
+  const size_t document_count = sizeof(documents) / sizeof(documents[0]);
+
+  // Loop through the documents.
+  for (size_t i = 0; i < document_count; ++i) {
+    const char *document = documents[i];
+
+    // Decode the document; the decode must fail.
+    struct json *decoded = json_decode(document);
+    if (decoded != NULL) {
+      // The document decoded; free the tree it decoded, so the run reports
+      // the failure and leaks nothing of its own.
+      json_destroy(decoded);
+      fprintf(stderr, "Decoded '%s', which holds no value.\n", document);
+      return EXIT_FAILURE;
+    }
+
+    // Print the result.
+    printf("'%s' is refused.\n", document);
+  }
+
+  return EXIT_SUCCESS;
+}
+
+/**
+ * Check that whitespace around the top-level value is accepted.
+ *
+ * A JSON text is one value with optional whitespace around it: space, tab,
+ * line feed and carriage return (RFC 8259, section 2). json_decode() must
+ * decode every document below, which holds whitespace before or after its
+ * value, and the decoded tree must encode back to the document's text
+ * without the whitespace: the whitespace changes nothing about the value.
+ * Each decoded document is destroyed at the end of its case, so the memory
+ * checks that run the tests fail the run while any node of it leaks.
+ *
+ * @return int
+ *   EXIT_SUCCESS if every document decodes and encodes back unchanged,
+ *   otherwise EXIT_FAILURE.
+ */
+static int check_whitespace_around_the_value_is_accepted(void) {
+  // Each row is a document with whitespace before or after its value.
+  const char *documents[] = {
+    // A space before an array.
+    " [1]",
+    // A tab before an array.
+    "\t[1]",
+    // A line feed before an object.
+    "\n{}",
+    // Spaces before a number.
+    " 1",
+    // A space after an array.
+    "[1] ",
+    // Spaces around an object.
+    "  {}  ",
+  };
+  // The text each document must encode back to: its own text without the
+  // whitespace, one per row.
+  const char *expected_texts[] = {
+    "[1]",
+    "[1]",
+    "{}",
+    "1",
+    "[1]",
+    "{}",
+  };
+  // The number of rows in the two tables.
+  const size_t document_count = sizeof(documents) / sizeof(documents[0]);
+
+  // Loop through the documents.
+  for (size_t i = 0; i < document_count; ++i) {
+    const char *document = documents[i];
+
+    // Decode the document; the decode must succeed.
+    struct json *decoded = json_decode(document);
+    if (decoded == NULL) {
+      fprintf(stderr, "Failed to decode '%s'.\n", document);
+      return EXIT_FAILURE;
+    }
+
+    // Encode the decoded document back to text.
+    char *encoded = json_encode(decoded);
+    if (encoded == NULL) {
+      fprintf(stderr, "Failed to encode the decoded '%s'.\n", document);
+      json_destroy(decoded);
+      return EXIT_FAILURE;
+    }
+
+    // The tree must encode back to the document's text without the
+    // whitespace.
+    if (strcmp(encoded, expected_texts[i]) != 0) {
+      fprintf(stderr, "The decoded '%s' encodes back to '%s'; expected '%s'.\n", document, encoded, expected_texts[i]);
+      free(encoded);
+      json_destroy(decoded);
+      return EXIT_FAILURE;
+    }
+
+    // Print the result.
+    printf("Decoded '%s' and encoded it back as '%s'.\n", document, encoded);
+
+    // Clean up allocated memory.
+    free(encoded);
+    json_destroy(decoded);
+  }
+
+  return EXIT_SUCCESS;
+}
+
+/**
  * {@inheritdoc}
  */
 int run_json_decode_unit_tests(void) {
@@ -711,6 +905,22 @@ int run_json_decode_unit_tests(void) {
 
   // Check that a malformed document decodes to NULL.
   if (check_malformed_documents_decode_to_null() == EXIT_FAILURE) {
+    return EXIT_FAILURE;
+  }
+
+  // Check that text other than whitespace after the top-level value is
+  // refused.
+  if (check_text_after_the_value_is_refused() == EXIT_FAILURE) {
+    return EXIT_FAILURE;
+  }
+
+  // Check that an empty input and an all-whitespace input are refused.
+  if (check_empty_and_all_whitespace_inputs_are_refused() == EXIT_FAILURE) {
+    return EXIT_FAILURE;
+  }
+
+  // Check that whitespace around the top-level value is accepted.
+  if (check_whitespace_around_the_value_is_accepted() == EXIT_FAILURE) {
     return EXIT_FAILURE;
   }
 
