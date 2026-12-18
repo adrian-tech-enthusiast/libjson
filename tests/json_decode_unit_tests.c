@@ -648,6 +648,58 @@ static int check_malformed_documents_decode_to_null(void) {
   return EXIT_SUCCESS;
 }
 
+// The size of the buffer the new checks' messages write a document's
+// escaped text into. An enum constant, so the buffers are fixed-size
+// arrays: the build's -Wvla flag refuses variable-length ones.
+enum {
+  // The documents the checks below name are at most a few characters long,
+  // and the escaped text of one character never grows past two, so 64 bytes
+  // are far more than any message needs.
+  escaped_text_buffer = 64
+};
+
+/**
+ * Writes a document's text into a buffer, with its whitespace escaped.
+ *
+ * Tab, line feed and carriage return are written as the two characters
+ * that print them, so a message that names a document stays on one line of
+ * the log; every other character is written as it is. The write stops
+ * before the buffer's end, so the text never runs past it.
+ *
+ * @param char *buffer
+ *   The buffer the escaped text is written into.
+ * @param size_t buffer_size
+ *   The number of bytes the buffer holds.
+ * @param const char *document
+ *   The document's text to write.
+ */
+static void write_escaped_text(char *buffer, const size_t buffer_size, const char *document) {
+  // The number of bytes written so far.
+  size_t written = 0;
+  // Walk the document to its NUL, leaving room for the two characters of an
+  // escape pair and for the terminating NUL the buffer ends with.
+  for (size_t i = 0; document[i] != '\0' && written + 2 < buffer_size; ++i) {
+    if (document[i] == '\t') {
+      buffer[written] = '\\';
+      buffer[written + 1] = 't';
+      written += 2;
+    } else if (document[i] == '\n') {
+      buffer[written] = '\\';
+      buffer[written + 1] = 'n';
+      written += 2;
+    } else if (document[i] == '\r') {
+      buffer[written] = '\\';
+      buffer[written + 1] = 'r';
+      written += 2;
+    } else {
+      buffer[written] = document[i];
+      written += 1;
+    }
+  }
+  // End the escaped text.
+  buffer[written] = '\0';
+}
+
 /**
  * Check that text other than whitespace after the top-level value is
  * refused.
@@ -689,10 +741,15 @@ static int check_text_after_the_value_is_refused(void) {
   };
   // The number of documents in the table.
   const size_t document_count = sizeof(documents) / sizeof(documents[0]);
+  // The document's text with its whitespace escaped, for the messages below,
+  // so a message stays on one line of the log.
+  char escaped_document[escaped_text_buffer];
 
   // Loop through the documents.
   for (size_t i = 0; i < document_count; ++i) {
     const char *document = documents[i];
+    // Write the document's escaped text for the messages below.
+    write_escaped_text(escaped_document, escaped_text_buffer, document);
 
     // Decode the document; the decode must fail.
     struct json *decoded = json_decode(document);
@@ -700,12 +757,12 @@ static int check_text_after_the_value_is_refused(void) {
       // The document decoded; free the tree it decoded, so the run reports
       // the failure and leaks nothing of its own.
       json_destroy(decoded);
-      fprintf(stderr, "Decoded '%s', which holds text after its value.\n", document);
+      fprintf(stderr, "Decoded '%s', which holds text after its value.\n", escaped_document);
       return EXIT_FAILURE;
     }
 
     // Print the result.
-    printf("'%s' is refused.\n", document);
+    printf("'%s' is refused.\n", escaped_document);
   }
 
   return EXIT_SUCCESS;
@@ -737,10 +794,15 @@ static int check_empty_and_all_whitespace_inputs_are_refused(void) {
   };
   // The number of documents in the table.
   const size_t document_count = sizeof(documents) / sizeof(documents[0]);
+  // The document's text with its whitespace escaped, for the messages below,
+  // so a message stays on one line of the log.
+  char escaped_document[escaped_text_buffer];
 
   // Loop through the documents.
   for (size_t i = 0; i < document_count; ++i) {
     const char *document = documents[i];
+    // Write the document's escaped text for the messages below.
+    write_escaped_text(escaped_document, escaped_text_buffer, document);
 
     // Decode the document; the decode must fail.
     struct json *decoded = json_decode(document);
@@ -748,12 +810,12 @@ static int check_empty_and_all_whitespace_inputs_are_refused(void) {
       // The document decoded; free the tree it decoded, so the run reports
       // the failure and leaks nothing of its own.
       json_destroy(decoded);
-      fprintf(stderr, "Decoded '%s', which holds no value.\n", document);
+      fprintf(stderr, "Decoded '%s', which holds no value.\n", escaped_document);
       return EXIT_FAILURE;
     }
 
     // Print the result.
-    printf("'%s' is refused.\n", document);
+    printf("'%s' is refused.\n", escaped_document);
   }
 
   return EXIT_SUCCESS;
@@ -802,22 +864,27 @@ static int check_whitespace_around_the_value_is_accepted(void) {
   };
   // The number of rows in the two tables.
   const size_t document_count = sizeof(documents) / sizeof(documents[0]);
+  // The document's text with its whitespace escaped, for the messages below,
+  // so a message stays on one line of the log.
+  char escaped_document[escaped_text_buffer];
 
   // Loop through the documents.
   for (size_t i = 0; i < document_count; ++i) {
     const char *document = documents[i];
+    // Write the document's escaped text for the messages below.
+    write_escaped_text(escaped_document, escaped_text_buffer, document);
 
     // Decode the document; the decode must succeed.
     struct json *decoded = json_decode(document);
     if (decoded == NULL) {
-      fprintf(stderr, "Failed to decode '%s'.\n", document);
+      fprintf(stderr, "Failed to decode '%s'.\n", escaped_document);
       return EXIT_FAILURE;
     }
 
     // Encode the decoded document back to text.
     char *encoded = json_encode(decoded);
     if (encoded == NULL) {
-      fprintf(stderr, "Failed to encode the decoded '%s'.\n", document);
+      fprintf(stderr, "Failed to encode the decoded '%s'.\n", escaped_document);
       json_destroy(decoded);
       return EXIT_FAILURE;
     }
@@ -825,14 +892,14 @@ static int check_whitespace_around_the_value_is_accepted(void) {
     // The tree must encode back to the document's text without the
     // whitespace.
     if (strcmp(encoded, expected_texts[i]) != 0) {
-      fprintf(stderr, "The decoded '%s' encodes back to '%s'; expected '%s'.\n", document, encoded, expected_texts[i]);
+      fprintf(stderr, "The decoded '%s' encodes back to '%s'; expected '%s'.\n", escaped_document, encoded, expected_texts[i]);
       free(encoded);
       json_destroy(decoded);
       return EXIT_FAILURE;
     }
 
     // Print the result.
-    printf("Decoded '%s' and encoded it back as '%s'.\n", document, encoded);
+    printf("Decoded '%s' and encoded it back as '%s'.\n", escaped_document, encoded);
 
     // Clean up allocated memory.
     free(encoded);
