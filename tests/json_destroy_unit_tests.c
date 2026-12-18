@@ -90,6 +90,75 @@ static int check_destroy_decoded_nested_document(void) {
 }
 
 /**
+ * Build the "user" property of the built nested document: a key node
+ * whose children are the "name", "age" and "scores" key nodes.
+ *
+ * The "scores" key node names an array of the two numbers 1 and 2. The
+ * caller pushes the property into the document and owns it.
+ *
+ * @return struct json *
+ *   The "user" key node, or NULL on failure.
+ */
+static struct json *build_user_property(void) {
+  // Add the "user" property: a key node whose children are the "name",
+  // "age" and "scores" key nodes.
+  struct json *user = json_object("user", NULL);
+  if (user == NULL) {
+    return NULL;
+  }
+  struct json *name_member = json_object_string("name", "John");
+  json_push(user, name_member);
+  struct json *age_member = json_object_number("age", 30);
+  json_push(user, age_member);
+  // The "scores" key node names an array of two numbers.
+  struct json *scores = json_object("scores", NULL);
+  struct json *scores_array = json_array();
+  struct json *number_1 = json_number(1);
+  json_push(scores_array, number_1);
+  struct json *number_2 = json_number(2);
+  json_push(scores_array, number_2);
+  json_push(scores, scores_array);
+  json_push(user, scores);
+  // The "user" property is built.
+  return user;
+}
+
+/**
+ * Build the "matrix" property of the built nested document: a key node
+ * whose value is an array of two arrays of numbers, [[1, 2], [3, 4]], as
+ * the encoder tests build their array of arrays.
+ *
+ * The caller pushes the property into the document and owns it.
+ *
+ * @return struct json *
+ *   The "matrix" key node, or NULL on failure.
+ */
+static struct json *build_matrix_property(void) {
+  // Add the "matrix" property: a key node whose value is an array of two
+  // arrays of numbers, as the encoder tests build their array of arrays.
+  struct json *matrix = json_object("matrix", NULL);
+  if (matrix == NULL) {
+    return NULL;
+  }
+  struct json *matrix_array = json_array();
+  struct json *first_row = json_array();
+  struct json *number_1 = json_number(1);
+  json_push(first_row, number_1);
+  struct json *number_2 = json_number(2);
+  json_push(first_row, number_2);
+  json_push(matrix_array, first_row);
+  struct json *second_row = json_array();
+  struct json *number_3 = json_number(3);
+  json_push(second_row, number_3);
+  struct json *number_4 = json_number(4);
+  json_push(second_row, number_4);
+  json_push(matrix_array, second_row);
+  json_push(matrix, matrix_array);
+  // The "matrix" property is built.
+  return matrix;
+}
+
+/**
  * Check that json_destroy frees a builder-built nested document: an
  * object with an object and an array of arrays as properties.
  *
@@ -122,41 +191,22 @@ static int check_destroy_built_nested_document(void) {
 
   // Add the "user" property: a key node whose children are the "name",
   // "age" and "scores" key nodes.
-  struct json *user = json_object("user", NULL);
+  struct json *user = build_user_property();
   if (user == NULL) {
     fprintf(stderr, "Failed to create the JSON object.\n");
     json_destroy(document);
     return EXIT_FAILURE;
   }
-  json_push(user, json_object_string("name", "John"));
-  json_push(user, json_object_number("age", 30));
-  // The "scores" key node names an array of two numbers.
-  struct json *scores = json_object("scores", NULL);
-  struct json *scores_array = json_array();
-  json_push(scores_array, json_number(1));
-  json_push(scores_array, json_number(2));
-  json_push(scores, scores_array);
-  json_push(user, scores);
   json_push(document, user);
 
   // Add the "matrix" property: a key node whose value is an array of two
-  // arrays of numbers, as the encoder tests build their array of arrays.
-  struct json *matrix = json_object("matrix", NULL);
+  // arrays of numbers.
+  struct json *matrix = build_matrix_property();
   if (matrix == NULL) {
     fprintf(stderr, "Failed to create the JSON object.\n");
     json_destroy(document);
     return EXIT_FAILURE;
   }
-  struct json *matrix_array = json_array();
-  struct json *first_row = json_array();
-  json_push(first_row, json_number(1));
-  json_push(first_row, json_number(2));
-  json_push(matrix_array, first_row);
-  struct json *second_row = json_array();
-  json_push(second_row, json_number(3));
-  json_push(second_row, json_number(4));
-  json_push(matrix_array, second_row);
-  json_push(matrix, matrix_array);
   json_push(document, matrix);
 
   // Check the document encodes to the expected nested text, so the check
@@ -200,7 +250,8 @@ static int check_destroy_multiple_nested_documents(void) {
     fprintf(stderr, "Failed to create the JSON object.\n");
     return EXIT_FAILURE;
   }
-  json_push(first, json_object_number("a", 1));
+  struct json *a_member = json_object_number("a", 1);
+  json_push(first, a_member);
 
   // Build the second document: {"b":{"c":"text"}}, an object nested in
   // an object.
@@ -217,7 +268,8 @@ static int check_destroy_multiple_nested_documents(void) {
     json_destroy(first);
     return EXIT_FAILURE;
   }
-  json_push(b, json_object_string("c", "text"));
+  struct json *c_member = json_object_string("c", "text");
+  json_push(b, c_member);
   json_push(second, b);
 
   // Destroy the array of documents, with a NULL slot in the middle; the
