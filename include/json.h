@@ -78,6 +78,12 @@ struct json *json_create(enum JSONDataType type, void *value);
 /**
  * Takes a JSON encoded string and converts it into a JSON object.
  *
+ * The input is one JSON value with optional whitespace around it: space,
+ * tab, line feed and carriage return (RFC 8259, section 2). Any character
+ * other than whitespace after the value fails the decode, and the return
+ * is NULL, instead of a tree that drops the text after the value; an input
+ * that holds no value, empty or whitespace only, also returns NULL.
+ *
  * @param const char* json
  *   The json string being decoded.
  *
