@@ -259,6 +259,9 @@ struct json *_decode_json_array(struct StringTokenizer *tokenizer) {
     // Decodes the array value.
     current = _decode_json(tokenizer);
     if (current == NULL) {
+      // The failed step frees everything allocated so far: the elements
+      // decoded before this one must not leak on the failure path.
+      json_destroy(head);
       return NULL;
     }
     // A decoded object is the chain of its members, linked through next,
@@ -298,7 +301,10 @@ struct json *_decode_json_array(struct StringTokenizer *tokenizer) {
   // Create the array instance.
   struct json *decoded_array = json_create(JSON_array, head);
   if (decoded_array == NULL) {
-    free(head);
+    // The failed step frees everything allocated so far: json_destroy frees
+    // the elements with their subtrees; freeing the first element alone
+    // would leak the elements after it.
+    json_destroy(head);
     return NULL;
   }
   // JSON array decoding completed.
@@ -333,13 +339,19 @@ struct json *_decode_json_object(struct StringTokenizer *tokenizer) {
     // Extract the object key.
     char *key = st_sub_string(tokenizer, '\"', '\"');
     if (key == NULL) {
+      // The failed step frees everything allocated so far: the members
+      // decoded before this one must not leak on the failure path.
+      json_destroy(head);
       return NULL;
     }
     // Check for the colon (:) character.
     st_next_token(tokenizer);
     token = st_current_token(tokenizer);
     if (token != ':') {
+      // The failed step frees everything allocated so far: the key of this
+      // member and the members decoded before it must not leak.
       free(key);
+      json_destroy(head);
       return NULL;
     }
     // Get the next valid token.
@@ -348,14 +360,21 @@ struct json *_decode_json_object(struct StringTokenizer *tokenizer) {
     // Decodes the object value.
     struct json *value = _decode_json(tokenizer);
     if (value == NULL) {
+      // The failed step frees everything allocated so far: the key of this
+      // member and the members decoded before it must not leak.
       free(key);
+      json_destroy(head);
       return NULL;
     }
     // Create the object instance.
     current = json_create(JSON_object, value);
     if (current == NULL) {
+      // The failed step frees everything allocated so far: the key of this
+      // member, the value just decoded with its subtree, and the members
+      // decoded before it must not leak.
       free(key);
-      free(value);
+      json_destroy(value);
+      json_destroy(head);
       return NULL;
     }
     // Set the object value and the key.

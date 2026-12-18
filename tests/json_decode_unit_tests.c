@@ -568,6 +568,87 @@ static int check_empty_objects_and_arrays_decode(void) {
 }
 
 /**
+ * Check that a malformed document decodes to NULL.
+ *
+ * json_decode() must reject every malformed document below and return
+ * NULL; each row fails at a different point of an object and of an array:
+ * a key that is not a string, a value that is not a value, a document
+ * that ends early, and a missing closing token. A document that decodes
+ * fails the check, and its tree is destroyed before the failure is
+ * reported, so the memory checks that run the tests see the failure alone
+ * and no leak with it. The memory checks fail the run while any node the
+ * decoder decoded before the failure leaks.
+ *
+ * @return int
+ *   EXIT_SUCCESS if every document decodes to NULL, otherwise
+ *   EXIT_FAILURE.
+ */
+static int check_malformed_documents_decode_to_null(void) {
+  // Each row is a malformed document; the decode must return NULL for
+  // every document. The rows fail at different points, so every error path
+  // of the two decoders has a row that reaches it.
+  const char *documents[] = {
+    // An object whose first key is not a string.
+    "{1:2}",
+    // An object whose key after the comma is not a string; the first member
+    // is already decoded.
+    "{\"a\":1,}",
+    // An object whose second member has a key with no colon and no value;
+    // the first member is already decoded.
+    "{\"a\":1,\"b\"}",
+    // An object whose second value is not a value; the first member is
+    // already decoded.
+    "{\"a\":1,\"b\":}",
+    // A nested object that fails on the same points: the object's member
+    // value is the object that fails.
+    "{\"a\":1,\"b\":{\"c\":2,\"d\"}}",
+    // An object with no closing brace; the one member is already decoded.
+    "{\"a\":1",
+    // An array whose first element is not a value.
+    "[,]",
+    // An array whose element after the comma is not a value; the first two
+    // elements are already decoded.
+    "[1,2,]",
+    // An array the document ends after a comma; the first element is
+    // already decoded.
+    "[1,",
+    // An array whose element after a string is not a value; the string is
+    // already decoded.
+    "[\"a\",]",
+    // An array whose element after a nested array is not a value; the
+    // nested array is already decoded.
+    "[[1,2],",
+    // An array whose element after an object is not a value; the object is
+    // already decoded.
+    "[{\"a\":1},]",
+    // An array with no closing bracket; both elements are already decoded.
+    "[1,2",
+  };
+  // The number of documents in the table.
+  const size_t document_count = sizeof(documents) / sizeof(documents[0]);
+
+  // Loop through the documents.
+  for (size_t i = 0; i < document_count; ++i) {
+    const char *document = documents[i];
+
+    // Decode the document; the decode must fail.
+    struct json *decoded = json_decode(document);
+    if (decoded != NULL) {
+      // The document decoded; free the tree it decoded, so the run reports
+      // the failure and leaks nothing of its own.
+      json_destroy(decoded);
+      fprintf(stderr, "Decoded '%s', which is malformed.\n", document);
+      return EXIT_FAILURE;
+    }
+
+    // Print the result.
+    printf("'%s' is rejected.\n", document);
+  }
+
+  return EXIT_SUCCESS;
+}
+
+/**
  * {@inheritdoc}
  */
 int run_json_decode_unit_tests(void) {
@@ -625,6 +706,11 @@ int run_json_decode_unit_tests(void) {
 
   // Check that empty objects and arrays decode and encode back unchanged.
   if (check_empty_objects_and_arrays_decode() == EXIT_FAILURE) {
+    return EXIT_FAILURE;
+  }
+
+  // Check that a malformed document decodes to NULL.
+  if (check_malformed_documents_decode_to_null() == EXIT_FAILURE) {
     return EXIT_FAILURE;
   }
 
