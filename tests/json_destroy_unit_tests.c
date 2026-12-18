@@ -13,15 +13,29 @@ static const size_t long_chain_length = 1000000;
  * Check that the destroy functions accept NULL: destroying nothing must
  * return without doing anything.
  *
+ * The check also covers the size boundary of json_destroy_multiple: a size
+ * of 0 and a negative size over an all-NULL array must return without
+ * touching the array.
+ *
  * @return int
- *   EXIT_SUCCESS; the check has no failure path.
+ *   EXIT_SUCCESS if the calls returned and left the array untouched,
+ *   otherwise EXIT_FAILURE.
  */
 static int check_destroy_null(void) {
   // Destroying a NULL object must be safe.
   json_destroy(NULL);
   // Destroying a NULL array must be safe too.
   json_destroy_multiple(NULL, 0);
-  printf("json_destroy(NULL) and json_destroy_multiple(NULL, 0) returned.\n");
+  // The array of the zero and negative sizes: every slot is NULL, and the
+  // guard must return without touching it.
+  struct json *items[] = {NULL, NULL};
+  json_destroy_multiple(items, 0);
+  json_destroy_multiple(items, -1);
+  if (items[0] != NULL || items[1] != NULL) {
+    fprintf(stderr, "Error: json_destroy_multiple touched the array at the zero or negative size.\n");
+    return EXIT_FAILURE;
+  }
+  printf("json_destroy(NULL) and json_destroy_multiple at the NULL and zero or negative sizes returned.\n");
   return EXIT_SUCCESS;
 }
 
