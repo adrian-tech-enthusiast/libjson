@@ -84,6 +84,45 @@ void json_destroy_multiple(struct json **items, int size) {
 }
 
 /**
+ * Checks whether a character is JSON whitespace.
+ *
+ * JSON whitespace is space, tab, line feed and carriage return (RFC 8259,
+ * section 2), the characters a JSON text may carry around its one value.
+ *
+ * @param const char character
+ *   The character to check.
+ *
+ * @return int
+ *   Returns 1 if the character is JSON whitespace, otherwise 0.
+ */
+static int is_json_whitespace(const char character) {
+  if (character == ' ' || character == '\t' || character == '\n' || character == '\r') {
+    return 1;
+  }
+  return 0;
+}
+
+/**
+ * Moves the tokenizer past a run of JSON whitespace.
+ *
+ * The scan steps the tokenizer past every whitespace character it reports,
+ * and it stops at the first character that is not whitespace or at the end
+ * of the string, where st_current_token() returns the closing NUL.
+ *
+ * @param struct StringTokenizer *tokenizer
+ *   The tokenizer moved past the run of whitespace.
+ */
+static void skip_json_whitespace(struct StringTokenizer *tokenizer) {
+  // Get the current token in the tokenizer, the character the scan tests.
+  char token = st_current_token(tokenizer);
+  while (is_json_whitespace(token) != 0) {
+    st_next_token(tokenizer);
+    // Get the current token again, after the step.
+    token = st_current_token(tokenizer);
+  }
+}
+
+/**
  * {@inheritdoc}
  */
 struct json *json_decode(const char *json_string) {
@@ -102,8 +141,27 @@ struct json *json_decode(const char *json_string) {
     free(json_string_copy);
     return NULL;
   }
+  // A JSON text is one value with optional whitespace around it (RFC 8259,
+  // section 2): skip the whitespace before the top-level value. An input
+  // that holds only whitespace ends the skip at the end of the string,
+  // where the decode below finds no value and returns NULL.
+  skip_json_whitespace(tokenizer);
   // Try to decode the JSON string.
   struct json *json_object = _decode_json(tokenizer);
+  // After the value, only whitespace may remain. Every decode path leaves
+  // the tokenizer's position on the value's last character, so step past it
+  // and skip the whitespace after the value.
+  if (json_object != NULL) {
+    st_next_token(tokenizer);
+    skip_json_whitespace(tokenizer);
+    // Any other character left means the text holds more than the one JSON
+    // value: refuse the decode and free the tree, so the caller gets nothing
+    // and nothing of the refused text is left allocated.
+    if (st_current_token(tokenizer) != '\0') {
+      json_destroy(json_object);
+      json_object = NULL;
+    }
+  }
   // Free the tokenizer memory.
   st_destroy(tokenizer);
   // Free the copy of the input string.
