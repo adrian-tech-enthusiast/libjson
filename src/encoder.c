@@ -173,6 +173,20 @@ int _encode_json_object(struct json *json_object, struct StringTokenizer *tokeni
   if (json_object->type != JSON_object) {
     return 0;
   }
+  // An object node without a key and without a value is an empty object, the
+  // form json_empty_object() and an empty decoded object build: write {} and
+  // return. Its next link belongs to the chain that holds the object, an
+  // array's elements for example, so the loop below must not follow it: it
+  // would walk the chain's later nodes, skip them for having no key, and
+  // write their commas as the object's members', giving text such as [{,},1].
+  if (json_object->key == NULL && json_object->value == NULL) {
+    // Append the empty object text.
+    if (st_append_string(tokenizer, "{}") == 1) {
+      return 0;
+    }
+    // Empty object encoding completed.
+    return 1;
+  }
   // Append the start object token '{'.
   if (st_append_string(tokenizer, "{") == 1) {
     return 0;
@@ -185,20 +199,24 @@ int _encode_json_object(struct json *json_object, struct StringTokenizer *tokeni
   }
   // Iterate through each key-value pair in the JSON object.
   do {
-    // Check if both key and value are non-NULL before processing.
-    if (current->key != NULL && current->value != NULL) {
-      // Append the key enclosed in quotes.
-      if (st_append_quoted_string(tokenizer, current->key) == 1) {
-        return 0;
-      }
-      // Append the colon token ':' to separate key and value.
-      if (st_append_string(tokenizer, ":") == 1) {
-        return 0;
-      }
-      // Append the encoded value.
-      if (_encode_json(current->value, tokenizer) == 0) {
-        return 0;
-      }
+    // Every member the loop reaches must have a key and a value: a member
+    // without either fails the encode, as the string, number and boolean
+    // encoders fail a node without a value, instead of writing invalid text
+    // such as {,"b":1} or {"b":1,}, which json_decode cannot read back.
+    if (current->key == NULL || current->value == NULL) {
+      return 0;
+    }
+    // Append the key enclosed in quotes.
+    if (st_append_quoted_string(tokenizer, current->key) == 1) {
+      return 0;
+    }
+    // Append the colon token ':' to separate key and value.
+    if (st_append_string(tokenizer, ":") == 1) {
+      return 0;
+    }
+    // Append the encoded value.
+    if (_encode_json(current->value, tokenizer) == 0) {
+      return 0;
     }
     // Append a comma ',' if there is a next sibling element.
     if (current->next != NULL && st_append_string(tokenizer, ",") == 1) {

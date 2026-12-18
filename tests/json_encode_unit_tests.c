@@ -792,6 +792,246 @@ static int run_json_encode_unit_tests_r(void) {
   return result;
 }
 
+static int run_json_encode_unit_tests_s(void) {
+  // Check that an empty object before a sibling encodes correctly: each
+  // document below holds an empty object as an element of an array, which
+  // the decode reads since #25; decoding the document and encoding it back
+  // must give the same text. The empty object is a node without a key and
+  // without a value, and its next link belongs to the array, so the encode
+  // must write {} for it and stop, not walk the array's later elements and
+  // write their commas as the object's members'.
+  const char *documents[] = {
+    // An empty object, then a number.
+    "[{},1]",
+    // Two empty objects.
+    "[{},{}]",
+    // An empty object, then a string, then a number.
+    "[{},\"x\",3]",
+    // An empty object as an element of the array a member holds.
+    "{\"a\":[{},1]}",
+  };
+  // The number of documents in the table.
+  const size_t document_count = sizeof(documents) / sizeof(documents[0]);
+
+  // Loop through the documents.
+  for (size_t i = 0; i < document_count; ++i) {
+    const char *document = documents[i];
+
+    // Decode the document; the decode must succeed.
+    struct json *decoded = json_decode(document);
+    if (decoded == NULL) {
+      fprintf(stderr, "Failed to decode '%s'.\n", document);
+      return EXIT_FAILURE;
+    }
+
+    // Encode the decoded document back to text.
+    char *encoded = json_encode(decoded);
+    if (encoded == NULL) {
+      fprintf(stderr, "Failed to encode the decoded '%s'.\n", document);
+      json_destroy(decoded);
+      return EXIT_FAILURE;
+    }
+
+    // The document must encode back unchanged.
+    if (strcmp(encoded, document) != 0) {
+      fprintf(stderr, "The decoded '%s' encodes back to '%s'.\n", document, encoded);
+      free(encoded);
+      json_destroy(decoded);
+      return EXIT_FAILURE;
+    }
+
+    // Print the result.
+    printf("Decoded '%s' and encoded it back unchanged.\n", document);
+
+    // Clean up allocated memory.
+    free(encoded);
+    json_destroy(decoded);
+  }
+
+  return EXIT_SUCCESS;
+}
+
+static int run_json_encode_unit_tests_t(void) {
+  // Create the following JSON array:
+  // [
+  //   {},
+  //   1
+  // ]
+  // Built with the builders: json_array(), then json_push() of the empty
+  // object and of the number. The empty object node's next link belongs to
+  // the array, so the encode must write {} for it and stop, not walk the
+  // array's elements and write their commas as the object's members'.
+  struct json *container = json_array();
+  if (container == NULL) {
+    fprintf(stderr, "Failed to create the JSON array.\n");
+    return EXIT_FAILURE;
+  }
+  // Create the element node that holds the empty object.
+  struct json *empty_object = json_empty_object();
+  if (empty_object == NULL) {
+    fprintf(stderr, "Failed to create the empty JSON object.\n");
+    json_destroy(container);
+    return EXIT_FAILURE;
+  }
+  // Create the element node that holds the number.
+  struct json *number = json_number(1);
+  if (number == NULL) {
+    fprintf(stderr, "Failed to create the JSON number.\n");
+    json_destroy(container);
+    return EXIT_FAILURE;
+  }
+  // The container takes ownership of the two elements.
+  json_push(container, empty_object);
+  json_push(container, number);
+  // Encode the array.
+  char expected[] = "[{},1]";
+  char *encoded = json_encode(container);
+  if (encoded == NULL) {
+    fprintf(stderr, "Failed to encode the JSON array.\n");
+    json_destroy(container);
+    return EXIT_FAILURE;
+  }
+  // Compare the encoded JSON string with the expected JSON string.
+  int result = run_json_encode_compare(expected, encoded);
+  // Clean up allocated memory.
+  free(encoded);
+  json_destroy(container);
+  return result;
+}
+
+static int run_json_encode_unit_tests_u(void) {
+  // Create the following JSON object:
+  // {
+  //   "a": <no value>,
+  //   "b": 1
+  // }
+  // The member "a" has a key but no value, and it is the object's first
+  // member: the encode must fail on it and return NULL, instead of writing
+  // the invalid text {,"b":1}, which json_decode cannot read back.
+  struct json *object = json_empty_object();
+  if (object == NULL) {
+    fprintf(stderr, "Failed to create the JSON object.\n");
+    return EXIT_FAILURE;
+  }
+  // Create the member node that has a key but no value.
+  struct json *member_without_value = json_object("a", NULL);
+  if (member_without_value == NULL) {
+    fprintf(stderr, "Failed to create the JSON member without a value.\n");
+    json_destroy(object);
+    return EXIT_FAILURE;
+  }
+  // Create the member node that holds the number.
+  struct json *number_member = json_object_number("b", 1);
+  if (number_member == NULL) {
+    fprintf(stderr, "Failed to create the JSON number member.\n");
+    json_destroy(object);
+    return EXIT_FAILURE;
+  }
+  // The object takes ownership of the two members.
+  json_push(object, member_without_value);
+  json_push(object, number_member);
+  // Encode the object: the member without a value must fail the encode.
+  char *encoded = json_encode(object);
+  if (encoded != NULL) {
+    fprintf(stderr, "Encoding the object with the member without a value first returned '%s'; expected NULL.\n", encoded);
+    free(encoded);
+    json_destroy(object);
+    return EXIT_FAILURE;
+  }
+  // Clean up allocated memory.
+  json_destroy(object);
+  return EXIT_SUCCESS;
+}
+
+static int run_json_encode_unit_tests_v(void) {
+  // Create the following JSON object:
+  // {
+  //   "b": 1,
+  //   "a": <no value>
+  // }
+  // The member "a" has a key but no value, and it is the object's last
+  // member: the encode must fail on it and return NULL, instead of writing
+  // the invalid text {"b":1,}, which json_decode cannot read back.
+  struct json *object = json_empty_object();
+  if (object == NULL) {
+    fprintf(stderr, "Failed to create the JSON object.\n");
+    return EXIT_FAILURE;
+  }
+  // Create the member node that holds the number.
+  struct json *number_member = json_object_number("b", 1);
+  if (number_member == NULL) {
+    fprintf(stderr, "Failed to create the JSON number member.\n");
+    json_destroy(object);
+    return EXIT_FAILURE;
+  }
+  // Create the member node that has a key but no value.
+  struct json *member_without_value = json_object("a", NULL);
+  if (member_without_value == NULL) {
+    fprintf(stderr, "Failed to create the JSON member without a value.\n");
+    json_destroy(object);
+    return EXIT_FAILURE;
+  }
+  // The object takes ownership of the two members.
+  json_push(object, number_member);
+  json_push(object, member_without_value);
+  // Encode the object: the member without a value must fail the encode.
+  char *encoded = json_encode(object);
+  if (encoded != NULL) {
+    fprintf(stderr, "Encoding the object with the member without a value last returned '%s'; expected NULL.\n", encoded);
+    free(encoded);
+    json_destroy(object);
+    return EXIT_FAILURE;
+  }
+  // Clean up allocated memory.
+  json_destroy(object);
+  return EXIT_SUCCESS;
+}
+
+static int run_json_encode_unit_tests_w(void) {
+  // Create the following JSON object:
+  // {
+  //   "b": 1,
+  //   <a number node without a key>
+  // }
+  // The number node has a value but no key: pushed into an object, it is
+  // not a member, and the encode must fail on it and return NULL, instead
+  // of writing the invalid text {"b":1,}, which json_decode cannot read back.
+  struct json *object = json_empty_object();
+  if (object == NULL) {
+    fprintf(stderr, "Failed to create the JSON object.\n");
+    return EXIT_FAILURE;
+  }
+  // Create the member node that holds the number.
+  struct json *number_member = json_object_number("b", 1);
+  if (number_member == NULL) {
+    fprintf(stderr, "Failed to create the JSON number member.\n");
+    json_destroy(object);
+    return EXIT_FAILURE;
+  }
+  // Create the node without a key: json_number() builds a node whose key
+  // is NULL.
+  struct json *number_without_key = json_number(2);
+  if (number_without_key == NULL) {
+    fprintf(stderr, "Failed to create the JSON number without a key.\n");
+    json_destroy(object);
+    return EXIT_FAILURE;
+  }
+  // The object takes ownership of the two nodes.
+  json_push(object, number_member);
+  json_push(object, number_without_key);
+  // Encode the object: the node without a key must fail the encode.
+  char *encoded = json_encode(object);
+  if (encoded != NULL) {
+    fprintf(stderr, "Encoding the object with the member without a key returned '%s'; expected NULL.\n", encoded);
+    free(encoded);
+    json_destroy(object);
+    return EXIT_FAILURE;
+  }
+  // Clean up allocated memory.
+  json_destroy(object);
+  return EXIT_SUCCESS;
+}
+
 /**
  * {@inheritdoc}
  */
@@ -845,6 +1085,21 @@ int run_json_encode_unit_tests(void) {
     return EXIT_FAILURE;
   }
   if (run_json_encode_unit_tests_r() == EXIT_FAILURE) {
+    return EXIT_FAILURE;
+  }
+  if (run_json_encode_unit_tests_s() == EXIT_FAILURE) {
+    return EXIT_FAILURE;
+  }
+  if (run_json_encode_unit_tests_t() == EXIT_FAILURE) {
+    return EXIT_FAILURE;
+  }
+  if (run_json_encode_unit_tests_u() == EXIT_FAILURE) {
+    return EXIT_FAILURE;
+  }
+  if (run_json_encode_unit_tests_v() == EXIT_FAILURE) {
+    return EXIT_FAILURE;
+  }
+  if (run_json_encode_unit_tests_w() == EXIT_FAILURE) {
     return EXIT_FAILURE;
   }
   return EXIT_SUCCESS;
