@@ -7,6 +7,7 @@ LibJSON is a powerful C library designed for efficient manipulation of JSON obje
 - **JSON Object Creation**: Create JSON objects of various types (string, number, object, array, boolean, null).
 - **JSON Encoding**: Encode JSON objects into JSON strings.
 - **JSON Decoding**: Decode JSON strings into JSON objects.
+- **JSON Files**: Read a JSON file into an object with `json_open()`, and save an object to a file with `json_save()`.
 - **Traversal with Iterators**: Traverse JSON objects using iterators.
 - **Dynamic Object Building**: Build JSON objects dynamically using builder functions.
 
@@ -21,12 +22,12 @@ Before installing LibJSON, ensure you have the following libraries installed:
 
 To install LibJSON, follow these steps:
 
-1. Check the latest stable version on the [releases page](https://github.com/adrian-tech-enthusiast/libjson/releases). At the time of writing, the current stable version is 1.1.2.
+1. Check the latest stable version on the [releases page](https://github.com/adrian-tech-enthusiast/libjson/releases). At the time of writing, the current stable version is 1.2.0.
 
 2. Download the shared library (`libjson.so` for Unix/Linux) to `/usr/local/lib`:
 
     ```bash
-    sudo curl -L "https://github.com/adrian-tech-enthusiast/libjson/releases/download/v1.1.2/libjson.so" -o /usr/local/lib/libjson.so
+    sudo curl -L "https://github.com/adrian-tech-enthusiast/libjson/releases/download/v1.2.0/libjson.so" -o /usr/local/lib/libjson.so
     ```
 
 3. Update the system's dynamic loader cache:
@@ -38,7 +39,7 @@ To install LibJSON, follow these steps:
 4. Download the library header file (`json.h`) to `/usr/local/include`:
 
     ```bash
-    sudo curl -L "https://raw.githubusercontent.com/adrian-tech-enthusiast/libjson/v1.1.2/include/json.h" -o /usr/local/include/json.h
+    sudo curl -L "https://raw.githubusercontent.com/adrian-tech-enthusiast/libjson/v1.2.0/include/json.h" -o /usr/local/include/json.h
     ```
 
 5. Include `json.h` in your C project:
