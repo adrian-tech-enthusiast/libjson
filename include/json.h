@@ -140,7 +140,7 @@ void json_destroy_multiple(struct json **items, int size);
  * Reads the given JSON file path and decodes its contents.
  *
  * @param const char* filepath
- *   The filepath with the model content.
+ *   The filepath with the JSON content.
  *
  * @return struct json*
  *   The pointer to the JSON object, otherwise NULL.
