@@ -7,6 +7,7 @@ LibJSON is a powerful C library designed for efficient manipulation of JSON obje
 - **JSON Object Creation**: Create JSON objects of various types (string, number, object, array, boolean, null).
 - **JSON Encoding**: Encode JSON objects into JSON strings.
 - **JSON Decoding**: Decode JSON strings into JSON objects.
+- **JSON Files**: Read a JSON file into an object with `json_open()`, and save an object to a file with `json_save()`.
 - **Traversal with Iterators**: Traverse JSON objects using iterators.
 - **Dynamic Object Building**: Build JSON objects dynamically using builder functions.
 
