@@ -145,7 +145,7 @@ void json_destroy_multiple(struct json **items, int size);
  * @return struct json*
  *   The pointer to the JSON object, otherwise NULL.
  */
-struct json* json_open(const char* filepath);
+struct json *json_open(const char *filepath);
 
 /**
  * Saves the given JSON object to the given file path.
@@ -158,7 +158,7 @@ struct json* json_open(const char* filepath);
  * @return int
  *   Returns 0 when the JSON file was saved, otherwise 1.
  */
-int json_save(struct json* json_object, const char* filepath);
+int json_save(struct json *json_object, const char *filepath);
 
 #endif /* JSON_H */
 
