@@ -136,6 +136,30 @@ void json_destroy(struct json *object);
  */
 void json_destroy_multiple(struct json **items, int size);
 
+/**
+ * Reads the given JSON file path and decodes its contents.
+ *
+ * @param const char* filepath
+ *   The filepath with the JSON content.
+ *
+ * @return struct json*
+ *   The pointer to the JSON object, otherwise NULL.
+ */
+struct json *json_open(const char *filepath);
+
+/**
+ * Saves the given JSON object to the given file path.
+ *
+ * @param struct json* json_object
+ *   The JSON object to save.
+ * @param const char* filepath
+ *   The filepath with the JSON content.
+ *
+ * @return int
+ *   Returns 0 when the JSON file was saved, otherwise 1.
+ */
+int json_save(struct json *json_object, const char *filepath);
+
 #endif /* JSON_H */
 
 #ifndef JSON_ITERATOR_H
