@@ -3,7 +3,6 @@
 #include <string.h>
 #include <filehelper.h>
 #include "../include/json.h"
-#include "../src/open.h"
 #include "json_open_unit_tests.h"
 
 // The file the check writes the invalid JSON into; build/ is the
