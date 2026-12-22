@@ -24,24 +24,18 @@ char *__wrap_st_copy_string(const char *string);
 static int call_count = 0;
 static int fail_call_number = 0;
 
-/**
- * {@inheritdoc}
- */
+/** {@inheritdoc} */
 void malloc_wrapper_reset(void) {
   call_count = 0;
   fail_call_number = 0;
 }
 
-/**
- * {@inheritdoc}
- */
+/** {@inheritdoc} */
 void malloc_wrapper_fail_call_number(int call_number) {
   fail_call_number = call_number;
 }
 
-/**
- * {@inheritdoc}
- */
+/** {@inheritdoc} */
 int malloc_wrapper_call_count(void) {
   return call_count;
 }
@@ -83,7 +77,7 @@ void *__wrap_malloc(size_t size) {
  * fails it the same way, with the same counter and the same failing call
  * number.
  *
- * @param const char* string
+ * @param const char *string
  *   The string to copy.
  *
  * @return char*

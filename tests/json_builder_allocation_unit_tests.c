@@ -283,9 +283,7 @@ static int check_json_object_number_allocation_failures(void) {
   return EXIT_SUCCESS;
 }
 
-/**
- * {@inheritdoc}
- */
+/** {@inheritdoc} */
 int run_json_builder_allocation_unit_tests(void) {
   if (check_json_number_allocation_failures() == EXIT_FAILURE) {
     return EXIT_FAILURE;

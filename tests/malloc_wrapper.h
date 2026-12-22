@@ -30,4 +30,4 @@ void malloc_wrapper_fail_call_number(int call_number);
  */
 int malloc_wrapper_call_count(void);
 
-#endif
+#endif // MALLOC_WRAPPER_H

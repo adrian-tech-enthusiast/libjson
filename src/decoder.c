@@ -4,45 +4,15 @@
 #include "decoder.h"
 
 /**
- * {@inheritdoc}
+ * Decodes a JSON string value.
+ *
+ * @param struct string_tokenizer *tokenizer
+ *   The string tokenizer instance.
+ *
+ * @return struct json*
+ *   Returns the decoded JSON object instance; otherwise, NULL.
  */
-struct json *_decode_json(struct string_tokenizer *tokenizer) {
-  // Get the current token in the tokenizer.
-  const char token = st_current_token(tokenizer);
-  // Decodes the token based on the different types of JSON values.
-  // Check for object token.
-  if (token == '{') {
-    return _decode_json_object(tokenizer);
-  }
-  // Check for array token.
-  if (token == '[') {
-    return _decode_json_array(tokenizer);
-  }
-  // Check for string double-quote token.
-  if (token == '\"') {
-    return _decode_json_string(tokenizer);
-  }
-  // Check for number token: a JSON number starts with '-' or a digit,
-  // and the digit test joins with &&, so other tokens fall through.
-  if (token == '-' || (token >= '0' && token <= '9')) {
-    return _decode_json_number(tokenizer);
-  }
-  // Check for boolean tokens(true or false).
-  if (token == 't' || token == 'f') {
-    return _decode_json_boolean(tokenizer);
-  }
-  // Check for null token.
-  if (token == 'n') {
-    return _decode_json_null(tokenizer);
-  }
-  // Invalid JSON token.
-  return NULL;
-}
-
-/**
- * {@inheritdoc}
- */
-struct json *_decode_json_string(struct string_tokenizer *tokenizer) {
+static struct json *decode_string(struct string_tokenizer *tokenizer) {
   // Get the substring between the double quotes.
   char *value = st_sub_string(tokenizer, '\"', '\"');
   if (value == NULL) {
@@ -58,19 +28,24 @@ struct json *_decode_json_string(struct string_tokenizer *tokenizer) {
 }
 
 /**
- * {@inheritdoc}
+ * Decodes a JSON boolean value.
+ *
+ * @param struct string_tokenizer *tokenizer
+ *   The string tokenizer instance.
+ *
+ * @return struct json*
+ *   Returns the decoded JSON object instance; otherwise, NULL.
  */
-struct json *_decode_json_boolean(struct string_tokenizer *tokenizer) {
+static struct json *decode_boolean(struct string_tokenizer *tokenizer) {
   // Get the current token in the tokenizer.
   const char token = st_current_token(tokenizer);
   // Declare the bool value as int.
   int *value = NULL;
-  // Search for boolean true token.
   if (token == 't') {
+    // Search for the boolean true token.
     value = st_extract_boolean(tokenizer, "true", 1);
-  }
-  // Search for boolean false token.
-  else if (token == 'f') {
+  } else if (token == 'f') {
+    // Search for the boolean false token.
     value = st_extract_boolean(tokenizer, "false", 0);
   } else {
     // Invalid JSON boolean token.
@@ -90,9 +65,15 @@ struct json *_decode_json_boolean(struct string_tokenizer *tokenizer) {
 }
 
 /**
- * {@inheritdoc}
+ * Decodes a JSON null value.
+ *
+ * @param struct string_tokenizer *tokenizer
+ *   The string tokenizer instance.
+ *
+ * @return struct json*
+ *   Returns the decoded JSON object instance; otherwise, NULL.
  */
-struct json *_decode_json_null(struct string_tokenizer *tokenizer) {
+static struct json *decode_null(struct string_tokenizer *tokenizer) {
   // Search for the null string.
   if (st_starts_with(tokenizer, "null") == 0) {
     // Not a null token.
@@ -178,9 +159,18 @@ static int is_json_number(const char *text) {
 }
 
 /**
- * {@inheritdoc}
+ * Decodes a JSON number value.
+ *
+ * The number must be valid JSON (RFC 8259, section 6): a run that is not
+ * one JSON number, or that overflows a double, fails the decode.
+ *
+ * @param struct string_tokenizer *tokenizer
+ *   The string tokenizer instance.
+ *
+ * @return struct json*
+ *   Returns the decoded JSON object instance; otherwise, NULL.
  */
-struct json *_decode_json_number(struct string_tokenizer *tokenizer) {
+static struct json *decode_number(struct string_tokenizer *tokenizer) {
   // Extract the run of numeric characters at the current position.
   char *numbers = st_extract_numbers(tokenizer);
   if (numbers == NULL) {
@@ -211,7 +201,7 @@ struct json *_decode_json_number(struct string_tokenizer *tokenizer) {
   }
   // Allocate the number's value.
   size_t size = sizeof(double);
-  double *value = (double *)malloc(size);
+  double *value = malloc(size);
   if (value == NULL) {
     // The failed step frees everything allocated so far: the numbers string
     // must not leak on the failure path.
@@ -232,9 +222,20 @@ struct json *_decode_json_number(struct string_tokenizer *tokenizer) {
 }
 
 /**
- * {@inheritdoc}
+ * Decodes a JSON array value.
+ *
+ * An empty array, [], decodes to the array without elements that
+ * json_array() builds. A document that fails to decode frees the elements
+ * decoded so far before the NULL return, so no node of the partial array
+ * is left to the caller.
+ *
+ * @param struct string_tokenizer *tokenizer
+ *   The string tokenizer instance.
+ *
+ * @return struct json*
+ *   Returns the decoded JSON object instance; otherwise, NULL.
  */
-struct json *_decode_json_array(struct string_tokenizer *tokenizer) {
+static struct json *decode_array(struct string_tokenizer *tokenizer) {
   // Get the current token in the tokenizer.
   char token = st_current_token(tokenizer);
   // Check the start of the array.
@@ -257,7 +258,7 @@ struct json *_decode_json_array(struct string_tokenizer *tokenizer) {
       return json_array();
     }
     // Decodes the array value.
-    current = _decode_json(tokenizer);
+    current = json_decode_value(tokenizer);
     if (current == NULL) {
       // The failed step frees everything allocated so far: the elements
       // decoded before this one must not leak on the failure path.
@@ -269,7 +270,7 @@ struct json *_decode_json_array(struct string_tokenizer *tokenizer) {
     // without a key, the form json_empty_object() and json_push() build,
     // so the array's chain never touches the members. Only an object
     // member carries a key: json_create sets every node's key to NULL,
-    // and only _decode_json_object assigns one.
+    // and only decode_object assigns one.
     if (current->key != NULL) {
       struct json *object_element = json_create(JSON_OBJECT, current);
       if (object_element == NULL) {
@@ -315,12 +316,12 @@ struct json *_decode_json_array(struct string_tokenizer *tokenizer) {
  * Decodes one member of a JSON object.
  *
  * The member is one key node: the key string between double quotes, the
- * colon, and the value decoded by _decode_json(). The helper returns the
+ * colon, and the value decoded by json_decode_value(). The helper returns the
  * member node with its key and value set, or NULL when the key, the colon
  * or the value fails to decode; the failed step frees the member's own key
  * and value, and the caller frees the members decoded before this one.
  *
- * @param struct string_tokenizer* tokenizer
+ * @param struct string_tokenizer *tokenizer
  *   The string tokenizer instance, positioned at the start of the member.
  *
  * @return struct json*
@@ -345,7 +346,7 @@ static struct json *decode_object_member(struct string_tokenizer *tokenizer) {
   // Get the next valid token.
   st_next_token(tokenizer);
   // Decodes the object value.
-  struct json *value = _decode_json(tokenizer);
+  struct json *value = json_decode_value(tokenizer);
   if (value == NULL) {
     // The failed step frees everything allocated so far: the key of this
     // member must not leak on the failure path.
@@ -369,9 +370,20 @@ static struct json *decode_object_member(struct string_tokenizer *tokenizer) {
 }
 
 /**
- * {@inheritdoc}
+ * Decodes a JSON object value.
+ *
+ * An empty object, {}, decodes to the object without members that
+ * json_empty_object() builds. A document that fails to decode frees the
+ * members decoded so far before the NULL return, so no node of the partial
+ * object is left to the caller.
+ *
+ * @param struct string_tokenizer *tokenizer
+ *   The string tokenizer instance.
+ *
+ * @return struct json*
+ *   Returns the decoded JSON object instance; otherwise, NULL.
  */
-struct json *_decode_json_object(struct string_tokenizer *tokenizer) {
+static struct json *decode_object(struct string_tokenizer *tokenizer) {
   // Get the current token in the tokenizer.
   char token = st_current_token(tokenizer);
   // Check the start of the object.
@@ -421,4 +433,38 @@ struct json *_decode_json_object(struct string_tokenizer *tokenizer) {
   }
   // JSON object decoding completed.
   return head;
+}
+
+/** {@inheritdoc} */
+struct json *json_decode_value(struct string_tokenizer *tokenizer) {
+  // Get the current token in the tokenizer.
+  const char token = st_current_token(tokenizer);
+  // Decodes the token based on the different types of JSON values.
+  // Check for object token.
+  if (token == '{') {
+    return decode_object(tokenizer);
+  }
+  // Check for array token.
+  if (token == '[') {
+    return decode_array(tokenizer);
+  }
+  // Check for string double-quote token.
+  if (token == '\"') {
+    return decode_string(tokenizer);
+  }
+  // Check for number token: a JSON number starts with '-' or a digit,
+  // and the digit test joins with &&, so other tokens fall through.
+  if (token == '-' || (token >= '0' && token <= '9')) {
+    return decode_number(tokenizer);
+  }
+  // Check for boolean tokens(true or false).
+  if (token == 't' || token == 'f') {
+    return decode_boolean(tokenizer);
+  }
+  // Check for null token.
+  if (token == 'n') {
+    return decode_null(tokenizer);
+  }
+  // Invalid JSON token.
+  return NULL;
 }

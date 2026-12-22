@@ -34,4 +34,4 @@
  */
 int run_json_iterator_unit_tests(void);
 
-#endif
+#endif // JSON_ITERATOR_UNIT_TESTS_H

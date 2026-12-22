@@ -25,7 +25,7 @@ static int check_json_value_to_double(void) {
   // Loop through the values.
   for (size_t i = 0; i < value_count; ++i) {
     // The value: one heap double, as a number node stores it.
-    double *value = (double *)malloc(sizeof(double));
+    double *value = malloc(sizeof(double));
     if (value == NULL) {
       fprintf(stderr, "Error: the value allocation failed.\n");
       return EXIT_FAILURE;
@@ -80,7 +80,7 @@ static int check_json_number_value_to_int(void) {
   // Loop through the rows.
   for (size_t i = 0; i < row_count; ++i) {
     // The value: one heap double, as a number node stores it.
-    double *value = (double *)malloc(sizeof(double));
+    double *value = malloc(sizeof(double));
     if (value == NULL) {
       fprintf(stderr, "Error: the value allocation failed.\n");
       return EXIT_FAILURE;
@@ -222,9 +222,7 @@ static int check_invalid_number_strings(void) {
   return EXIT_SUCCESS;
 }
 
-/**
- * {@inheritdoc}
- */
+/** {@inheritdoc} */
 int run_json_value_unit_tests(void) {
   if (check_json_value_to_double() == EXIT_FAILURE) {
     return EXIT_FAILURE;

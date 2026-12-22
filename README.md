@@ -1,118 +1,135 @@
-# LibJSON: A Lightweight and Efficient JSON Parsing Library Written in C.
+# libjson
 
-LibJSON is a powerful C library designed for efficient manipulation of JSON objects. It provides functionalities to create, manipulate, encode, and decode JSON data, making it simple and efficient for basic and advanced JSON operations.
+A C library that reads JSON into a tree of nodes, builds and searches that tree, and writes it back
+as text.
 
-### Key Features
+## Features
 
-- **JSON Object Creation**: Create JSON objects of various types (string, number, object, array, boolean, null).
-- **JSON Encoding**: Encode JSON objects into JSON strings.
-- **JSON Decoding**: Decode JSON strings into JSON objects.
-- **JSON Files**: Read a JSON file into an object with `json_open()`, and save an object to a file with `json_save()`.
-- **Traversal with Iterators**: Traverse JSON objects using iterators.
-- **Dynamic Object Building**: Build JSON objects dynamically using builder functions.
+- **Reading and writing:** `json_decode()` and `json_encode()` for a text, `json_open()` and
+  `json_save()` for a file.
+- **Building:** one function for each type of value, and `json_push()` to put one node into another.
+- **Searching:** find a node by its path, such as `employee.name`, or by its place in an array.
+- **Wrong input is refused:** a text that isn't valid JSON gives NULL.
 
-## Prerequisites
+## Requirements
 
-Before installing LibJSON, ensure you have the following libraries installed:
+You need a C compiler, such as `gcc` or `clang`. These libraries come first:
 
-1. [**Lib Strutils (libstr)**](https://github.com/adrian-tech-enthusiast/libstr?tab=readme-ov-file#installation) [v3.0.0](https://github.com/adrian-tech-enthusiast/libstr/releases/tag/v3.0.0) or later - Offers a robust collection of functions designed for efficient manipulation of character arrays.
-2. [**Lib File (Lib)**](https://github.com/adrian-tech-enthusiast/libfile?tab=readme-ov-file#installation) [v1.0.2](https://github.com/adrian-tech-enthusiast/libfile/releases/tag/v1.0.2) or later - provides easy-to-use helper functions for file operations.
+| Library | Version | What it does here |
+|---|---|---|
+| [libstr](https://github.com/adrian-tech-enthusiast/libstr#installation) | [3.0.0](https://github.com/adrian-tech-enthusiast/libstr/releases/tag/v3.0.0) or later | reads and builds texts |
+| [libfile](https://github.com/adrian-tech-enthusiast/libfile#installation) | [1.0.2](https://github.com/adrian-tech-enthusiast/libfile/releases/tag/v1.0.2) or later | reads and writes files |
 
-### Installation
+## Installation
 
-To install LibJSON, follow these steps:
+The newest version is on the
+[releases page](https://github.com/adrian-tech-enthusiast/libjson/releases). These commands install
+version 2.0.0:
 
-1. Check the latest stable version on the [releases page](https://github.com/adrian-tech-enthusiast/libjson/releases). At the time of writing, the current stable version is 2.0.0.
+1. Download the library and its header:
 
-2. Download the shared library (`libjson.so` for Unix/Linux) to `/usr/local/lib`:
+   ```bash
+   VERSION=v2.0.0
+   sudo curl -fL https://github.com/adrian-tech-enthusiast/libjson/releases/download/$VERSION/libjson.so -o /usr/local/lib/libjson.so
+   sudo curl -fL https://raw.githubusercontent.com/adrian-tech-enthusiast/libjson/$VERSION/include/json.h -o /usr/local/include/json.h
+   ```
 
-    ```bash
-    sudo curl -L "https://github.com/adrian-tech-enthusiast/libjson/releases/download/v2.0.0/libjson.so" -o /usr/local/lib/libjson.so
-    ```
+2. Tell the system where it is. The second command prints the path when it is found:
 
-3. Update the system's dynamic loader cache:
+   ```bash
+   sudo ldconfig
+   ldconfig -p | grep libjson.so
+   ```
 
-    ```bash
-    sudo ldconfig;
-    ```
+To put the library into your program instead, link `libjson.a` from the same release, and those of
+the libraries above. To build both yourself, clone the repository and run
+`.github/build.sh install`, which writes to `/usr/local`, or to the folder in `PREFIX`.
 
-4. Download the library header file (`json.h`) to `/usr/local/include`:
+## Usage
 
-    ```bash
-    sudo curl -L "https://raw.githubusercontent.com/adrian-tech-enthusiast/libjson/v2.0.0/include/json.h" -o /usr/local/include/json.h
-    ```
+### Example
 
-5. Include `json.h` in your C project:
-
-    ```c
-    #include <stdio.h>  /* standard input/output functions */
-    #include <json.h> /* C JSON Library functions */
-    ```
-
-6. Compile your C program with the LibJSON library::
-
-    ```bash
-    gcc -o my_program my_program.c -ljson
-    ```
-
-### Usage
-
-To use this library, include the necessary header (`json.h`) in your C project and link against the library file.
-
-Here's a simple example demonstrating how to create, encode, and decode a JSON object:
+It builds an object, writes it as text, and reads one value back from the text:
 
 ```c
+#include <json.h>
 #include <stdio.h>
 #include <stdlib.h>
-#include <json.h>
 
-int main() {
-  // Create the following JSON object:
-  // {
-  //   "employee": {
-  //     "name": "John",
-  //     "age": 30,
-  //     "city": "New York"
-  //   }
-  // }
+int main(void) {
+  // Build {"employee": {"name": "John", "age": 30, "city": "New York"}}.
   struct json *employee = json_object("employee", NULL);
+  if (employee == NULL) {
+    return EXIT_FAILURE;
+  }
   json_push(employee, json_object_string("name", "John"));
   json_push(employee, json_object_number("age", 30));
   json_push(employee, json_object_string("city", "New York"));
 
-  // Encode the JSON object,
-  char *encoded_json = json_encode(employee);
-  printf("Encoded JSON: %s\n", encoded_json);
-
-  // Decode the JSON string.
-  struct json *decoded_object = json_decode(encoded_json);
-
-  // Clean up allocated memory.
+  // The text is the caller's to free.
+  char *text = json_encode(employee);
   json_destroy(employee);
-  json_destroy(decoded_object);
-  free(encoded_json);
+  if (text == NULL) {
+    return EXIT_FAILURE;
+  }
+  printf("%s\n", text);
 
-  return 0;
+  // Read the text, and find a value by its path.
+  struct json *decoded = json_decode(text);
+  free(text);
+  struct json *city = json_find_node(decoded, "employee.city", '.');
+  if (city != NULL) {
+    printf("The city is %s.\n", (char *)city->value);
+  }
+  json_destroy(decoded);
+  return city == NULL ? EXIT_FAILURE : EXIT_SUCCESS;
 }
 ```
 
-### Contributions
+It prints:
 
-Contributions are what make the open-source community such an amazing place to learn, inspire, and create. Any
-contributions you make are greatly appreciated.
+```text
+{"employee":{"name":"John","age":30,"city":"New York"}}
+The city is New York.
+```
 
-1. Fork the Project
-2. Create your Feature Branch (`git checkout -b feature/AmazingFeature`)
-3. Commit your Changes (`git commit -m 'Add some AmazingFeature'`)
-4. Push to the Branch (`git push origin feature/AmazingFeature`)
-5. Open a Pull Request
+### Compiling
 
-### License
+Save an example as `my_program.c`, and link it with the library:
 
-This library is licensed under the `GNU General Public License v3.0` License. See the LICENSE file for details.
+```bash
+gcc -o my_program my_program.c -ljson
+```
 
-### Contact
+## API
 
-For any inquiries, please contact Mr. Adrián Morelos at adrian.tech.enthusiast@gmail.com.
+Each function is described in [`include/json.h`](include/json.h):
 
-Enjoy using LibJSON for efficient JSON handling in your C projects! 🚀
+| Function | What it does |
+|---|---|
+| `json_decode()`, `json_encode()` | convert between a text and a tree of nodes |
+| `json_open()`, `json_save()` | the same, for a file |
+| `json_string()`, `json_number()`, `json_bool()`, `json_null()`, `json_array()`, `json_object()` | make a node of each type |
+| `json_object_string()`, `json_object_number()`, `json_object_number_string()` | make a member: a key with its value |
+| `json_push()`, `json_push_multiple()` | put nodes into an object or an array |
+| `json_find_node()`, `json_find_node_by_index()` | find a node by its path or its place |
+| `json_get_object()`, `json_get_array()`, `json_get_number()`, `json_get_number_string()` | find a node of one type by its path |
+| `json_value_to_double()`, `json_number_value_to_int()`, `json_number_string_value_to_long_double()` | convert a node's value to a number |
+| `json_destroy()`, `json_destroy_multiple()` | free a tree with all its nodes |
+
+## Contributing
+
+Bug reports and pull requests are welcome.
+
+1. Fork the repository, and create a branch for your change.
+2. Make the change with a test for it, and run `.github/build.sh`, which builds the library and runs
+   the tests.
+3. Open a pull request that says what you changed and why.
+
+## License
+
+This library is licensed under the GNU General Public License v3.0. See [LICENSE](LICENSE).
+
+## Contact
+
+Mr. Adrián Morelos, <adrian.tech.enthusiast@gmail.com>

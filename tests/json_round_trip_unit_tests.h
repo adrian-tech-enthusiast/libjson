@@ -23,4 +23,4 @@
  */
 int run_json_round_trip_unit_tests(void);
 
-#endif
+#endif // JSON_ROUND_TRIP_UNIT_TESTS_H

@@ -694,7 +694,7 @@ static int check_retrieval_functions(void) {
  * "employee" key and has one more segment. The caller owns the object and
  * destroys it.
  *
- * @return struct json *
+ * @return struct json*
  *   The "employee" key node, or NULL on failure.
  */
 static struct json *build_employee_object(void) {
@@ -893,9 +893,7 @@ static int check_path_segment_rules(struct json *employee) {
   return EXIT_SUCCESS;
 }
 
-/**
- * {@inheritdoc}
- */
+/** {@inheritdoc} */
 int run_json_iterator_unit_tests(void) {
   // Build the employee object the lookups search: a key node "employee"
   // whose children are the "name", "age" and "city" key nodes.

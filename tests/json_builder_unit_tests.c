@@ -399,7 +399,7 @@ static int check_created_node_and_free(struct json *node, const enum json_type e
  */
 static int check_json_create(void) {
   // The number value: one heap double, as json_number builds.
-  double *number_value = (double *)malloc(sizeof(double));
+  double *number_value = malloc(sizeof(double));
   if (number_value == NULL) {
     fprintf(stderr, "Error: the number value allocation failed.\n");
     return EXIT_FAILURE;
@@ -415,7 +415,7 @@ static int check_json_create(void) {
     return EXIT_FAILURE;
   }
   // The boolean value: one heap int, as json_bool builds.
-  int *boolean_value = (int *)malloc(sizeof(int));
+  int *boolean_value = malloc(sizeof(int));
   if (boolean_value == NULL) {
     fprintf(stderr, "Error: the boolean value allocation failed.\n");
     return EXIT_FAILURE;
@@ -562,9 +562,7 @@ static int check_json_push_multiple_failures(void) {
   return EXIT_SUCCESS;
 }
 
-/**
- * {@inheritdoc}
- */
+/** {@inheritdoc} */
 int run_json_builder_unit_tests(void) {
   if (check_json_object_number_string_repeated_calls() == EXIT_FAILURE) {
     return EXIT_FAILURE;

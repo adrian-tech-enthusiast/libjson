@@ -3,9 +3,7 @@
 #include <strutils.h>
 #include "../include/json.h"
 
-/**
- * {@inheritdoc}
- */
+/** {@inheritdoc} */
 struct json *json_string(const char *string) {
   // Duplicate the string value.
   char *value = st_copy_string(string);
@@ -20,13 +18,11 @@ struct json *json_string(const char *string) {
   return object;
 }
 
-/**
- * {@inheritdoc}
- */
+/** {@inheritdoc} */
 struct json *json_number(const double number) {
   // Build the JSON double instance.
   size_t size = sizeof(double);
-  double *value = (double *)malloc(size);
+  double *value = malloc(size);
   if (value == NULL) {
     return NULL;
   }
@@ -39,9 +35,7 @@ struct json *json_number(const double number) {
   return object;
 }
 
-/**
- * {@inheritdoc}
- */
+/** {@inheritdoc} */
 struct json *json_number_string(const double number) {
   // Convert the number to a string representation.
   char *value = st_ldtos(number);
@@ -57,12 +51,10 @@ struct json *json_number_string(const double number) {
   return object;
 }
 
-/**
- * {@inheritdoc}
- */
+/** {@inheritdoc} */
 struct json *json_bool(const int bool_value) {
   // Build the JSON boolean instance.
-  int *value = (int *)malloc(sizeof(int));
+  int *value = malloc(sizeof(int));
   if (value == NULL) {
     return NULL;
   }
@@ -75,30 +67,22 @@ struct json *json_bool(const int bool_value) {
   return object;
 }
 
-/**
- * {@inheritdoc}
- */
+/** {@inheritdoc} */
 struct json *json_null(void) {
   return json_create(JSON_NULL, NULL);
 }
 
-/**
- * {@inheritdoc}
- */
+/** {@inheritdoc} */
 struct json *json_array(void) {
   return json_create(JSON_ARRAY, NULL);
 }
 
-/**
- * {@inheritdoc}
- */
+/** {@inheritdoc} */
 struct json *json_empty_object(void) {
   return json_create(JSON_OBJECT, NULL);
 }
 
-/**
- * {@inheritdoc}
- */
+/** {@inheritdoc} */
 struct json *json_object(const char *key, void *value) {
   struct json *object = json_create(JSON_OBJECT, NULL);
   if (object == NULL) {
@@ -114,9 +98,7 @@ struct json *json_object(const char *key, void *value) {
   return object;
 }
 
-/**
- * {@inheritdoc}
- */
+/** {@inheritdoc} */
 struct json *json_object_string(const char *key, const char *string) {
   // Build the JSON object.
   struct json *object = json_object(key, NULL);
@@ -133,9 +115,7 @@ struct json *json_object_string(const char *key, const char *string) {
   return object;
 }
 
-/**
- * {@inheritdoc}
- */
+/** {@inheritdoc} */
 struct json *json_object_number(const char *key, const double number) {
   // Build the JSON object.
   struct json *object = json_object(key, NULL);
@@ -152,9 +132,7 @@ struct json *json_object_number(const char *key, const double number) {
   return object;
 }
 
-/**
- * {@inheritdoc}
- */
+/** {@inheritdoc} */
 struct json *json_object_number_string(const char *key, const double number) {
   // Convert the number to a string representation.
   char *value_string = st_ldtos(number);
@@ -170,9 +148,7 @@ struct json *json_object_number_string(const char *key, const double number) {
   return object;
 }
 
-/**
- * {@inheritdoc}
- */
+/** {@inheritdoc} */
 void json_push(struct json *container, struct json *child) {
   if (container->value == NULL) {
     container->value = child;
@@ -189,9 +165,7 @@ void json_push(struct json *container, struct json *child) {
   child->prev = iterator;
 }
 
-/**
- * {@inheritdoc}
- */
+/** {@inheritdoc} */
 int json_push_multiple(struct json *container, struct json **items, int size) {
   if (container == NULL || items == NULL) {
     return 1;
