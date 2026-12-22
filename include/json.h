@@ -6,13 +6,13 @@
  *
  * In JSON, values must be one of the following data types:
  */
-enum JSONDataType {
-  JSON_string,
-  JSON_number,
-  JSON_object,
-  JSON_array,
-  JSON_boolean,
-  JSON_null
+enum json_type {
+  JSON_STRING,
+  JSON_NUMBER,
+  JSON_OBJECT,
+  JSON_ARRAY,
+  JSON_BOOLEAN,
+  JSON_NULL
 };
 
 /**
@@ -41,11 +41,11 @@ struct json {
   /**
    * The type of data that is stored in the current entry/node.
    *
-   * @see enum JSONDataTypes.
+   * @see enum json_type.
    *
    * @var struct json* type.
    */
-  enum JSONDataType type;
+  enum json_type type;
 
   /**
    * The key for the current entry/node.
@@ -65,7 +65,7 @@ struct json {
 /*
  * Create a new JSON object instance.
  *
- * @param enum JSONDataType type
+ * @param enum json_type type
  *   The Supported JSON Data Type.
  * @param void* value
  *   The pointer value.
@@ -73,7 +73,7 @@ struct json {
  * @return struct json*
  *   The pointer to the json instance, otherwise NULL.
  */
-struct json *json_create(enum JSONDataType type, void *value);
+struct json *json_create(enum json_type type, void *value);
 
 /**
  * Takes a JSON encoded string and converts it into a JSON object.
@@ -160,11 +160,6 @@ struct json *json_open(const char *filepath);
  */
 int json_save(struct json *json_object, const char *filepath);
 
-#endif /* JSON_H */
-
-#ifndef JSON_ITERATOR_H
-#define JSON_ITERATOR_H
-
 /**
  * Find node in the given JSON object.
  *
@@ -247,7 +242,7 @@ long double json_number_string_value_to_long_double(void *value);
  * Retrieves an array from a JSON object based on the specified path.
  *
  * This function finds a JSON node at the given path and retrieves it if it
- * is of type JSON_array.
+ * is of type JSON_ARRAY.
  *
  * @param struct json *json_object
  *   Pointer to the JSON object from which to retrieve the array.
@@ -255,7 +250,7 @@ long double json_number_string_value_to_long_double(void *value);
  *   Path to the JSON node.
  *
  * @return struct json*
- *   Pointer to the JSON array if found and of type JSON_array, otherwise NULL.
+ *   Pointer to the JSON array if found and of type JSON_ARRAY, otherwise NULL.
  */
 struct json *json_get_array(struct json *json_object, const char *path);
 
@@ -263,7 +258,7 @@ struct json *json_get_array(struct json *json_object, const char *path);
  * Retrieves an object from a JSON object based on the specified path.
  *
  * This function searches for a JSON node at the specified path and returns
- * it if it is of type JSON_object. If the node does not exist or is not
+ * it if it is of type JSON_OBJECT. If the node does not exist or is not
  * an object, the function returns NULL.
  *
  * @param struct json *json_object
@@ -272,7 +267,7 @@ struct json *json_get_array(struct json *json_object, const char *path);
  *   The path to the JSON node to be retrieved.
  *
  * @return struct json*
- *   Pointer to the JSON object if found and of type JSON_object, otherwise NULL.
+ *   Pointer to the JSON object if found and of type JSON_OBJECT, otherwise NULL.
  */
 struct json *json_get_object(struct json *json_object, const char *path);
 
@@ -280,7 +275,7 @@ struct json *json_get_object(struct json *json_object, const char *path);
  * Retrieves a numeric value from a JSON object based on the specified path.
  *
  * This function finds a JSON node at the given path and retrieves its value if
- * it is of type JSON_number.
+ * it is of type JSON_NUMBER.
  *
  * @param struct json *json_object
  *   Pointer to the JSON object from which to retrieve the value.
@@ -288,7 +283,7 @@ struct json *json_get_object(struct json *json_object, const char *path);
  *   Path to the JSON node.
  *
  * @return void*
- *   Pointer to the JSON value if found and of type JSON_number, otherwise NULL.
+ *   Pointer to the JSON value if found and of type JSON_NUMBER, otherwise NULL.
  */
 void *json_get_number(struct json *json_object, const char *path);
 
@@ -296,7 +291,7 @@ void *json_get_number(struct json *json_object, const char *path);
  * Retrieves a numeric string value from a JSON object based on the specified path.
  *
  * This function finds a JSON node at the given path and retrieves its value if
- * it is of type JSON_string.
+ * it is of type JSON_STRING.
  *
  * @param struct json *json_object
  *   Pointer to the JSON object from which to retrieve the value.
@@ -304,14 +299,9 @@ void *json_get_number(struct json *json_object, const char *path);
  *   Path to the JSON node.
  *
  * @return void*
- *   Pointer to the JSON value if found and of type JSON_string, otherwise NULL.
+ *   Pointer to the JSON value if found and of type JSON_STRING, otherwise NULL.
  */
 void *json_get_number_string(struct json *json_object, const char *path);
-
-#endif /* JSON_ITERATOR_H */
-
-#ifndef JSON_BUILDER_H
-#define JSON_BUILDER_H
 
 /**
  * Create a JSON string instance.
@@ -340,7 +330,7 @@ struct json *json_number(const double number);
  *
  * This function takes a double precision number and converts it into
  * a JSON string representation. It first converts the number to a
- * string using the `ldtos` function, and then creates a JSON object
+ * string using the `st_ldtos` function, and then creates a JSON object
  * using this string. If the conversion or the JSON object creation
  * fails, it returns NULL.
  *
@@ -471,4 +461,4 @@ void json_push(struct json *container, struct json *child);
  */
 int json_push_multiple(struct json *container, struct json **items, int size);
 
-#endif /* JSON_BUILDER_H */
+#endif /* JSON_H */

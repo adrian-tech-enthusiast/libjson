@@ -144,11 +144,11 @@ static int check_number_string_table(void) {
 }
 
 /**
- * Check that the ldtos conversion of a number converts back through
+ * Check that the st_ldtos conversion of a number converts back through
  * json_number_string_value_to_long_double.
  *
  * The numbers' exact decimal has at most 13 decimals, the precision of the
- * ldtos conversion, so the conversion reads the text back as the same long
+ * st_ldtos conversion, so the conversion reads the text back as the same long
  * double, and the comparison is exact.
  *
  * @return int
@@ -161,10 +161,10 @@ static int check_ldtos_conversions(void) {
   const size_t number_count = sizeof(numbers) / sizeof(numbers[0]);
   // Loop through the numbers.
   for (size_t i = 0; i < number_count; ++i) {
-    // The text ldtos gives for the number.
-    char *text = ldtos(numbers[i]);
+    // The text st_ldtos gives for the number.
+    char *text = st_ldtos(numbers[i]);
     if (text == NULL) {
-      fprintf(stderr, "Error: ldtos(%Lg) returned NULL.\n", numbers[i]);
+      fprintf(stderr, "Error: st_ldtos(%Lg) returned NULL.\n", numbers[i]);
       return EXIT_FAILURE;
     }
     // Convert the text back.
@@ -178,7 +178,7 @@ static int check_ldtos_conversions(void) {
     }
   }
   // Print results.
-  printf("The ldtos conversion of every number of the table converted back.\n");
+  printf("The st_ldtos conversion of every number of the table converted back.\n");
   return EXIT_SUCCESS;
 }
 

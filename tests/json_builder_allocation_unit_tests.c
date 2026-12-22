@@ -32,7 +32,7 @@ static int check_json_number_allocation_failures(void) {
     return EXIT_FAILURE;
   }
   // Check the successful call still builds the number node under the wrapper.
-  if (node->type != JSON_number || *(double *)node->value != 3.14) {
+  if (node->type != JSON_NUMBER || *(double *)node->value != 3.14) {
     fprintf(stderr, "Error: json_number did not build the number 3.14 node under the wrapper.\n");
     json_destroy(node);
     return EXIT_FAILURE;
@@ -78,7 +78,7 @@ static int check_json_bool_allocation_failures(void) {
     return EXIT_FAILURE;
   }
   // Check the successful call still builds the boolean node under the wrapper.
-  if (node->type != JSON_boolean || *(int *)node->value != 1) {
+  if (node->type != JSON_BOOLEAN || *(int *)node->value != 1) {
     fprintf(stderr, "Error: json_bool did not build the boolean node under the wrapper.\n");
     json_destroy(node);
     return EXIT_FAILURE;
@@ -109,7 +109,7 @@ static int check_json_bool_allocation_failures(void) {
  * it builds, then fails each of those calls in turn and requires NULL back:
  * json_object duplicates its key with st_copy_string, and the wrapper fails
  * st_copy_string calls too, so failing each call in turn runs every failure
- * path of the builder. The value is NULL on purpose: a JSON_object node
+ * path of the builder. The value is NULL on purpose: a JSON_OBJECT node
  * hands its value to json_destroy as the head of a children chain, so a
  * plain pointer there would make the check's own destroy misread it.
  *
@@ -127,7 +127,7 @@ static int check_json_object_allocation_failures(void) {
     return EXIT_FAILURE;
   }
   // Check the successful call still builds the object node under the wrapper.
-  if (node->type != JSON_object || node->key == NULL || node->value != NULL) {
+  if (node->type != JSON_OBJECT || node->key == NULL || node->value != NULL) {
     fprintf(stderr, "Error: json_object did not build the object node under the wrapper.\n");
     json_destroy(node);
     return EXIT_FAILURE;
@@ -180,7 +180,7 @@ static int check_json_object_string_allocation_failures(void) {
     return EXIT_FAILURE;
   }
   // Check the successful call still builds the string object node under the wrapper.
-  if (node->type != JSON_object || node->key == NULL || node->value == NULL) {
+  if (node->type != JSON_OBJECT || node->key == NULL || node->value == NULL) {
     fprintf(stderr, "Error: json_object_string did not build the string object node under the wrapper.\n");
     json_destroy(node);
     return EXIT_FAILURE;
@@ -193,7 +193,7 @@ static int check_json_object_string_allocation_failures(void) {
   }
   // Check the value node and the string it holds.
   struct json *value = (struct json *)node->value;
-  if (value->type != JSON_string || value->value == NULL) {
+  if (value->type != JSON_STRING || value->value == NULL) {
     fprintf(stderr, "Error: json_object_string did not build the string value node under the wrapper.\n");
     json_destroy(node);
     return EXIT_FAILURE;
@@ -246,7 +246,7 @@ static int check_json_object_number_allocation_failures(void) {
     return EXIT_FAILURE;
   }
   // Check the successful call still builds the number object node under the wrapper.
-  if (node->type != JSON_object || node->key == NULL || node->value == NULL) {
+  if (node->type != JSON_OBJECT || node->key == NULL || node->value == NULL) {
     fprintf(stderr, "Error: json_object_number did not build the number object node under the wrapper.\n");
     json_destroy(node);
     return EXIT_FAILURE;
@@ -259,7 +259,7 @@ static int check_json_object_number_allocation_failures(void) {
   }
   // Check the value node and the number it holds.
   struct json *value = (struct json *)node->value;
-  if (value->type != JSON_number || *(double *)value->value != 3.14) {
+  if (value->type != JSON_NUMBER || *(double *)value->value != 3.14) {
     fprintf(stderr, "Error: json_object_number did not build the number value node under the wrapper.\n");
     json_destroy(node);
     return EXIT_FAILURE;

@@ -10,7 +10,7 @@
  * json_number_value_to_int casts the double to an int, which truncates
  * toward zero, over a table of values and their expected ints; and
  * json_number_string_value_to_long_double converts the numeric string a
- * string node holds, over the strings of a table, over the ldtos conversion
+ * string node holds, over the strings of a table, over the st_ldtos conversion
  * of four numbers whose exact decimal has at most 13 decimals, and over the
  * strings that are not one number, which must convert to 0. If a check
  * fails, an error message is printed to stderr.

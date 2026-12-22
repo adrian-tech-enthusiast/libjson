@@ -69,7 +69,7 @@ static int check_destroy_decoded_nested_document(void) {
   // the value node of the last key, so the node at 'user.name' is the
   // string node itself.
   struct json *name_node = json_find_node(document, "user.name", '.');
-  if (name_node == NULL || name_node->type != JSON_string || name_node->value == NULL) {
+  if (name_node == NULL || name_node->type != JSON_STRING || name_node->value == NULL) {
     fprintf(stderr, "The nested node 'user.name' is missing from the decoded document.\n");
     json_destroy(document);
     return EXIT_FAILURE;

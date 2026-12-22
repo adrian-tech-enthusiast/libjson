@@ -374,9 +374,9 @@ static int run_json_encode_unit_tests_g(void) {
 
 static int run_json_encode_unit_tests_h(void) {
   // Create a boolean node without a value: json_create() takes any value
-  // pointer, so json_create(JSON_boolean, NULL) is a node whose value is
+  // pointer, so json_create(JSON_BOOLEAN, NULL) is a node whose value is
   // missing.
-  struct json *boolean = json_create(JSON_boolean, NULL);
+  struct json *boolean = json_create(JSON_BOOLEAN, NULL);
   if (boolean == NULL) {
     fprintf(stderr, "Failed to create the JSON boolean.\n");
     return EXIT_FAILURE;
@@ -649,8 +649,8 @@ static int run_json_encode_unit_tests_n(void) {
  * boolean without a value does (#23), instead of encoding as nothing and
  * leaving invalid JSON such as {"w":}, which json_decode cannot read back.
  *
- * @param const enum JSONDataType value_type
- *   The type of the member's value node: JSON_number or JSON_string.
+ * @param const enum json_type value_type
+ *   The type of the member's value node: JSON_NUMBER or JSON_STRING.
  * @param const char *name
  *   The value's name, for the result messages.
  *
@@ -658,7 +658,7 @@ static int run_json_encode_unit_tests_n(void) {
  *   EXIT_SUCCESS when json_encode() returned NULL, otherwise
  *   EXIT_FAILURE.
  */
-static int run_json_encode_rejects_valueless_member_row(const enum JSONDataType value_type, const char *name) {
+static int run_json_encode_rejects_valueless_member_row(const enum json_type value_type, const char *name) {
   // Build the member node "w" that receives the value.
   struct json *object = json_object("w", NULL);
   if (object == NULL) {
@@ -695,7 +695,7 @@ static int run_json_encode_unit_tests_o(void) {
   // encode still succeeds: json_encode() returns invalid JSON such as
   // {"w":}, which json_decode cannot read back. The encode must refuse it:
   // an object whose member "w" holds one of the two nodes returns NULL.
-  const enum JSONDataType value_types[] = {JSON_number, JSON_string};
+  const enum json_type value_types[] = {JSON_NUMBER, JSON_STRING};
   const char *names[] = {
     // A number node without a value.
     "number",
@@ -737,9 +737,9 @@ static int run_json_encode_unit_tests_q(void) {
     return EXIT_FAILURE;
   }
   // Create the member node without a value: json_create() takes any value
-  // pointer, so json_create(JSON_number, NULL) is a node whose value is
+  // pointer, so json_create(JSON_NUMBER, NULL) is a node whose value is
   // missing.
-  struct json *valueless_number = json_create(JSON_number, NULL);
+  struct json *valueless_number = json_create(JSON_NUMBER, NULL);
   if (valueless_number == NULL) {
     fprintf(stderr, "Failed to create the JSON number without a value.\n");
     json_destroy(container);
