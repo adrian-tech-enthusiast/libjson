@@ -648,13 +648,17 @@ static int check_malformed_documents_decode_to_null(void) {
   return EXIT_SUCCESS;
 }
 
-// The size of the buffer the new checks' messages write a document's
-// escaped text into. An enum constant, so the buffers are fixed-size
-// arrays: the build's -Wvla flag refuses variable-length ones.
+/**
+ * The size of the buffer the new checks' messages write a document's
+ * escaped text into. An enum constant, so the buffers are fixed-size
+ * arrays: the build's -Wvla flag refuses variable-length ones.
+ */
 enum escaped_text_size {
-  // The documents the checks below name are at most a few characters long,
-  // and the escaped text of one character never grows past two, so 64 bytes
-  // are far more than any message needs.
+  /**
+   * The documents the checks below name are at most a few characters long,
+   * and the escaped text of one character never grows past two, so 64 bytes
+   * are far more than any message needs.
+   */
   ESCAPED_TEXT_BUFFER = 64
 };
 
