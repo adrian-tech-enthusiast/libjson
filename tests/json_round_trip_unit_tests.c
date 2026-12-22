@@ -4,67 +4,100 @@
 #include "../include/json.h"
 #include "json_round_trip_unit_tests.h"
 
-// The xorshift64 state: the golden-ratio constant, the standard nonzero seed
-// for the xorshift generators. A fixed seed makes every run build the same
-// documents and inputs, so a failure reproduces exactly.
+/**
+ * The xorshift64 state: the golden-ratio constant, the standard nonzero seed
+ * for the xorshift generators. A fixed seed makes every run build the same
+ * documents and inputs, so a failure reproduces exactly.
+ */
 static unsigned long long prng_state = 0x9E3779B97F4A7C15ULL;
 
-// The document string alphabet: printable ASCII 0x20 to 0x7E except '"'
-// (0x22) and '\' (0x5C). The string reader scans to the next quote and the
-// encoder writes strings back unchanged, so a quote inside a generated
-// string would break the round-trip's own text, and a backslash would test
-// the reader's raw-byte path instead of the document structure.
+/**
+ * The document string alphabet: printable ASCII 0x20 to 0x7E except '"'
+ * (0x22) and '\' (0x5C). The string reader scans to the next quote and the
+ * encoder writes strings back unchanged, so a quote inside a generated
+ * string would break the round-trip's own text, and a backslash would test
+ * the reader's raw-byte path instead of the document structure.
+ */
 static const char document_alphabet[] = " !#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[]^_`abcdefghijklmnopqrstuvwxyz{|}~";
 
-// The pool of tricky finite doubles the random numbers draw from: the two
-// zeroes, the whole numbers, one tenth, which the encoder writes with its
-// full precision, and the two exponent forms. The encoder refuses NaN and
-// infinity (RFC 8259, section 6), so no generated number is one of them.
+/**
+ * The pool of tricky finite doubles the random numbers draw from: the two
+ * zeroes, the whole numbers, one tenth, which the encoder writes with its
+ * full precision, and the two exponent forms. The encoder refuses NaN and
+ * infinity (RFC 8259, section 6), so no generated number is one of them.
+ */
 static const double number_pool[] = {0.0, -0.0, 1.0, -1.0, 0.5, 0.1, 2.5, 100.0, 1e300, 1e-300};
 
-// The powers of ten the random numbers divide by: 10 to the power 0 to 6.
+/**
+ * The powers of ten the random numbers divide by: 10 to the power 0 to 6.
+ */
 static const unsigned long long decimal_divisors[] = {1ULL, 10ULL, 100ULL, 1000ULL, 10000ULL, 100000ULL, 1000000ULL};
 
-// The greatest length a document string reaches.
+/**
+ * The greatest length a document string reaches.
+ */
 static const size_t max_document_string_length = 8;
 
-// The greatest depth a document's containers reach: the root plus three
-// levels below it.
+/**
+ * The greatest depth a document's containers reach: the root plus three
+ * levels below it.
+ */
 static const size_t max_depth = 4;
 
-// The greatest number of children a container holds.
+/**
+ * The greatest number of children a container holds.
+ */
 static const size_t max_children = 3;
 
-// The number of random valid documents the round-trip check runs.
+/**
+ * The number of random valid documents the round-trip check runs.
+ */
 static const size_t document_count = 50;
 
-// The number of random inputs the random-input check runs.
+/**
+ * The number of random inputs the random-input check runs.
+ */
 static const size_t input_count = 200;
 
-// The greatest length a random input reaches.
+/**
+ * The greatest length a random input reaches.
+ */
 static const size_t max_input_length = 80;
 
-// The JSON whitespace characters: space, tab, line feed and carriage return
-// (RFC 8259, section 2), the characters a JSON text may carry around its one
-// value.
+/**
+ * The JSON whitespace characters: space, tab, line feed and carriage return
+ * (RFC 8259, section 2), the characters a JSON text may carry around its one
+ * value.
+ */
 static const char json_whitespace[] = {' ', '\t', '\n', '\r'};
 
-// The number of JSON whitespace characters.
+/**
+ * The number of JSON whitespace characters.
+ */
 static const size_t json_whitespace_count = sizeof(json_whitespace) / sizeof(json_whitespace[0]);
 
-// The trailing character's range: printable ASCII 0x21 to 0x7E, space
-// (0x20), the only printable whitespace, excluded.
+/**
+ * The trailing character's range: printable ASCII 0x21 to 0x7E, space
+ * (0x20), the only printable whitespace, excluded.
+ */
 static const size_t trailing_character_count = 94;
 
-// The buffer sizes the generated text is built in. Enum constants, so the
-// buffers are fixed-size arrays: the build's -Wvla flag refuses
-// variable-length ones.
+/**
+ * The buffer sizes the generated text is built in. Enum constants, so the
+ * buffers are fixed-size arrays: the build's -Wvla flag refuses
+ * variable-length ones.
+ */
 enum round_trip_buffer_size {
-  // The buffer of a document string: the greatest length of 8 characters
-  // plus the terminating NUL.
+  /**
+   * The buffer of a document string: the greatest length of 8 characters
+   * plus the terminating NUL.
+   */
   DOCUMENT_STRING_BUFFER = 9,
-  // The buffer of a random input: the greatest length of 80 characters plus
-  // the terminating NUL.
+
+  /**
+   * The buffer of a random input: the greatest length of 80 characters plus
+   * the terminating NUL.
+   */
   RANDOM_INPUT_BUFFER = 81
 };
 
@@ -221,9 +254,11 @@ static struct json *build_random_leaf(void) {
   return json_null();
 }
 
-// The container builders draw their children with build_random_node(), and
-// build_random_node() picks the container kinds, so the two call each other
-// across the file; the prototypes below bridge the definitions further down.
+/**
+ * The container builders draw their children with build_random_node(), and
+ * build_random_node() picks the container kinds, so the two call each other
+ * across the file; the prototypes below bridge the definitions further down.
+ */
 
 /**
  * Builds a random array node with children one level down.

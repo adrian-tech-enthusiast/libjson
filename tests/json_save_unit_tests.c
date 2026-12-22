@@ -6,17 +6,23 @@
 #include "../include/json.h"
 #include "json_save_unit_tests.h"
 
-// The file the success test saves the JSON object into; build/ is the
-// repository's output directory, and the test app runs from the
-// repository root.
+/**
+ * The file the success test saves the JSON object into; build/ is the
+ * repository's output directory, and the test app runs from the
+ * repository root.
+ */
 static const char *save_file_path = "build/json_save_unit_tests.json";
 
-// The file the failure test saves into; its directory does not exist, so
-// the write fails.
+/**
+ * The file the failure test saves into; its directory does not exist, so
+ * the write fails.
+ */
 static const char *missing_dir_file_path = "build/json_save_unit_tests_missing_dir/output.json";
 
-// The file the unencodable-object test saves into; the save must fail before
-// it writes, so no file may exist at this path.
+/**
+ * The file the unencodable-object test saves into; the save must fail before
+ * it writes, so no file may exist at this path.
+ */
 static const char *unencodable_file_path = "build/json_save_unit_tests_unencodable.json";
 
 /**

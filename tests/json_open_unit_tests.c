@@ -5,18 +5,24 @@
 #include "../include/json.h"
 #include "json_open_unit_tests.h"
 
-// The file the check writes the invalid JSON into; build/ is the
-// repository's output directory, and the test app runs from the
-// repository root.
+/**
+ * The file the check writes the invalid JSON into; build/ is the
+ * repository's output directory, and the test app runs from the
+ * repository root.
+ */
 static const char *invalid_file_path = "build/json_open_unit_tests.json";
 
-// The file the success test writes the JSON document into; build/ is the
-// repository's output directory, and the test app runs from the repository
-// root.
+/**
+ * The file the success test writes the JSON document into; build/ is the
+ * repository's output directory, and the test app runs from the repository
+ * root.
+ */
 static const char *valid_file_path = "build/json_open_unit_tests_valid.json";
 
-// The file the failure test opens; no file is ever written to it, so the
-// open must fail on the missing file.
+/**
+ * The file the failure test opens; no file is ever written to it, so the
+ * open must fail on the missing file.
+ */
 static const char *missing_file_path = "build/json_open_unit_tests_missing_file.json";
 
 /**

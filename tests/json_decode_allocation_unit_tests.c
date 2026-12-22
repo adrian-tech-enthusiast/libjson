@@ -4,9 +4,11 @@
 #include "json_decode_allocation_unit_tests.h"
 #include "malloc_wrapper.h"
 
-// These checks need the allocation wrapper, which only the build that defines
-// JSON_TEST_MALLOC_WRAPPER and links the test app with -Wl,--wrap=malloc and
-// -Wl,--wrap=st_copy_string provides; every other build compiles them away.
+/**
+ * These checks need the allocation wrapper, which only the build that defines
+ * JSON_TEST_MALLOC_WRAPPER and links the test app with -Wl,--wrap=malloc and
+ * -Wl,--wrap=st_copy_string provides; every other build compiles them away.
+ */
 #ifdef JSON_TEST_MALLOC_WRAPPER
 
 /**
@@ -65,4 +67,4 @@ int run_json_decode_allocation_unit_tests(void) {
   return EXIT_SUCCESS;
 }
 
-#endif /* JSON_TEST_MALLOC_WRAPPER */
+#endif // JSON_TEST_MALLOC_WRAPPER

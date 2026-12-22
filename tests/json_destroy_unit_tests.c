@@ -4,9 +4,11 @@
 #include "../include/json.h"
 #include "json_destroy_unit_tests.h"
 
-// The number of nodes in the long sibling chain the destroy check builds.
-// The value comes from issue #34's reproduction: a one-million-element
-// array decoded fine and overflowed the stack when it was destroyed.
+/**
+ * The number of nodes in the long sibling chain the destroy check builds.
+ * The value comes from issue #34's reproduction: a one-million-element
+ * array decoded fine and overflowed the stack when it was destroyed.
+ */
 static const size_t long_chain_length = 1000000;
 
 /**
