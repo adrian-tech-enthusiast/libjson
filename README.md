@@ -63,6 +63,7 @@ Here's a simple example demonstrating how to create, encode, and decode a JSON o
 
 ```c
 #include <stdio.h>
+#include <stdlib.h>
 #include "json.h"
 
 int main() {
