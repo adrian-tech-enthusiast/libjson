@@ -168,9 +168,7 @@ static int check_save_of_an_unencodable_object(void) {
   return EXIT_SUCCESS;
 }
 
-/**
- * {@inheritdoc}
- */
+/** {@inheritdoc} */
 int run_json_save_unit_tests(void) {
   if (check_save_to_file() == EXIT_FAILURE) {
     return EXIT_FAILURE;

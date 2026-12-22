@@ -5,13 +5,11 @@
 #include "encoder.h"
 #include "../include/json.h"
 
-/**
- * {@inheritdoc}
- */
+/** {@inheritdoc} */
 struct json *json_create(enum json_type type, void *value) {
   // Allocate JSON object memory.
   size_t size = sizeof(struct json);
-  struct json *json_object = (struct json *)malloc(size);
+  struct json *json_object = malloc(size);
   if (json_object == NULL) {
     return NULL;
   }
@@ -25,9 +23,7 @@ struct json *json_create(enum json_type type, void *value) {
   return json_object;
 }
 
-/**
- * {@inheritdoc}
- */
+/** {@inheritdoc} */
 void json_destroy(struct json *object) {
   // Base case: if the object is NULL, nothing to do
   if (object == NULL) {
@@ -69,9 +65,7 @@ void json_destroy(struct json *object) {
   }
 }
 
-/**
- * {@inheritdoc}
- */
+/** {@inheritdoc} */
 void json_destroy_multiple(struct json **items, int size) {
   if (items == NULL || size <= 0) {
     return;
@@ -123,9 +117,7 @@ static void skip_json_whitespace(struct string_tokenizer *tokenizer) {
   }
 }
 
-/**
- * {@inheritdoc}
- */
+/** {@inheritdoc} */
 struct json *json_decode(const char *json_string) {
   // The tokenizer takes a mutable string and stores the pointer; give it a copy
   // of the input, so the caller's string is never written through.
@@ -148,7 +140,7 @@ struct json *json_decode(const char *json_string) {
   // where the decode below finds no value and returns NULL.
   skip_json_whitespace(tokenizer);
   // Try to decode the JSON string.
-  struct json *json_object = _decode_json(tokenizer);
+  struct json *json_object = json_decode_value(tokenizer);
   // After the value, only whitespace may remain. Every decode path leaves
   // the tokenizer's position on the value's last character, so step past it
   // and skip the whitespace after the value.
@@ -171,9 +163,7 @@ struct json *json_decode(const char *json_string) {
   return json_object;
 }
 
-/**
- * {@inheritdoc}
- */
+/** {@inheritdoc} */
 char *json_encode(struct json *object) {
   // Init the String Tokenizer instance.
   struct string_tokenizer *tokenizer = st_create_empty(100);
@@ -181,7 +171,7 @@ char *json_encode(struct json *object) {
     return NULL;
   }
   // Try to encode the JSON object.
-  if (_encode_json(object, tokenizer) == 0) {
+  if (json_encode_value(object, tokenizer) == 0) {
     // Free the string buffer the tokenizer holds: st_destroy() frees the
     // instance only, and on this path no caller ever receives the buffer.
     free(tokenizer->string);

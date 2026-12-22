@@ -96,7 +96,7 @@ static int check_destroy_decoded_nested_document(void) {
  * The "scores" key node names an array of the two numbers 1 and 2. The
  * caller pushes the property into the document and owns it.
  *
- * @return struct json *
+ * @return struct json*
  *   The "user" key node, or NULL on failure.
  */
 static struct json *build_user_property(void) {
@@ -130,7 +130,7 @@ static struct json *build_user_property(void) {
  *
  * The caller pushes the property into the document and owns it.
  *
- * @return struct json *
+ * @return struct json*
  *   The "matrix" key node, or NULL on failure.
  */
 static struct json *build_matrix_property(void) {
@@ -350,9 +350,7 @@ static int check_destroy_long_sibling_chain(void) {
   return EXIT_SUCCESS;
 }
 
-/**
- * {@inheritdoc}
- */
+/** {@inheritdoc} */
 int run_json_destroy_unit_tests(void) {
   if (check_destroy_null() == EXIT_FAILURE) {
     return EXIT_FAILURE;

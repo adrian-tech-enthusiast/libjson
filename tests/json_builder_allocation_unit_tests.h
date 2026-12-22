@@ -19,4 +19,4 @@
  */
 int run_json_builder_allocation_unit_tests(void);
 
-#endif
+#endif // JSON_BUILDER_ALLOCATION_UNIT_TESTS_H

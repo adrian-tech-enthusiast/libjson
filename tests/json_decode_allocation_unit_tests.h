@@ -18,4 +18,4 @@
  */
 int run_json_decode_allocation_unit_tests(void);
 
-#endif
+#endif // JSON_DECODE_ALLOCATION_UNIT_TESTS_H

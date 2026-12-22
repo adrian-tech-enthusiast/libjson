@@ -15,7 +15,7 @@
  * @param const char *path
  *   The path to the desired JSON node, using '.' as a separator for nested nodes.
  *
- * @return void *
+ * @return void*
  *   The pointer to the value of the JSON node, or NULL if the node or its value is not found.
  */
 static void *get_json_node_value(struct json *json_object, const char *path) {
@@ -38,7 +38,7 @@ static void *get_json_node_value(struct json *json_object, const char *path) {
  *   The JSON object to check against.
  * @param const char *path
  *   The path to the JSON node containing the string value.
- * @param expected_value
+ * @param const char *expected_value
  *   The expected string value of the JSON node.
  *
  * @return int
@@ -69,7 +69,7 @@ static int check_json_string(struct json *json_object, const char *path, const c
  *   The JSON object to check against.
  * @param const char *path
  *   The path to the JSON node containing the double value.
- * @param expected_value
+ * @param double expected_value
  *   The expected double value of the JSON node.
  *
  * @return int
@@ -651,7 +651,7 @@ static int check_malformed_documents_decode_to_null(void) {
 // The size of the buffer the new checks' messages write a document's
 // escaped text into. An enum constant, so the buffers are fixed-size
 // arrays: the build's -Wvla flag refuses variable-length ones.
-enum {
+enum escaped_text_size {
   // The documents the checks below name are at most a few characters long,
   // and the escaped text of one character never grows past two, so 64 bytes
   // are far more than any message needs.
@@ -668,7 +668,7 @@ enum {
  *
  * @param char *buffer
  *   The buffer the escaped text is written into.
- * @param size_t buffer_size
+ * @param const size_t buffer_size
  *   The number of bytes the buffer holds.
  * @param const char *document
  *   The document's text to write.
@@ -909,9 +909,7 @@ static int check_whitespace_around_the_value_is_accepted(void) {
   return EXIT_SUCCESS;
 }
 
-/**
- * {@inheritdoc}
- */
+/** {@inheritdoc} */
 int run_json_decode_unit_tests(void) {
   // JSON string to be decoded.
   char json_string[] = "{\"employee\":{\"name\":\"John\",\"age\":30,\"city\":\"New York\"}}";

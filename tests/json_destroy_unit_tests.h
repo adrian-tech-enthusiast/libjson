@@ -18,4 +18,4 @@
  */
 int run_json_destroy_unit_tests(void);
 
-#endif
+#endif // JSON_DESTROY_UNIT_TESTS_H

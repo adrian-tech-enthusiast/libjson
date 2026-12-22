@@ -18,4 +18,4 @@
  */
 int run_json_open_unit_tests(void);
 
-#endif
+#endif // JSON_OPEN_UNIT_TESTS_H

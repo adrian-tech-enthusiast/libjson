@@ -59,7 +59,7 @@ static const size_t trailing_character_count = 94;
 // The buffer sizes the generated text is built in. Enum constants, so the
 // buffers are fixed-size arrays: the build's -Wvla flag refuses
 // variable-length ones.
-enum {
+enum round_trip_buffer_size {
   // The buffer of a document string: the greatest length of 8 characters
   // plus the terminating NUL.
   DOCUMENT_STRING_BUFFER = 9,
@@ -147,7 +147,7 @@ static void fill_document_string(char *text) {
 /**
  * Builds a random string node.
  *
- * @return struct json *
+ * @return struct json*
  *   Returns the string node, or NULL when the allocation fails.
  */
 static struct json *build_random_string(void) {
@@ -199,7 +199,7 @@ static double build_random_number(void) {
 /**
  * Builds a random leaf node: a string, a number, a boolean, or null.
  *
- * @return struct json *
+ * @return struct json*
  *   Returns the leaf node, or NULL when the allocation fails.
  */
 static struct json *build_random_leaf(void) {
@@ -231,7 +231,7 @@ static struct json *build_random_leaf(void) {
  * @param const size_t remaining_depth
  *   The depth the children build at.
  *
- * @return struct json *
+ * @return struct json*
  *   Returns the array node, or NULL when an allocation fails.
  */
 static struct json *build_random_array(const size_t remaining_depth);
@@ -242,7 +242,7 @@ static struct json *build_random_array(const size_t remaining_depth);
  * @param const size_t remaining_depth
  *   The depth the members' values build at.
  *
- * @return struct json *
+ * @return struct json*
  *   Returns the object node, or NULL when an allocation fails.
  */
 static struct json *build_random_object(const size_t remaining_depth);
@@ -257,7 +257,7 @@ static struct json *build_random_object(const size_t remaining_depth);
  * @param const size_t remaining_depth
  *   The depth left below this node.
  *
- * @return struct json *
+ * @return struct json*
  *   Returns the node, or NULL when an allocation fails.
  */
 static struct json *build_random_node(const size_t remaining_depth) {
@@ -286,7 +286,7 @@ static struct json *build_random_node(const size_t remaining_depth) {
  * @param const size_t remaining_depth
  *   The depth the elements build at.
  *
- * @return struct json *
+ * @return struct json*
  *   Returns the array node, or NULL when an allocation fails.
  */
 static struct json *build_random_array(const size_t remaining_depth) {
@@ -324,7 +324,7 @@ static struct json *build_random_array(const size_t remaining_depth) {
  * @param const size_t remaining_depth
  *   The depth the members' values build at.
  *
- * @return struct json *
+ * @return struct json*
  *   Returns the object node, or NULL when an allocation fails.
  */
 static struct json *build_random_object(const size_t remaining_depth) {
@@ -469,7 +469,7 @@ static int check_trailing_character_is_refused(const char *encoded, const size_t
   const size_t encoded_length = strlen(encoded);
   // The text with the character appended: the text's length, plus the
   // character and the closing NUL.
-  char *padded = (char *)malloc(encoded_length + 2);
+  char *padded = malloc(encoded_length + 2);
   if (padded == NULL) {
     fprintf(stderr, "Error: the random document %zu's padded text failed to allocate.\n", number);
     return EXIT_FAILURE;
@@ -529,7 +529,7 @@ static int check_whitespace_padding_decodes_to_the_same_text(const char *encoded
   const size_t encoded_length = strlen(encoded);
   // The padded text: the text's length, plus the two whitespace characters
   // and the closing NUL.
-  char *padded = (char *)malloc(encoded_length + 3);
+  char *padded = malloc(encoded_length + 3);
   if (padded == NULL) {
     fprintf(stderr, "Error: the random document %zu's padded text failed to allocate.\n", number);
     return EXIT_FAILURE;
@@ -743,9 +743,7 @@ static int check_random_inputs(void) {
   return EXIT_SUCCESS;
 }
 
-/**
- * {@inheritdoc}
- */
+/** {@inheritdoc} */
 int run_json_round_trip_unit_tests(void) {
   if (check_round_trip_of_random_documents() == EXIT_FAILURE) {
     return EXIT_FAILURE;

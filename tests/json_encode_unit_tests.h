@@ -12,4 +12,4 @@
  */
 int run_json_encode_unit_tests(void);
 
-#endif
+#endif // JSON_ENCODE_UNIT_TESTS_H

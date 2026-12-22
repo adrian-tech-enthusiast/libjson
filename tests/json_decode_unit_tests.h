@@ -15,4 +15,4 @@
  */
 int run_json_decode_unit_tests(void);
 
-#endif
+#endif // JSON_DECODE_UNIT_TESTS_H

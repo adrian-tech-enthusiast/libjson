@@ -33,9 +33,7 @@ static int key_matches_segment(const char *key, const char *segment, size_t segm
   return strncmp(key, segment, segment_length) == 0;
 }
 
-/**
- * {@inheritdoc}
- */
+/** {@inheritdoc} */
 struct json *json_find_node(struct json *object, const char *path, const char delimiter) {
   // Check the incoming pointers; a NULL object or path finds nothing.
   if (object == NULL || path == NULL) {
@@ -100,9 +98,7 @@ struct json *json_find_node(struct json *object, const char *path, const char de
   return node;
 }
 
-/**
- * {@inheritdoc}
- */
+/** {@inheritdoc} */
 struct json *json_find_node_by_index(struct json *object, const int index) {
   // Check the incoming pointer; a NULL object finds nothing.
   if (object == NULL) {
@@ -144,32 +140,24 @@ struct json *json_find_node_by_index(struct json *object, const int index) {
   return node;
 }
 
-/**
- * {@inheritdoc}
- */
+/** {@inheritdoc} */
 double json_value_to_double(void *value) {
   double *value_d = (double *)value;
   return *value_d;
 }
 
-/**
- * {@inheritdoc}
- */
+/** {@inheritdoc} */
 int json_number_value_to_int(void *value) {
   double value_d = json_value_to_double(value);
   return (int)value_d;
 }
 
-/**
- * {@inheritdoc}
- */
+/** {@inheritdoc} */
 long double json_number_string_value_to_long_double(void *value) {
   return st_stold(value);
 }
 
-/**
- * {@inheritdoc}
- */
+/** {@inheritdoc} */
 struct json *json_get_array(struct json *json_object, const char *path) {
   struct json *node = json_find_node(json_object, path, '.');
   if (node == NULL || node->value == NULL || node->type != JSON_ARRAY) {
@@ -178,9 +166,7 @@ struct json *json_get_array(struct json *json_object, const char *path) {
   return node;
 }
 
-/**
- * {@inheritdoc}
- */
+/** {@inheritdoc} */
 struct json *json_get_object(struct json *json_object, const char *path) {
   struct json *node = json_find_node(json_object, path, '.');
   if (node == NULL || node->value == NULL || node->type != JSON_OBJECT) {
@@ -189,9 +175,7 @@ struct json *json_get_object(struct json *json_object, const char *path) {
   return node;
 }
 
-/**
- * {@inheritdoc}
- */
+/** {@inheritdoc} */
 void *json_get_number(struct json *json_object, const char *path) {
   struct json *node = json_find_node(json_object, path, '.');
   if (node == NULL || node->value == NULL || node->type != JSON_NUMBER) {
@@ -200,9 +184,7 @@ void *json_get_number(struct json *json_object, const char *path) {
   return node->value;
 }
 
-/**
- * {@inheritdoc}
- */
+/** {@inheritdoc} */
 void *json_get_number_string(struct json *json_object, const char *path) {
   struct json *node = json_find_node(json_object, path, '.');
   if (node == NULL || node->value == NULL || node->type != JSON_STRING) {

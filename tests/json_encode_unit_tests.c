@@ -5,6 +5,17 @@
 #include "../include/json.h"
 #include "json_encode_unit_tests.h"
 
+/**
+ * Compares an encoded text with the expected one, and prints both.
+ *
+ * @param const char *expected
+ *   The expected JSON text.
+ * @param char *encoded
+ *   The encoded JSON text.
+ *
+ * @return int
+ *   EXIT_SUCCESS if the texts are the same, otherwise EXIT_FAILURE.
+ */
 static int run_json_encode_compare(const char *expected, char *encoded) {
   // Compare the encoded empty JSON string with the expected empty JSON string.
   if (strcmp(encoded, expected) != 0) {
@@ -24,7 +35,7 @@ static int run_json_encode_compare(const char *expected, char *encoded) {
  * @param const double number
  *   The value of the object's single member "x".
  *
- * @return struct json *
+ * @return struct json*
  *   The JSON object instance, or NULL on failure. The caller owns the
  *   object and destroys it with json_destroy().
  */
@@ -46,7 +57,13 @@ static struct json *create_single_number_object(const double number) {
   return object;
 }
 
-static int run_json_encode_unit_tests_a(void) {
+/**
+ * Encodes an object stored under a key, with its three members.
+ *
+ * @return int
+ *   EXIT_SUCCESS if the check passes, otherwise EXIT_FAILURE.
+ */
+static int run_json_encode_object_under_a_key(void) {
   // Create the following JSON object:
   // {
   //   "employee": {
@@ -88,7 +105,13 @@ static int run_json_encode_unit_tests_a(void) {
   return result;
 }
 
-static int run_json_encode_unit_tests_b(void) {
+/**
+ * Encodes an empty object, {}.
+ *
+ * @return int
+ *   EXIT_SUCCESS if the check passes, otherwise EXIT_FAILURE.
+ */
+static int run_json_encode_empty_object(void) {
   // Create the following JSON object: {}.
   struct json *empty_json = json_empty_object();
   if (empty_json == NULL) {
@@ -115,7 +138,13 @@ static int run_json_encode_unit_tests_b(void) {
   return result;
 }
 
-static int run_json_encode_unit_tests_c(void) {
+/**
+ * Encodes an object whose only member is an empty object.
+ *
+ * @return int
+ *   EXIT_SUCCESS if the check passes, otherwise EXIT_FAILURE.
+ */
+static int run_json_encode_empty_object_member(void) {
   // Create the following JSON object:
   // {
   //   "empty_property": {}
@@ -147,7 +176,13 @@ static int run_json_encode_unit_tests_c(void) {
   return result;
 }
 
-static int run_json_encode_unit_tests_d(void) {
+/**
+ * Encodes an array that holds two arrays of numbers.
+ *
+ * @return int
+ *   EXIT_SUCCESS if the check passes, otherwise EXIT_FAILURE.
+ */
+static int run_json_encode_nested_arrays(void) {
   // Create the following JSON object:
   // [
   //   [1,2,3,4],
@@ -200,7 +235,13 @@ static int run_json_encode_unit_tests_d(void) {
   return result;
 }
 
-static int run_json_encode_unit_tests_e(void) {
+/**
+ * Encodes an object with a string, a number and a second string.
+ *
+ * @return int
+ *   EXIT_SUCCESS if the check passes, otherwise EXIT_FAILURE.
+ */
+static int run_json_encode_object_members(void) {
   // Create the following JSON object:
   // {
   //   "name": "John",
@@ -240,7 +281,13 @@ static int run_json_encode_unit_tests_e(void) {
   return result;
 }
 
-static int run_json_encode_unit_tests_f(void) {
+/**
+ * Encodes numbers with decimals, and compares their exact text.
+ *
+ * @return int
+ *   EXIT_SUCCESS if the check passes, otherwise EXIT_FAILURE.
+ */
+static int run_json_encode_non_integer_numbers(void) {
   // Pin the encoded text of non-integer numbers: a number node holding
   // 0.1 encodes as 0.10000000000000001, and 2.5 encodes as 2.5.
   const double numbers[] = {0.1, 2.5};
@@ -343,7 +390,13 @@ static int run_json_encode_round_trip_row(const double value, const char *name) 
   return EXIT_SUCCESS;
 }
 
-static int run_json_encode_unit_tests_g(void) {
+/**
+ * Encodes numbers, and decodes the text back to the same double.
+ *
+ * @return int
+ *   EXIT_SUCCESS if the check passes, otherwise EXIT_FAILURE.
+ */
+static int run_json_encode_number_round_trips(void) {
   // Check that decoding the encoded text gives back the same double, bit
   // for bit, for each value of the table.
   const double numbers[] = {0.1, 1.0 / 3.0, 1e-300, -2.5e17, 123456789.123456789};
@@ -372,7 +425,13 @@ static int run_json_encode_unit_tests_g(void) {
   return EXIT_SUCCESS;
 }
 
-static int run_json_encode_unit_tests_h(void) {
+/**
+ * Encodes a boolean node without a value, which must fail.
+ *
+ * @return int
+ *   EXIT_SUCCESS if the check passes, otherwise EXIT_FAILURE.
+ */
+static int run_json_encode_boolean_without_value(void) {
   // Create a boolean node without a value: json_create() takes any value
   // pointer, so json_create(JSON_BOOLEAN, NULL) is a node whose value is
   // missing.
@@ -395,7 +454,13 @@ static int run_json_encode_unit_tests_h(void) {
   return EXIT_SUCCESS;
 }
 
-static int run_json_encode_unit_tests_i(void) {
+/**
+ * Encodes a boolean whose value is 2, which reads as true.
+ *
+ * @return int
+ *   EXIT_SUCCESS if the check passes, otherwise EXIT_FAILURE.
+ */
+static int run_json_encode_boolean_of_two(void) {
   // Create the following JSON array:
   // [
   //   true
@@ -431,7 +496,13 @@ static int run_json_encode_unit_tests_i(void) {
   return result;
 }
 
-static int run_json_encode_unit_tests_j(void) {
+/**
+ * Encodes an empty array, [].
+ *
+ * @return int
+ *   EXIT_SUCCESS if the check passes, otherwise EXIT_FAILURE.
+ */
+static int run_json_encode_empty_array(void) {
   // Create the following JSON array: [].
   // An array with no elements: its value is NULL.
   struct json *container = json_array();
@@ -455,7 +526,13 @@ static int run_json_encode_unit_tests_j(void) {
   return result;
 }
 
-static int run_json_encode_unit_tests_k(void) {
+/**
+ * Encodes an array with true and false.
+ *
+ * @return int
+ *   EXIT_SUCCESS if the check passes, otherwise EXIT_FAILURE.
+ */
+static int run_json_encode_both_booleans(void) {
   // Create the following JSON array:
   // [
   //   true,
@@ -499,7 +576,13 @@ static int run_json_encode_unit_tests_k(void) {
   return result;
 }
 
-static int run_json_encode_unit_tests_l(void) {
+/**
+ * Encodes an object whose member is an empty array.
+ *
+ * @return int
+ *   EXIT_SUCCESS if the check passes, otherwise EXIT_FAILURE.
+ */
+static int run_json_encode_empty_array_member(void) {
   // Create the following JSON object:
   // {
   //   "a": []
@@ -572,7 +655,13 @@ static int run_json_encode_rejects_non_finite_row(const double value, const char
   return EXIT_SUCCESS;
 }
 
-static int run_json_encode_unit_tests_m(void) {
+/**
+ * Encodes NaN and the two infinities, which must fail.
+ *
+ * @return int
+ *   EXIT_SUCCESS if the check passes, otherwise EXIT_FAILURE.
+ */
+static int run_json_encode_non_finite_numbers(void) {
   // JSON has no NaN or infinity (RFC 8259, section 6): an object holding one
   // fails to encode, instead of writing the bare words nan, inf and -inf that
   // json_decode cannot read back.
@@ -598,7 +687,13 @@ static int run_json_encode_unit_tests_m(void) {
   return EXIT_SUCCESS;
 }
 
-static int run_json_encode_unit_tests_n(void) {
+/**
+ * Encodes an array with a NaN after a number, which must fail.
+ *
+ * @return int
+ *   EXIT_SUCCESS if the check passes, otherwise EXIT_FAILURE.
+ */
+static int run_json_encode_non_finite_array_element(void) {
   // Create the following JSON array:
   // [
   //   1,
@@ -690,7 +785,13 @@ static int run_json_encode_rejects_valueless_member_row(const enum json_type val
   return EXIT_SUCCESS;
 }
 
-static int run_json_encode_unit_tests_o(void) {
+/**
+ * Encodes a string and a number without a value, which must fail.
+ *
+ * @return int
+ *   EXIT_SUCCESS if the check passes, otherwise EXIT_FAILURE.
+ */
+static int run_json_encode_members_without_value(void) {
   // A string or number node without a value encodes as nothing, and the
   // encode still succeeds: json_encode() returns invalid JSON such as
   // {"w":}, which json_decode cannot read back. The encode must refuse it:
@@ -715,7 +816,13 @@ static int run_json_encode_unit_tests_o(void) {
   return EXIT_SUCCESS;
 }
 
-static int run_json_encode_unit_tests_q(void) {
+/**
+ * Encodes an array whose last element has no value, which must fail.
+ *
+ * @return int
+ *   EXIT_SUCCESS if the check passes, otherwise EXIT_FAILURE.
+ */
+static int run_json_encode_array_element_without_value(void) {
   // Create the following JSON array:
   // [
   //   1,
@@ -761,7 +868,13 @@ static int run_json_encode_unit_tests_q(void) {
   return EXIT_SUCCESS;
 }
 
-static int run_json_encode_unit_tests_r(void) {
+/**
+ * Encodes an object whose string and number both hold a value.
+ *
+ * @return int
+ *   EXIT_SUCCESS if the check passes, otherwise EXIT_FAILURE.
+ */
+static int run_json_encode_members_with_values(void) {
   // Create the following JSON object:
   // {
   //   "s": "a",
@@ -807,7 +920,13 @@ static int run_json_encode_unit_tests_r(void) {
   return result;
 }
 
-static int run_json_encode_unit_tests_s(void) {
+/**
+ * Encodes arrays that hold an empty object before other elements.
+ *
+ * @return int
+ *   EXIT_SUCCESS if the check passes, otherwise EXIT_FAILURE.
+ */
+static int run_json_encode_empty_object_round_trips(void) {
   // Check that an empty object before a sibling encodes correctly: each
   // document below holds an empty object as an element of an array, which
   // the decode reads since #25; decoding the document and encoding it back
@@ -866,7 +985,13 @@ static int run_json_encode_unit_tests_s(void) {
   return EXIT_SUCCESS;
 }
 
-static int run_json_encode_unit_tests_t(void) {
+/**
+ * Encodes an array built with an empty object and then a number.
+ *
+ * @return int
+ *   EXIT_SUCCESS if the check passes, otherwise EXIT_FAILURE.
+ */
+static int run_json_encode_empty_object_before_number(void) {
   // Create the following JSON array:
   // [
   //   {},
@@ -914,7 +1039,13 @@ static int run_json_encode_unit_tests_t(void) {
   return result;
 }
 
-static int run_json_encode_unit_tests_u(void) {
+/**
+ * Encodes an object whose first member has no value, which must fail.
+ *
+ * @return int
+ *   EXIT_SUCCESS if the check passes, otherwise EXIT_FAILURE.
+ */
+static int run_json_encode_first_member_without_value(void) {
   // Create the following JSON object:
   // {
   //   "a": <no value>,
@@ -958,7 +1089,13 @@ static int run_json_encode_unit_tests_u(void) {
   return EXIT_SUCCESS;
 }
 
-static int run_json_encode_unit_tests_v(void) {
+/**
+ * Encodes an object whose last member has no value, which must fail.
+ *
+ * @return int
+ *   EXIT_SUCCESS if the check passes, otherwise EXIT_FAILURE.
+ */
+static int run_json_encode_last_member_without_value(void) {
   // Create the following JSON object:
   // {
   //   "b": 1,
@@ -1002,7 +1139,13 @@ static int run_json_encode_unit_tests_v(void) {
   return EXIT_SUCCESS;
 }
 
-static int run_json_encode_unit_tests_w(void) {
+/**
+ * Encodes an object with a node that has no key, which must fail.
+ *
+ * @return int
+ *   EXIT_SUCCESS if the check passes, otherwise EXIT_FAILURE.
+ */
+static int run_json_encode_member_without_key(void) {
   // Create the following JSON object:
   // {
   //   "b": 1,
@@ -1050,25 +1193,25 @@ static int run_json_encode_unit_tests_w(void) {
 /**
  * Runs the encode checks of the built documents: a nested object, an empty
  * object, an object with an empty object property, an array of arrays, and
- * a flat object (the checks a to e).
+ * a flat object.
  *
  * @return int
  *   EXIT_SUCCESS if every check of the group passes, otherwise EXIT_FAILURE.
  */
 static int run_json_encode_built_document_checks(void) {
-  if (run_json_encode_unit_tests_a() == EXIT_FAILURE) {
+  if (run_json_encode_object_under_a_key() == EXIT_FAILURE) {
     return EXIT_FAILURE;
   }
-  if (run_json_encode_unit_tests_b() == EXIT_FAILURE) {
+  if (run_json_encode_empty_object() == EXIT_FAILURE) {
     return EXIT_FAILURE;
   }
-  if (run_json_encode_unit_tests_c() == EXIT_FAILURE) {
+  if (run_json_encode_empty_object_member() == EXIT_FAILURE) {
     return EXIT_FAILURE;
   }
-  if (run_json_encode_unit_tests_d() == EXIT_FAILURE) {
+  if (run_json_encode_nested_arrays() == EXIT_FAILURE) {
     return EXIT_FAILURE;
   }
-  if (run_json_encode_unit_tests_e() == EXIT_FAILURE) {
+  if (run_json_encode_object_members() == EXIT_FAILURE) {
     return EXIT_FAILURE;
   }
   return EXIT_SUCCESS;
@@ -1076,17 +1219,16 @@ static int run_json_encode_built_document_checks(void) {
 
 /**
  * Runs the encode checks of the number tables: the pinned text of two
- * non-integer numbers, and the encode/decode round trip of five doubles
- * (the checks f and g).
+ * non-integer numbers, and the encode/decode round trip of five doubles.
  *
  * @return int
  *   EXIT_SUCCESS if every check of the group passes, otherwise EXIT_FAILURE.
  */
 static int run_json_encode_number_checks(void) {
-  if (run_json_encode_unit_tests_f() == EXIT_FAILURE) {
+  if (run_json_encode_non_integer_numbers() == EXIT_FAILURE) {
     return EXIT_FAILURE;
   }
-  if (run_json_encode_unit_tests_g() == EXIT_FAILURE) {
+  if (run_json_encode_number_round_trips() == EXIT_FAILURE) {
     return EXIT_FAILURE;
   }
   return EXIT_SUCCESS;
@@ -1095,25 +1237,25 @@ static int run_json_encode_number_checks(void) {
 /**
  * Runs the encode checks of the booleans and the empty containers: a
  * boolean without a value, the booleans true and false, the empty array,
- * and the empty array as a member's value (the checks h to l).
+ * and the empty array as a member's value.
  *
  * @return int
  *   EXIT_SUCCESS if every check of the group passes, otherwise EXIT_FAILURE.
  */
 static int run_json_encode_boolean_and_container_checks(void) {
-  if (run_json_encode_unit_tests_h() == EXIT_FAILURE) {
+  if (run_json_encode_boolean_without_value() == EXIT_FAILURE) {
     return EXIT_FAILURE;
   }
-  if (run_json_encode_unit_tests_i() == EXIT_FAILURE) {
+  if (run_json_encode_boolean_of_two() == EXIT_FAILURE) {
     return EXIT_FAILURE;
   }
-  if (run_json_encode_unit_tests_j() == EXIT_FAILURE) {
+  if (run_json_encode_empty_array() == EXIT_FAILURE) {
     return EXIT_FAILURE;
   }
-  if (run_json_encode_unit_tests_k() == EXIT_FAILURE) {
+  if (run_json_encode_both_booleans() == EXIT_FAILURE) {
     return EXIT_FAILURE;
   }
-  if (run_json_encode_unit_tests_l() == EXIT_FAILURE) {
+  if (run_json_encode_empty_array_member() == EXIT_FAILURE) {
     return EXIT_FAILURE;
   }
   return EXIT_SUCCESS;
@@ -1121,17 +1263,16 @@ static int run_json_encode_boolean_and_container_checks(void) {
 
 /**
  * Runs the encode checks of the non-finite numbers: NaN and the two
- * infinities fail the encode on their own and as members of an array (the
- * checks m and n).
+ * infinities fail the encode on their own and as members of an array.
  *
  * @return int
  *   EXIT_SUCCESS if every check of the group passes, otherwise EXIT_FAILURE.
  */
 static int run_json_encode_non_finite_checks(void) {
-  if (run_json_encode_unit_tests_m() == EXIT_FAILURE) {
+  if (run_json_encode_non_finite_numbers() == EXIT_FAILURE) {
     return EXIT_FAILURE;
   }
-  if (run_json_encode_unit_tests_n() == EXIT_FAILURE) {
+  if (run_json_encode_non_finite_array_element() == EXIT_FAILURE) {
     return EXIT_FAILURE;
   }
   return EXIT_SUCCESS;
@@ -1140,16 +1281,16 @@ static int run_json_encode_non_finite_checks(void) {
 /**
  * Runs the encode checks of the members without a value: a string or
  * number node without a value as a member, and the same node as an element
- * of an array (the checks o and q).
+ * of an array.
  *
  * @return int
  *   EXIT_SUCCESS if every check of the group passes, otherwise EXIT_FAILURE.
  */
 static int run_json_encode_valueless_member_checks(void) {
-  if (run_json_encode_unit_tests_o() == EXIT_FAILURE) {
+  if (run_json_encode_members_without_value() == EXIT_FAILURE) {
     return EXIT_FAILURE;
   }
-  if (run_json_encode_unit_tests_q() == EXIT_FAILURE) {
+  if (run_json_encode_array_element_without_value() == EXIT_FAILURE) {
     return EXIT_FAILURE;
   }
   return EXIT_SUCCESS;
@@ -1157,13 +1298,13 @@ static int run_json_encode_valueless_member_checks(void) {
 
 /**
  * Runs the encode check of the members that hold values: a string and a
- * number with their values keep encoding exactly as before (the check r).
+ * number with their values keep encoding exactly as before.
  *
  * @return int
  *   EXIT_SUCCESS if the check of the group passes, otherwise EXIT_FAILURE.
  */
 static int run_json_encode_value_holding_member_checks(void) {
-  if (run_json_encode_unit_tests_r() == EXIT_FAILURE) {
+  if (run_json_encode_members_with_values() == EXIT_FAILURE) {
     return EXIT_FAILURE;
   }
   return EXIT_SUCCESS;
@@ -1171,17 +1312,16 @@ static int run_json_encode_value_holding_member_checks(void) {
 
 /**
  * Runs the encode checks of the empty object before a sibling: the decoded
- * documents that hold one, and the same array built with the builders (the
- * checks s and t).
+ * documents that hold one, and the same array built with the builders.
  *
  * @return int
  *   EXIT_SUCCESS if every check of the group passes, otherwise EXIT_FAILURE.
  */
 static int run_json_encode_empty_object_before_sibling_checks(void) {
-  if (run_json_encode_unit_tests_s() == EXIT_FAILURE) {
+  if (run_json_encode_empty_object_round_trips() == EXIT_FAILURE) {
     return EXIT_FAILURE;
   }
-  if (run_json_encode_unit_tests_t() == EXIT_FAILURE) {
+  if (run_json_encode_empty_object_before_number() == EXIT_FAILURE) {
     return EXIT_FAILURE;
   }
   return EXIT_SUCCESS;
@@ -1190,27 +1330,25 @@ static int run_json_encode_empty_object_before_sibling_checks(void) {
 /**
  * Runs the encode checks of the members without a value or a key: the
  * member without a value first and last in the object, and the node without
- * a key (the checks u, v and w).
+ * a key.
  *
  * @return int
  *   EXIT_SUCCESS if every check of the group passes, otherwise EXIT_FAILURE.
  */
 static int run_json_encode_valueless_or_keyless_member_checks(void) {
-  if (run_json_encode_unit_tests_u() == EXIT_FAILURE) {
+  if (run_json_encode_first_member_without_value() == EXIT_FAILURE) {
     return EXIT_FAILURE;
   }
-  if (run_json_encode_unit_tests_v() == EXIT_FAILURE) {
+  if (run_json_encode_last_member_without_value() == EXIT_FAILURE) {
     return EXIT_FAILURE;
   }
-  if (run_json_encode_unit_tests_w() == EXIT_FAILURE) {
+  if (run_json_encode_member_without_key() == EXIT_FAILURE) {
     return EXIT_FAILURE;
   }
   return EXIT_SUCCESS;
 }
 
-/**
- * {@inheritdoc}
- */
+/** {@inheritdoc} */
 int run_json_encode_unit_tests(void) {
   if (run_json_encode_built_document_checks() == EXIT_FAILURE) {
     return EXIT_FAILURE;

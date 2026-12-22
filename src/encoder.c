@@ -3,45 +3,17 @@
 #include "encoder.h"
 
 /**
- * {@inheritdoc}
+ * Encodes a JSON string value.
+ *
+ * @param struct json *json_object
+ *   The JSON object to encode.
+ * @param struct string_tokenizer *tokenizer
+ *   The string tokenizer instance.
+ *
+ * @return int
+ *   Returns 1 when the encoding succeeded; otherwise, 0.
  */
-int _encode_json(struct json *json_object, struct string_tokenizer *tokenizer) {
-  if (json_object == NULL || tokenizer == NULL) {
-    return 0;
-  }
-  // Encodes the object based on the different types of JSON values.
-  // Check for object token.
-  if (json_object->type == JSON_OBJECT) {
-    return _encode_json_object(json_object, tokenizer);
-  }
-  // Check for array token.
-  if (json_object->type == JSON_ARRAY) {
-    return _encode_json_array(json_object, tokenizer);
-  }
-  // Check for string double-quote token.
-  if (json_object->type == JSON_STRING) {
-    return _encode_json_string(json_object, tokenizer);
-  }
-  // Check for number token.
-  if (json_object->type == JSON_NUMBER) {
-    return _encode_json_number(json_object, tokenizer);
-  }
-  // Check for boolean tokens(true or false).
-  if (json_object->type == JSON_BOOLEAN) {
-    return _encode_json_boolean(json_object, tokenizer);
-  }
-  // Check for null token.
-  if (json_object->type == JSON_NULL) {
-    return _encode_json_null(json_object, tokenizer);
-  }
-  // Invalid JSON token.
-  return 0;
-}
-
-/**
- * {@inheritdoc}
- */
-int _encode_json_string(struct json *json_object, struct string_tokenizer *tokenizer) {
+static int encode_string(struct json *json_object, struct string_tokenizer *tokenizer) {
   if (json_object->type != JSON_STRING) {
     return 0;
   }
@@ -61,9 +33,17 @@ int _encode_json_string(struct json *json_object, struct string_tokenizer *token
 }
 
 /**
- * {@inheritdoc}
+ * Encodes a JSON number value.
+ *
+ * @param struct json *json_object
+ *   The JSON object to encode.
+ * @param struct string_tokenizer *tokenizer
+ *   The string tokenizer instance.
+ *
+ * @return int
+ *   Returns 1 when the encoding succeeded; otherwise, 0.
  */
-int _encode_json_number(struct json *json_object, struct string_tokenizer *tokenizer) {
+static int encode_number(struct json *json_object, struct string_tokenizer *tokenizer) {
   if (json_object->type != JSON_NUMBER) {
     return 0;
   }
@@ -88,9 +68,17 @@ int _encode_json_number(struct json *json_object, struct string_tokenizer *token
 }
 
 /**
- * {@inheritdoc}
+ * Encodes a JSON boolean value.
+ *
+ * @param struct json *json_object
+ *   The JSON object to encode.
+ * @param struct string_tokenizer *tokenizer
+ *   The string tokenizer instance.
+ *
+ * @return int
+ *   Returns 1 when the encoding succeeded; otherwise, 0.
  */
-int _encode_json_boolean(struct json *json_object, struct string_tokenizer *tokenizer) {
+static int encode_boolean(struct json *json_object, struct string_tokenizer *tokenizer) {
   if (json_object->type != JSON_BOOLEAN) {
     return 0;
   }
@@ -115,9 +103,17 @@ int _encode_json_boolean(struct json *json_object, struct string_tokenizer *toke
 }
 
 /**
- * {@inheritdoc}
+ * Encodes a JSON null value.
+ *
+ * @param struct json *json_object
+ *   The JSON object to encode.
+ * @param struct string_tokenizer *tokenizer
+ *   The string tokenizer instance.
+ *
+ * @return int
+ *   Returns 1 when the encoding succeeded; otherwise, 0.
  */
-int _encode_json_null(struct json *json_object, struct string_tokenizer *tokenizer) {
+static int encode_null(struct json *json_object, struct string_tokenizer *tokenizer) {
   if (json_object->type != JSON_NULL) {
     return 0;
   }
@@ -131,9 +127,17 @@ int _encode_json_null(struct json *json_object, struct string_tokenizer *tokeniz
 }
 
 /**
- * {@inheritdoc}
+ * Encodes a JSON array value.
+ *
+ * @param struct json *json_object
+ *   The JSON object to encode.
+ * @param struct string_tokenizer *tokenizer
+ *   The string tokenizer instance.
+ *
+ * @return int
+ *   Returns 1 when the encoding succeeded; otherwise, 0.
  */
-int _encode_json_array(struct json *json_object, struct string_tokenizer *tokenizer) {
+static int encode_array(struct json *json_object, struct string_tokenizer *tokenizer) {
   if (json_object->type != JSON_ARRAY) {
     return 0;
   }
@@ -147,7 +151,7 @@ int _encode_json_array(struct json *json_object, struct string_tokenizer *tokeni
   struct json *current = json_object->value;
   while (current != NULL) {
     // Append the value.
-    if (_encode_json(current, tokenizer) == 0) {
+    if (json_encode_value(current, tokenizer) == 0) {
       return 0;
     }
     // Append comma(if there is a next sibling).
@@ -166,9 +170,17 @@ int _encode_json_array(struct json *json_object, struct string_tokenizer *tokeni
 }
 
 /**
- * {@inheritdoc}
+ * Encodes a JSON object value.
+ *
+ * @param struct json *json_object
+ *   The JSON object to encode.
+ * @param struct string_tokenizer *tokenizer
+ *   The string tokenizer instance.
+ *
+ * @return int
+ *   Returns 1 when the encoding succeeded; otherwise, 0.
  */
-int _encode_json_object(struct json *json_object, struct string_tokenizer *tokenizer) {
+static int encode_object(struct json *json_object, struct string_tokenizer *tokenizer) {
   // Ensure the input JSON object is of type JSON_OBJECT.
   if (json_object->type != JSON_OBJECT) {
     return 0;
@@ -215,7 +227,7 @@ int _encode_json_object(struct json *json_object, struct string_tokenizer *token
       return 0;
     }
     // Append the encoded value.
-    if (_encode_json(current->value, tokenizer) == 0) {
+    if (json_encode_value(current->value, tokenizer) == 0) {
       return 0;
     }
     // Append a comma ',' if there is a next sibling element.
@@ -231,4 +243,38 @@ int _encode_json_object(struct json *json_object, struct string_tokenizer *token
   }
   // JSON object encoding completed successfully.
   return 1;
+}
+
+/** {@inheritdoc} */
+int json_encode_value(struct json *json_object, struct string_tokenizer *tokenizer) {
+  if (json_object == NULL || tokenizer == NULL) {
+    return 0;
+  }
+  // Encodes the object based on the different types of JSON values.
+  // Check for object token.
+  if (json_object->type == JSON_OBJECT) {
+    return encode_object(json_object, tokenizer);
+  }
+  // Check for array token.
+  if (json_object->type == JSON_ARRAY) {
+    return encode_array(json_object, tokenizer);
+  }
+  // Check for string double-quote token.
+  if (json_object->type == JSON_STRING) {
+    return encode_string(json_object, tokenizer);
+  }
+  // Check for number token.
+  if (json_object->type == JSON_NUMBER) {
+    return encode_number(json_object, tokenizer);
+  }
+  // Check for boolean tokens(true or false).
+  if (json_object->type == JSON_BOOLEAN) {
+    return encode_boolean(json_object, tokenizer);
+  }
+  // Check for null token.
+  if (json_object->type == JSON_NULL) {
+    return encode_null(json_object, tokenizer);
+  }
+  // Invalid JSON token.
+  return 0;
 }

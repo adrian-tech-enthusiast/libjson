@@ -164,9 +164,7 @@ static int check_json_open_of_a_missing_file(void) {
   return EXIT_SUCCESS;
 }
 
-/**
- * {@inheritdoc}
- */
+/** {@inheritdoc} */
 int run_json_open_unit_tests(void) {
   if (check_json_open_of_a_valid_file() == EXIT_FAILURE) {
     return EXIT_FAILURE;

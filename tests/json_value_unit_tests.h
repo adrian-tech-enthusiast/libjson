@@ -20,4 +20,4 @@
  */
 int run_json_value_unit_tests(void);
 
-#endif
+#endif // JSON_VALUE_UNIT_TESTS_H

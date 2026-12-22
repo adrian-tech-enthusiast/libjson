@@ -21,4 +21,4 @@
  */
 int run_json_builder_unit_tests(void);
 
-#endif
+#endif // JSON_BUILDER_UNIT_TESTS_H

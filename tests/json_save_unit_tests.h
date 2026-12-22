@@ -19,4 +19,4 @@
  */
 int run_json_save_unit_tests(void);
 
-#endif
+#endif // JSON_SAVE_UNIT_TESTS_H

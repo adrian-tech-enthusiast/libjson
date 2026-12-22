@@ -25,7 +25,7 @@ struct json {
    *
    * Allow you to walk array/object chains.
    *
-   * @var struct json* next.
+   * @var struct json *next.
    */
   struct json *next;
 
@@ -34,7 +34,7 @@ struct json {
    *
    * Allow you to walk array/object chains.
    *
-   * @var struct json* prev.
+   * @var struct json *prev.
    */
   struct json *prev;
 
@@ -43,31 +43,31 @@ struct json {
    *
    * @see enum json_type.
    *
-   * @var struct json* type.
+   * @var enum json_type type.
    */
   enum json_type type;
 
   /**
    * The key for the current entry/node.
    *
-   * @var char* key.
+   * @var char *key.
    */
   char *key;
 
   /**
    * The value for the current entry/node.
    *
-   * @var char* value.
+   * @var void *value.
    */
   void *value;
 };
 
-/*
+/**
  * Create a new JSON object instance.
  *
  * @param enum json_type type
  *   The Supported JSON Data Type.
- * @param void* value
+ * @param void *value
  *   The pointer value.
  *
  * @return struct json*
@@ -84,7 +84,7 @@ struct json *json_create(enum json_type type, void *value);
  * is NULL, instead of a tree that drops the text after the value; an input
  * that holds no value, empty or whitespace only, also returns NULL.
  *
- * @param const char* json
+ * @param const char *json_string
  *   The json string being decoded.
  *
  * @return struct json*
@@ -99,7 +99,7 @@ struct json *json_decode(const char *json_string);
  * an infinite number fails to encode, and the return is NULL, instead of text
  * json_decode cannot read back.
  *
- * @param struct json* object
+ * @param struct json *object
  *   The JSON object being encoded.
  *
  * @return char*
@@ -119,7 +119,7 @@ char *json_encode(struct json *object);
  * destroying the container frees the child, so the caller must not
  * destroy it again.
  *
- * @param struct json* object
+ * @param struct json *object
  *   The JSON object to be cleaned.
  */
 void json_destroy(struct json *object);
@@ -129,7 +129,7 @@ void json_destroy(struct json *object);
  *
  * This function deallocates memory used by an array of JSON objects and their contents.
  *
- * @param struct json** items
+ * @param struct json **items
  *   An array of pointers to JSON objects to be destroyed.
  * @param int size
  *   The number of JSON objects in the array.
@@ -139,7 +139,7 @@ void json_destroy_multiple(struct json **items, int size);
 /**
  * Reads the given JSON file path and decodes its contents.
  *
- * @param const char* filepath
+ * @param const char *filepath
  *   The filepath with the JSON content.
  *
  * @return struct json*
@@ -150,9 +150,9 @@ struct json *json_open(const char *filepath);
 /**
  * Saves the given JSON object to the given file path.
  *
- * @param struct json* json_object
+ * @param struct json *json_object
  *   The JSON object to save.
- * @param const char* filepath
+ * @param const char *filepath
  *   The filepath with the JSON content.
  *
  * @return int
@@ -168,9 +168,9 @@ int json_save(struct json *json_object, const char *filepath);
  * chain of its members: the search looks for each segment in that chain, so
  * both behave like a decoded object.
  *
- * @param struct json* object
+ * @param struct json *object
  *   The JSON object to search.
- * @param const char* path
+ * @param const char *path
  *   The path to find the node.
  * @param const char delimiter
  *   The path delimiter.
@@ -188,7 +188,7 @@ struct json *json_find_node(struct json *object, const char *path, const char de
  * nothing. On any other node, the object member whose key is the index's
  * digits is found.
  *
- * @param struct json* object
+ * @param struct json *object
  *   The JSON object or array to search.
  * @param const int index
  *   The index to search.
@@ -306,7 +306,7 @@ void *json_get_number_string(struct json *json_object, const char *path);
 /**
  * Create a JSON string instance.
  *
- * @param const char* string
+ * @param const char *string
  *   The object string value.
  *
  * @return struct json*
@@ -362,7 +362,7 @@ struct json *json_bool(const int bool_value);
 struct json *json_null(void);
 
 /**
- * Create a empty JSON object instance.
+ * Create an empty JSON object instance.
  *
  * @return struct json*
  *   Returns the JSON object instance; otherwise, NULL.
@@ -372,10 +372,10 @@ struct json *json_empty_object(void);
 /**
  * Create a JSON object instance.
  *
- * @param const char* key
+ * @param const char *key
  *   The object key.
- * @param void* value
- *   The object key.
+ * @param void *value
+ *   The object value.
  *
  * @return struct json*
  *   Returns the JSON object instance; otherwise, NULL.
@@ -385,9 +385,9 @@ struct json *json_object(const char *key, void *value);
 /**
  * Create a JSON string object instance.
  *
- * @param const char* key
+ * @param const char *key
  *   The object key.
- * @param const char* string
+ * @param const char *string
  *   The object string value.
  *
  * @return struct json*
@@ -398,7 +398,7 @@ struct json *json_object_string(const char *key, const char *string);
 /**
  * Create a JSON number object instance.
  *
- * @param const char* key
+ * @param const char *key
  *   The object key.
  * @param const double number
  *   The object number value.
@@ -413,7 +413,7 @@ struct json *json_object_number(const char *key, const double number);
  *
  * This function creates a JSON object that represents a key-value pair where the value is a number string.
  *
- * @param const char* key
+ * @param const char *key
  *   The key for the JSON object.
  * @param const double number
  *   The numeric value for the JSON object.
@@ -432,15 +432,12 @@ struct json *json_object_number_string(const char *key, const double number);
 struct json *json_array(void);
 
 /**
- * Add the the given child JSON element onto the container JSON.
+ * Add the given child JSON element to the container JSON.
  *
- * @param struct json* container
- *   The container JSON intance.
- * @param struct json* child
- *   The child JSON intance.
- *
- * @return struct json*
- *   Returns the JSON object instance; otherwise, NULL.
+ * @param struct json *container
+ *   The container JSON instance.
+ * @param struct json *child
+ *   The child JSON instance.
  */
 void json_push(struct json *container, struct json *child);
 
@@ -449,9 +446,9 @@ void json_push(struct json *container, struct json *child);
  *
  * This function adds an array of JSON objects as children to a specified container JSON object.
  *
- * @param struct json* container
+ * @param struct json *container
  *   The container JSON object to which the items will be added.
- * @param struct json** items
+ * @param struct json **items
  *   An array of pointers to JSON objects to be added.
  * @param int size
  *   The number of JSON objects in the array.
@@ -461,4 +458,4 @@ void json_push(struct json *container, struct json *child);
  */
 int json_push_multiple(struct json *container, struct json **items, int size);
 
-#endif /* JSON_H */
+#endif // JSON_H

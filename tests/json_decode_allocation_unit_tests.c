@@ -57,9 +57,7 @@ static int check_json_decode_allocation_failures(void) {
   return EXIT_SUCCESS;
 }
 
-/**
- * {@inheritdoc}
- */
+/** {@inheritdoc} */
 int run_json_decode_allocation_unit_tests(void) {
   if (check_json_decode_allocation_failures() == EXIT_FAILURE) {
     return EXIT_FAILURE;
