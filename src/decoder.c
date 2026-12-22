@@ -6,7 +6,7 @@
 /**
  * {@inheritdoc}
  */
-struct json *_decode_json(struct StringTokenizer *tokenizer) {
+struct json *_decode_json(struct string_tokenizer *tokenizer) {
   // Get the current token in the tokenizer.
   const char token = st_current_token(tokenizer);
   // Decodes the token based on the different types of JSON values.
@@ -42,14 +42,14 @@ struct json *_decode_json(struct StringTokenizer *tokenizer) {
 /**
  * {@inheritdoc}
  */
-struct json *_decode_json_string(struct StringTokenizer *tokenizer) {
+struct json *_decode_json_string(struct string_tokenizer *tokenizer) {
   // Get the substring between the double quotes.
   char *value = st_sub_string(tokenizer, '\"', '\"');
   if (value == NULL) {
     return NULL;
   }
   // Init the JSON object instance.
-  struct json *json_object = json_create(JSON_string, value);
+  struct json *json_object = json_create(JSON_STRING, value);
   if (json_object == NULL) {
     free(value);
   }
@@ -60,7 +60,7 @@ struct json *_decode_json_string(struct StringTokenizer *tokenizer) {
 /**
  * {@inheritdoc}
  */
-struct json *_decode_json_boolean(struct StringTokenizer *tokenizer) {
+struct json *_decode_json_boolean(struct string_tokenizer *tokenizer) {
   // Get the current token in the tokenizer.
   const char token = st_current_token(tokenizer);
   // Declare the bool value as int.
@@ -81,7 +81,7 @@ struct json *_decode_json_boolean(struct StringTokenizer *tokenizer) {
     return NULL;
   }
   // Init the JSON object instance.
-  struct json *json_object = json_create(JSON_boolean, value);
+  struct json *json_object = json_create(JSON_BOOLEAN, value);
   if (json_object == NULL) {
     free(value);
   }
@@ -92,14 +92,14 @@ struct json *_decode_json_boolean(struct StringTokenizer *tokenizer) {
 /**
  * {@inheritdoc}
  */
-struct json *_decode_json_null(struct StringTokenizer *tokenizer) {
+struct json *_decode_json_null(struct string_tokenizer *tokenizer) {
   // Search for the null string.
   if (st_starts_with(tokenizer, "null") == 0) {
     // Not a null token.
     return NULL;
   }
   // NULL decoding completed.
-  return json_create(JSON_null, NULL);
+  return json_create(JSON_NULL, NULL);
 }
 
 /**
@@ -180,7 +180,7 @@ static int is_json_number(const char *text) {
 /**
  * {@inheritdoc}
  */
-struct json *_decode_json_number(struct StringTokenizer *tokenizer) {
+struct json *_decode_json_number(struct string_tokenizer *tokenizer) {
   // Extract the run of numeric characters at the current position.
   char *numbers = st_extract_numbers(tokenizer);
   if (numbers == NULL) {
@@ -223,7 +223,7 @@ struct json *_decode_json_number(struct StringTokenizer *tokenizer) {
   // Free the memory used for the string numbers.
   free(numbers);
   // Init the JSON object instance.
-  struct json *json_object = json_create(JSON_number, value);
+  struct json *json_object = json_create(JSON_NUMBER, value);
   if (json_object == NULL) {
     free(value);
   }
@@ -234,7 +234,7 @@ struct json *_decode_json_number(struct StringTokenizer *tokenizer) {
 /**
  * {@inheritdoc}
  */
-struct json *_decode_json_array(struct StringTokenizer *tokenizer) {
+struct json *_decode_json_array(struct string_tokenizer *tokenizer) {
   // Get the current token in the tokenizer.
   char token = st_current_token(tokenizer);
   // Check the start of the array.
@@ -271,7 +271,7 @@ struct json *_decode_json_array(struct StringTokenizer *tokenizer) {
     // member carries a key: json_create sets every node's key to NULL,
     // and only _decode_json_object assigns one.
     if (current->key != NULL) {
-      struct json *object_element = json_create(JSON_object, current);
+      struct json *object_element = json_create(JSON_OBJECT, current);
       if (object_element == NULL) {
         // Free the element just decoded and the elements decoded so far.
         json_destroy(current);
@@ -299,7 +299,7 @@ struct json *_decode_json_array(struct StringTokenizer *tokenizer) {
     return NULL;
   }
   // Create the array instance.
-  struct json *decoded_array = json_create(JSON_array, head);
+  struct json *decoded_array = json_create(JSON_ARRAY, head);
   if (decoded_array == NULL) {
     // The failed step frees everything allocated so far: json_destroy frees
     // the elements with their subtrees; freeing the first element alone
@@ -320,13 +320,13 @@ struct json *_decode_json_array(struct StringTokenizer *tokenizer) {
  * or the value fails to decode; the failed step frees the member's own key
  * and value, and the caller frees the members decoded before this one.
  *
- * @param struct StringTokenizer* tokenizer
+ * @param struct string_tokenizer* tokenizer
  *   The string tokenizer instance, positioned at the start of the member.
  *
  * @return struct json*
  *   Returns the decoded member node; otherwise, NULL.
  */
-static struct json *decode_object_member(struct StringTokenizer *tokenizer) {
+static struct json *decode_object_member(struct string_tokenizer *tokenizer) {
   // Extract the object key.
   char *key = st_sub_string(tokenizer, '\"', '\"');
   if (key == NULL) {
@@ -353,7 +353,7 @@ static struct json *decode_object_member(struct StringTokenizer *tokenizer) {
     return NULL;
   }
   // Create the object instance.
-  struct json *member = json_create(JSON_object, value);
+  struct json *member = json_create(JSON_OBJECT, value);
   if (member == NULL) {
     // The failed step frees everything allocated so far: the key of this
     // member and the value just decoded with its subtree must not leak.
@@ -371,7 +371,7 @@ static struct json *decode_object_member(struct StringTokenizer *tokenizer) {
 /**
  * {@inheritdoc}
  */
-struct json *_decode_json_object(struct StringTokenizer *tokenizer) {
+struct json *_decode_json_object(struct string_tokenizer *tokenizer) {
   // Get the current token in the tokenizer.
   char token = st_current_token(tokenizer);
   // Check the start of the object.

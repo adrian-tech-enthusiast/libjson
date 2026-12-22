@@ -8,7 +8,7 @@
 /**
  * {@inheritdoc}
  */
-struct json *json_create(enum JSONDataType type, void *value) {
+struct json *json_create(enum json_type type, void *value) {
   // Allocate JSON object memory.
   size_t size = sizeof(struct json);
   struct json *json_object = (struct json *)malloc(size);
@@ -53,7 +53,7 @@ void json_destroy(struct json *object) {
       // chain, so destroy the subtree recursively; freeing the first node
       // alone would leak every node below it. This recursion follows the
       // nesting depth, which stays small; the sibling walk is the loop.
-      if (current->type == JSON_object || current->type == JSON_array) {
+      if (current->type == JSON_OBJECT || current->type == JSON_ARRAY) {
         json_destroy((struct json *)current->value);
       } else {
         // A string's, a number's or a boolean's value is one heap block,
@@ -110,10 +110,10 @@ static int is_json_whitespace(const char character) {
  * and it stops at the first character that is not whitespace or at the end
  * of the string, where st_current_token() returns the closing NUL.
  *
- * @param struct StringTokenizer *tokenizer
+ * @param struct string_tokenizer *tokenizer
  *   The tokenizer moved past the run of whitespace.
  */
-static void skip_json_whitespace(struct StringTokenizer *tokenizer) {
+static void skip_json_whitespace(struct string_tokenizer *tokenizer) {
   // Get the current token in the tokenizer, the character the scan tests.
   char token = st_current_token(tokenizer);
   while (is_json_whitespace(token) != 0) {
@@ -137,7 +137,7 @@ struct json *json_decode(const char *json_string) {
     return NULL;
   }
   // Init the String Tokenizer instance.
-  struct StringTokenizer *tokenizer = st_create(json_string_copy);
+  struct string_tokenizer *tokenizer = st_create(json_string_copy);
   if (tokenizer == NULL) {
     free(json_string_copy);
     return NULL;
@@ -176,7 +176,7 @@ struct json *json_decode(const char *json_string) {
  */
 char *json_encode(struct json *object) {
   // Init the String Tokenizer instance.
-  struct StringTokenizer *tokenizer = st_create_empty(100);
+  struct string_tokenizer *tokenizer = st_create_empty(100);
   if (tokenizer == NULL) {
     return NULL;
   }

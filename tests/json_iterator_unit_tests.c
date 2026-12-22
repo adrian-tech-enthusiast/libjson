@@ -28,7 +28,7 @@ static int check_string_at_path(struct json *object, const char *path, const cha
     return EXIT_FAILURE;
   }
   // Check that the node is a JSON string.
-  if (node->type != JSON_string || node->value == NULL) {
+  if (node->type != JSON_STRING || node->value == NULL) {
     fprintf(stderr, "The node at '%s' is not a JSON string.\n", path);
     return EXIT_FAILURE;
   }
@@ -66,7 +66,7 @@ static int check_number_at_path(struct json *object, const char *path, double ex
     return EXIT_FAILURE;
   }
   // Check that the node is a JSON number.
-  if (node->type != JSON_number || node->value == NULL) {
+  if (node->type != JSON_NUMBER || node->value == NULL) {
     fprintf(stderr, "The node at '%s' is not a JSON number.\n", path);
     return EXIT_FAILURE;
   }
@@ -132,7 +132,7 @@ static int check_element_at_index(struct json *array, const int index, double ex
     return EXIT_FAILURE;
   }
   // Check that the element is a JSON number.
-  if (node->type != JSON_number || node->value == NULL) {
+  if (node->type != JSON_NUMBER || node->value == NULL) {
     fprintf(stderr, "The element at index %d is not a JSON number.\n", index);
     return EXIT_FAILURE;
   }
@@ -420,7 +420,7 @@ static int check_object_member_by_index(void) {
   }
   // The member at index 0 is the string "x".
   struct json *first_member = json_find_node_by_index(decoded, 0);
-  if (first_member == NULL || first_member->type != JSON_string || first_member->value == NULL) {
+  if (first_member == NULL || first_member->type != JSON_STRING || first_member->value == NULL) {
     fprintf(stderr, "Failed to find the string member at index 0.\n");
     json_destroy(decoded);
     return EXIT_FAILURE;
@@ -433,7 +433,7 @@ static int check_object_member_by_index(void) {
   }
   // The member at index 1 is the number 2.
   struct json *second_member = json_find_node_by_index(decoded, 1);
-  if (second_member == NULL || second_member->type != JSON_number || second_member->value == NULL) {
+  if (second_member == NULL || second_member->type != JSON_NUMBER || second_member->value == NULL) {
     fprintf(stderr, "Failed to find the number member at index 1.\n");
     json_destroy(decoded);
     return EXIT_FAILURE;
@@ -478,7 +478,7 @@ static int check_object_member_by_index(void) {
 static int check_json_get_array(struct json *decoded) {
   // The array member is found with its type.
   struct json *array = json_get_array(decoded, "arr");
-  if (array == NULL || array->type != JSON_array) {
+  if (array == NULL || array->type != JSON_ARRAY) {
     fprintf(stderr, "json_get_array did not find the array member.\n");
     return EXIT_FAILURE;
   }
@@ -518,7 +518,7 @@ static int check_json_get_array(struct json *decoded) {
 static int check_json_get_object(struct json *decoded) {
   // The object member is found with its type.
   struct json *object = json_get_object(decoded, "o");
-  if (object == NULL || object->type != JSON_object) {
+  if (object == NULL || object->type != JSON_OBJECT) {
     fprintf(stderr, "json_get_object did not find the object member.\n");
     return EXIT_FAILURE;
   }

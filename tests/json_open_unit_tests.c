@@ -97,7 +97,7 @@ static int check_json_open_of_a_valid_file(void) {
 
   // The member "name" must hold the string "John".
   struct json *name_node = json_find_node(opened, "name", '.');
-  if (name_node == NULL || name_node->type != JSON_string || name_node->value == NULL) {
+  if (name_node == NULL || name_node->type != JSON_STRING || name_node->value == NULL) {
     fprintf(stderr, "Error: the opened document has no string member 'name'.\n");
     json_destroy(opened);
     remove(valid_file_path);
@@ -113,7 +113,7 @@ static int check_json_open_of_a_valid_file(void) {
 
   // The member "age" must hold the number 30.
   struct json *age_node = json_find_node(opened, "age", '.');
-  if (age_node == NULL || age_node->type != JSON_number || age_node->value == NULL) {
+  if (age_node == NULL || age_node->type != JSON_NUMBER || age_node->value == NULL) {
     fprintf(stderr, "Error: the opened document has no number member 'age'.\n");
     json_destroy(opened);
     remove(valid_file_path);

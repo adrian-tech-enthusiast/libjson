@@ -192,7 +192,7 @@ static int check_json_boolean_node(struct json *node, const char *document, int 
     return EXIT_FAILURE;
   }
   // Check the node holds a boolean.
-  if (node->type != JSON_boolean) {
+  if (node->type != JSON_BOOLEAN) {
     fprintf(stderr, "The node of '%s' is not a boolean.\n", document);
     return EXIT_FAILURE;
   }
@@ -234,7 +234,7 @@ static int check_json_null_node(struct json *node, const char *document) {
     return EXIT_FAILURE;
   }
   // Check the node holds null.
-  if (node->type != JSON_null) {
+  if (node->type != JSON_NULL) {
     fprintf(stderr, "The node of '%s' is not null.\n", document);
     return EXIT_FAILURE;
   }
@@ -269,7 +269,7 @@ static int check_json_number_node(struct json *node, const char *document, doubl
     return EXIT_FAILURE;
   }
   // Check the node holds a number.
-  if (node->type != JSON_number) {
+  if (node->type != JSON_NUMBER) {
     fprintf(stderr, "The node of '%s' is not a number.\n", document);
     return EXIT_FAILURE;
   }
@@ -655,7 +655,7 @@ enum {
   // The documents the checks below name are at most a few characters long,
   // and the escaped text of one character never grows past two, so 64 bytes
   // are far more than any message needs.
-  escaped_text_buffer = 64
+  ESCAPED_TEXT_BUFFER = 64
 };
 
 /**
@@ -743,13 +743,13 @@ static int check_text_after_the_value_is_refused(void) {
   const size_t document_count = sizeof(documents) / sizeof(documents[0]);
   // The document's text with its whitespace escaped, for the messages below,
   // so a message stays on one line of the log.
-  char escaped_document[escaped_text_buffer];
+  char escaped_document[ESCAPED_TEXT_BUFFER];
 
   // Loop through the documents.
   for (size_t i = 0; i < document_count; ++i) {
     const char *document = documents[i];
     // Write the document's escaped text for the messages below.
-    write_escaped_text(escaped_document, escaped_text_buffer, document);
+    write_escaped_text(escaped_document, ESCAPED_TEXT_BUFFER, document);
 
     // Decode the document; the decode must fail.
     struct json *decoded = json_decode(document);
@@ -796,13 +796,13 @@ static int check_empty_and_all_whitespace_inputs_are_refused(void) {
   const size_t document_count = sizeof(documents) / sizeof(documents[0]);
   // The document's text with its whitespace escaped, for the messages below,
   // so a message stays on one line of the log.
-  char escaped_document[escaped_text_buffer];
+  char escaped_document[ESCAPED_TEXT_BUFFER];
 
   // Loop through the documents.
   for (size_t i = 0; i < document_count; ++i) {
     const char *document = documents[i];
     // Write the document's escaped text for the messages below.
-    write_escaped_text(escaped_document, escaped_text_buffer, document);
+    write_escaped_text(escaped_document, ESCAPED_TEXT_BUFFER, document);
 
     // Decode the document; the decode must fail.
     struct json *decoded = json_decode(document);
@@ -866,13 +866,13 @@ static int check_whitespace_around_the_value_is_accepted(void) {
   const size_t document_count = sizeof(documents) / sizeof(documents[0]);
   // The document's text with its whitespace escaped, for the messages below,
   // so a message stays on one line of the log.
-  char escaped_document[escaped_text_buffer];
+  char escaped_document[ESCAPED_TEXT_BUFFER];
 
   // Loop through the documents.
   for (size_t i = 0; i < document_count; ++i) {
     const char *document = documents[i];
     // Write the document's escaped text for the messages below.
-    write_escaped_text(escaped_document, escaped_text_buffer, document);
+    write_escaped_text(escaped_document, ESCAPED_TEXT_BUFFER, document);
 
     // Decode the document; the decode must succeed.
     struct json *decoded = json_decode(document);

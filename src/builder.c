@@ -12,7 +12,7 @@ struct json *json_string(const char *string) {
   if (value == NULL) {
     return NULL;
   }
-  struct json *object = json_create(JSON_string, value);
+  struct json *object = json_create(JSON_STRING, value);
   if (object == NULL) {
     free(value);
     return NULL;
@@ -31,7 +31,7 @@ struct json *json_number(const double number) {
     return NULL;
   }
   *value = number;
-  struct json *object = json_create(JSON_number, value);
+  struct json *object = json_create(JSON_NUMBER, value);
   if (object == NULL) {
     free(value);
     return NULL;
@@ -44,12 +44,12 @@ struct json *json_number(const double number) {
  */
 struct json *json_number_string(const double number) {
   // Convert the number to a string representation.
-  char *value = ldtos(number);
+  char *value = st_ldtos(number);
   if (value == NULL) {
     return NULL;
   }
   // Create a JSON object with the string representation of the number.
-  struct json *object = json_create(JSON_string, value);
+  struct json *object = json_create(JSON_STRING, value);
   if (object == NULL) {
     free(value);
     return NULL;
@@ -67,7 +67,7 @@ struct json *json_bool(const int bool_value) {
     return NULL;
   }
   *value = bool_value;
-  struct json *object = json_create(JSON_boolean, value);
+  struct json *object = json_create(JSON_BOOLEAN, value);
   if (object == NULL) {
     free(value);
     return NULL;
@@ -79,28 +79,28 @@ struct json *json_bool(const int bool_value) {
  * {@inheritdoc}
  */
 struct json *json_null(void) {
-  return json_create(JSON_null, NULL);
+  return json_create(JSON_NULL, NULL);
 }
 
 /**
  * {@inheritdoc}
  */
 struct json *json_array(void) {
-  return json_create(JSON_array, NULL);
+  return json_create(JSON_ARRAY, NULL);
 }
 
 /**
  * {@inheritdoc}
  */
 struct json *json_empty_object(void) {
-  return json_create(JSON_object, NULL);
+  return json_create(JSON_OBJECT, NULL);
 }
 
 /**
  * {@inheritdoc}
  */
 struct json *json_object(const char *key, void *value) {
-  struct json *object = json_create(JSON_object, NULL);
+  struct json *object = json_create(JSON_OBJECT, NULL);
   if (object == NULL) {
     return NULL;
   }
@@ -157,7 +157,7 @@ struct json *json_object_number(const char *key, const double number) {
  */
 struct json *json_object_number_string(const char *key, const double number) {
   // Convert the number to a string representation.
-  char *value_string = ldtos(number);
+  char *value_string = st_ldtos(number);
   if (value_string == NULL) {
     return NULL;
   }

@@ -62,10 +62,10 @@ static const size_t trailing_character_count = 94;
 enum {
   // The buffer of a document string: the greatest length of 8 characters
   // plus the terminating NUL.
-  document_string_buffer = 9,
+  DOCUMENT_STRING_BUFFER = 9,
   // The buffer of a random input: the greatest length of 80 characters plus
   // the terminating NUL.
-  random_input_buffer = 81
+  RANDOM_INPUT_BUFFER = 81
 };
 
 /**
@@ -127,7 +127,7 @@ static int is_digit(const char character) {
  * unchanged.
  *
  * @param char *text
- *   The buffer to fill; at least document_string_buffer bytes.
+ *   The buffer to fill; at least DOCUMENT_STRING_BUFFER bytes.
  */
 static void fill_document_string(char *text) {
   // The text's length: 0 to the greatest length.
@@ -152,7 +152,7 @@ static void fill_document_string(char *text) {
  */
 static struct json *build_random_string(void) {
   // The string's text.
-  char text[document_string_buffer];
+  char text[DOCUMENT_STRING_BUFFER];
   fill_document_string(text);
   return json_string(text);
 }
@@ -353,7 +353,7 @@ static struct json *build_random_object(const size_t remaining_depth) {
       member = json_object(key, value);
     } else if (prng_below(2) == 0) {
       // The value: a string.
-      char text[document_string_buffer];
+      char text[DOCUMENT_STRING_BUFFER];
       fill_document_string(text);
       member = json_object_string(key, text);
     } else {
@@ -380,7 +380,7 @@ static struct json *build_random_object(const size_t remaining_depth) {
  * the decoder's whole grammar, valid runs and invalid ones alike.
  *
  * @param char *input
- *   The buffer to fill; at least random_input_buffer bytes.
+ *   The buffer to fill; at least RANDOM_INPUT_BUFFER bytes.
  */
 static void fill_random_input(char *input) {
   // The input's length: 0 to the greatest length.
@@ -732,7 +732,7 @@ static int check_random_inputs(void) {
   // Loop through the inputs.
   for (size_t i = 0; i < input_count; ++i) {
     // The input text.
-    char input[random_input_buffer];
+    char input[RANDOM_INPUT_BUFFER];
     fill_random_input(input);
     if (check_one_random_input(input) == EXIT_FAILURE) {
       return EXIT_FAILURE;

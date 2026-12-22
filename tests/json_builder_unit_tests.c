@@ -11,7 +11,7 @@
  *
  * The check passes when the call builds an object node with the key and a
  * string value node holding the number's conversion. The memory checks that
- * run the tests fail the run while the string ldtos allocates inside the
+ * run the tests fail the run while the string st_ldtos allocates inside the
  * builder leaks.
  *
  * @param const char *key
@@ -19,7 +19,7 @@
  * @param const double number
  *   The number every call converts.
  * @param const char *expected_string
- *   The text ldtos gives for the number; the value node must hold this text.
+ *   The text st_ldtos gives for the number; the value node must hold this text.
  *
  * @return int
  *   EXIT_SUCCESS if the node holds the key and the conversion, otherwise
@@ -33,7 +33,7 @@ static int check_json_object_number_string_call(const char *key, const double nu
     return EXIT_FAILURE;
   }
   // The node must be an object.
-  if (object->type != JSON_object) {
+  if (object->type != JSON_OBJECT) {
     fprintf(stderr, "Error: json_object_number_string did not build an object node.\n");
     json_destroy(object);
     return EXIT_FAILURE;
@@ -46,7 +46,7 @@ static int check_json_object_number_string_call(const char *key, const double nu
   }
   // The value node must be a string holding the number's conversion.
   struct json *value = (struct json *)object->value;
-  if (value == NULL || value->type != JSON_string || value->value == NULL) {
+  if (value == NULL || value->type != JSON_STRING || value->value == NULL) {
     fprintf(stderr, "Error: json_object_number_string did not build the string value node.\n");
     json_destroy(object);
     return EXIT_FAILURE;
@@ -69,7 +69,7 @@ static int check_json_object_number_string_call(const char *key, const double nu
  *
  * The check passes when every call builds the node and json_destroy frees
  * it. The memory checks that run the tests - CI's LeakSanitizer run and
- * Valgrind's Memcheck - fail the run while the string ldtos allocates
+ * Valgrind's Memcheck - fail the run while the string st_ldtos allocates
  * inside the builder leaks, one block per call.
  *
  * @return int
@@ -83,11 +83,11 @@ static int check_json_object_number_string_repeated_calls(void) {
   // The number of calls the reproduction makes.
   const int call_count = 3;
   // The string the number converts to; every value node must hold this text.
-  // The test compares with ldtos' own output, so it pins the builder's
+  // The test compares with st_ldtos' own output, so it pins the builder's
   // contract without copying the conversion's format from the dependency.
-  char *expected_string = ldtos(number);
+  char *expected_string = st_ldtos(number);
   if (expected_string == NULL) {
-    fprintf(stderr, "Error: ldtos(%g) returned NULL.\n", number);
+    fprintf(stderr, "Error: st_ldtos(%g) returned NULL.\n", number);
     return EXIT_FAILURE;
   }
   // Loop through the calls: build, check and free one node per call.
@@ -127,7 +127,7 @@ static int check_json_string(void) {
     return EXIT_FAILURE;
   }
   // The node must be a string.
-  if (node->type != JSON_string) {
+  if (node->type != JSON_STRING) {
     fprintf(stderr, "Error: json_string did not build a string node.\n");
     json_destroy(node);
     return EXIT_FAILURE;
@@ -183,7 +183,7 @@ static int check_json_bool(void) {
       return EXIT_FAILURE;
     }
     // The node must be a boolean.
-    if (node->type != JSON_boolean) {
+    if (node->type != JSON_BOOLEAN) {
       fprintf(stderr, "Error: json_bool did not build a boolean node.\n");
       json_destroy(node);
       return EXIT_FAILURE;
@@ -232,7 +232,7 @@ static int check_json_null(void) {
     return EXIT_FAILURE;
   }
   // The node must be null.
-  if (node->type != JSON_null) {
+  if (node->type != JSON_NULL) {
     fprintf(stderr, "Error: json_null did not build a null node.\n");
     json_destroy(node);
     return EXIT_FAILURE;
@@ -262,7 +262,7 @@ static int check_json_null(void) {
  *
  * The check passes when the call builds a string node with no key and no
  * sibling links, holding the number's conversion. The test compares with
- * ldtos' own output, so it pins the builder's contract without copying the
+ * st_ldtos' own output, so it pins the builder's contract without copying the
  * conversion's format from the dependency.
  *
  * @param const double number
@@ -272,10 +272,10 @@ static int check_json_null(void) {
  *   EXIT_SUCCESS if the node holds the conversion, otherwise EXIT_FAILURE.
  */
 static int check_json_number_string_call(const double number) {
-  // The text ldtos gives for the number; the node must hold this text.
-  char *expected_text = ldtos(number);
+  // The text st_ldtos gives for the number; the node must hold this text.
+  char *expected_text = st_ldtos(number);
   if (expected_text == NULL) {
-    fprintf(stderr, "Error: ldtos(%g) returned NULL.\n", number);
+    fprintf(stderr, "Error: st_ldtos(%g) returned NULL.\n", number);
     return EXIT_FAILURE;
   }
   // Build the node; the call must succeed.
@@ -286,7 +286,7 @@ static int check_json_number_string_call(const double number) {
     return EXIT_FAILURE;
   }
   // The node must be a string.
-  if (node->type != JSON_string) {
+  if (node->type != JSON_STRING) {
     fprintf(stderr, "Error: json_number_string did not build a string node.\n");
     json_destroy(node);
     free(expected_text);
@@ -344,7 +344,7 @@ static int check_json_number_string(void) {
     }
   }
   // Print results.
-  printf("json_number_string built %zu string nodes holding the ldtos conversion.\n", number_count);
+  printf("json_number_string built %zu string nodes holding the st_ldtos conversion.\n", number_count);
   return EXIT_SUCCESS;
 }
 
@@ -358,7 +358,7 @@ static int check_json_number_string(void) {
  *
  * @param struct json *node
  *   The node the create call returned; not NULL.
- * @param const enum JSONDataType expected_type
+ * @param const enum json_type expected_type
  *   The type the node must hold.
  * @param const void *expected_value
  *   The heap value pointer the node must hold.
@@ -367,7 +367,7 @@ static int check_json_number_string(void) {
  *   EXIT_SUCCESS if the node holds the type, the value and no key or
  *   siblings, otherwise EXIT_FAILURE.
  */
-static int check_created_node_and_free(struct json *node, const enum JSONDataType expected_type, const void *expected_value) {
+static int check_created_node_and_free(struct json *node, const enum json_type expected_type, const void *expected_value) {
   // The node must hold the type and the value pointer.
   if (node->type != expected_type || node->value != expected_value) {
     fprintf(stderr, "Error: json_create did not store the type or the value.\n");
@@ -405,13 +405,13 @@ static int check_json_create(void) {
     return EXIT_FAILURE;
   }
   *number_value = 3.5;
-  struct json *number_node = json_create(JSON_number, number_value);
+  struct json *number_node = json_create(JSON_NUMBER, number_value);
   if (number_node == NULL) {
     fprintf(stderr, "Error: json_create returned NULL.\n");
     free(number_value);
     return EXIT_FAILURE;
   }
-  if (check_created_node_and_free(number_node, JSON_number, number_value) == EXIT_FAILURE) {
+  if (check_created_node_and_free(number_node, JSON_NUMBER, number_value) == EXIT_FAILURE) {
     return EXIT_FAILURE;
   }
   // The boolean value: one heap int, as json_bool builds.
@@ -421,22 +421,22 @@ static int check_json_create(void) {
     return EXIT_FAILURE;
   }
   *boolean_value = 1;
-  struct json *boolean_node = json_create(JSON_boolean, boolean_value);
+  struct json *boolean_node = json_create(JSON_BOOLEAN, boolean_value);
   if (boolean_node == NULL) {
     fprintf(stderr, "Error: json_create returned NULL.\n");
     free(boolean_value);
     return EXIT_FAILURE;
   }
-  if (check_created_node_and_free(boolean_node, JSON_boolean, boolean_value) == EXIT_FAILURE) {
+  if (check_created_node_and_free(boolean_node, JSON_BOOLEAN, boolean_value) == EXIT_FAILURE) {
     return EXIT_FAILURE;
   }
   // The null value: NULL, as json_null builds.
-  struct json *null_node = json_create(JSON_null, NULL);
+  struct json *null_node = json_create(JSON_NULL, NULL);
   if (null_node == NULL) {
     fprintf(stderr, "Error: json_create returned NULL.\n");
     return EXIT_FAILURE;
   }
-  if (check_created_node_and_free(null_node, JSON_null, NULL) == EXIT_FAILURE) {
+  if (check_created_node_and_free(null_node, JSON_NULL, NULL) == EXIT_FAILURE) {
     return EXIT_FAILURE;
   }
   // Print results.

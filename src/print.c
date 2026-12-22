@@ -18,7 +18,7 @@ void json_string_print(const char* json_string) {
       return;
    }
    // Init the String Tokenizer instance.
-   struct StringTokenizer *tokenizer = st_create(json_string_copy);
+   struct string_tokenizer *tokenizer = st_create(json_string_copy);
    if (tokenizer == NULL) {
       free(json_string_copy);
       return;
