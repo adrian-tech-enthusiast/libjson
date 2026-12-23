@@ -1,61 +1,10 @@
 # The lines and branches that no test runs; c-library-ci's README explains the check.
 # <file> | <function> | <the line's text> | <the reason>
-src/builder.c | json_number_string | if (value == NULL) { | no test yet
-src/builder.c | json_number_string | return NULL; | no test yet
-src/builder.c | json_number_string | if (object == NULL) { | no test yet
-src/builder.c | json_number_string | free(value); | no test yet
-src/builder.c | json_number_string | return NULL; | no test yet
-src/builder.c | json_object_number_string | if (value_string == NULL) { | no test yet
-src/builder.c | json_object_number_string | return NULL; | no test yet
-src/decoder.c | next_part | if (tokenizer->position < tokenizer->length) { | no test yet
-src/decoder.c | decode_boolean | } else if (token == 'f') { | no test yet
-src/decoder.c | decode_boolean | return NULL; | no test yet
-src/decoder.c | decode_boolean | if (json_object == NULL) { | no test yet
-src/decoder.c | decode_boolean | free(value); | no test yet
-src/decoder.c | is_json_number | } else if (integer_digit >= '1' && integer_digit <= '9') { | no test yet
-src/decoder.c | is_json_number | if (text[position] < '0' || text[position] > '9') { | no test yet
-src/decoder.c | is_json_number | if (text[position] < '0' || text[position] > '9') { | no test yet
-src/decoder.c | is_json_number | while (text[position] >= '0' && text[position] <= '9') { | no test yet
-src/decoder.c | decode_number | if (numbers == NULL) { | no test yet
-src/decoder.c | decode_number | return NULL; | no test yet
-src/decoder.c | decode_number | if (errno == ERANGE && (converted == HUGE_VAL || converted == -HUGE_VAL)) { | no test yet
-src/decoder.c | decode_array | if (token != '[') { | no test yet
-src/decoder.c | decode_array | return NULL; | no test yet
-src/decoder.c | decode_array | if (object_element == NULL) { | no test yet
-src/decoder.c | decode_array | json_destroy(current); | no test yet
-src/decoder.c | decode_array | json_destroy(head); | no test yet
-src/decoder.c | decode_array | return NULL; | no test yet
-src/decoder.c | decode_object | if (token != '{') { | no test yet
-src/decoder.c | decode_object | return NULL; | no test yet
-src/encoder.c | encode_string | if (json_object->type != JSON_STRING) { | no test yet
-src/encoder.c | encode_string | return 0; | no test yet
-src/encoder.c | encode_number | if (json_object->type != JSON_NUMBER) { | no test yet
-src/encoder.c | encode_number | return 0; | no test yet
-src/encoder.c | encode_boolean | if (json_object->type != JSON_BOOLEAN) { | no test yet
-src/encoder.c | encode_boolean | return 0; | no test yet
-src/encoder.c | encode_null | if (json_object->type != JSON_NULL) { | no test yet
-src/encoder.c | encode_null | return 0; | no test yet
-src/encoder.c | encode_array | if (json_object->type != JSON_ARRAY) { | no test yet
-src/encoder.c | encode_array | return 0; | no test yet
-src/encoder.c | encode_object | if (json_object->type != JSON_OBJECT) { | no test yet
-src/encoder.c | encode_object | return 0; | no test yet
-src/encoder.c | encode_object | if (current->key == NULL && current->value != NULL) { | no test yet
-src/encoder.c | json_encode_value | if (json_object == NULL || tokenizer == NULL) { | no test yet
-src/encoder.c | json_encode_value | return 0; | no test yet
-src/encoder.c | json_encode_value | if (json_object->type == JSON_NULL) { | no test yet
-src/encoder.c | json_encode_value | return 0; | no test yet
-src/iterator.c | json_find_node | if (node != NULL && node->key == NULL && node->type == JSON_OBJECT) { | no test yet
-src/iterator.c | json_find_node | if (node == NULL) { | no test yet
-src/iterator.c | json_find_node | return NULL; | no test yet
-src/iterator.c | json_find_node | if (matched_any_segment == 0) { | no test yet
-src/iterator.c | json_find_node | return NULL; | no test yet
-src/iterator.c | json_find_node_by_index | if (object == NULL) { | no test yet
-src/iterator.c | json_find_node_by_index | return NULL; | no test yet
-src/iterator.c | json_find_node_by_index | if (path == NULL) { | no test yet
-src/iterator.c | json_find_node_by_index | return NULL; | no test yet
-src/iterator.c | json_get_array | if (node == NULL || node->value == NULL || node->type != JSON_ARRAY) { | no test yet
-src/iterator.c | json_get_object | if (node == NULL || node->value == NULL || node->type != JSON_OBJECT) { | no test yet
-src/iterator.c | json_get_number | if (node == NULL || node->value == NULL || node->type != JSON_NUMBER) { | no test yet
-src/iterator.c | json_get_number_string | if (node == NULL || node->value == NULL || node->type != JSON_STRING) { | no test yet
-src/json.c | json_decode | if (json_string == NULL) { | no test yet
-src/json.c | json_decode | return NULL; | no test yet
+src/builder.c | json_number_string | if (value == NULL) { | only when an allocation fails: #93
+src/builder.c | json_number_string | return NULL; | only when an allocation fails: #93
+src/builder.c | json_object_number_string | if (value_string == NULL) { | only when an allocation fails: #93
+src/builder.c | json_object_number_string | return NULL; | only when an allocation fails: #93
+src/decoder.c | decode_number | if (numbers == NULL) { | only when an allocation fails: #93
+src/decoder.c | decode_number | return NULL; | only when an allocation fails: #93
+src/iterator.c | json_find_node_by_index | if (path == NULL) { | only when an allocation fails: #93
+src/iterator.c | json_find_node_by_index | return NULL; | only when an allocation fails: #93

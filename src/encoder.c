@@ -7,7 +7,7 @@
  * Encodes a JSON string value.
  *
  * @param struct json *json_object
- *   The JSON object to encode.
+ *   The node to encode, of the type JSON_STRING.
  * @param struct string_tokenizer *tokenizer
  *   The string tokenizer instance.
  *
@@ -15,9 +15,6 @@
  *   Returns 1 when the encoding succeeded; otherwise, 0.
  */
 static int encode_string(struct json *json_object, struct string_tokenizer *tokenizer) {
-  if (json_object->type != JSON_STRING) {
-    return 0;
-  }
   // Get the string value.
   char *value = (char *)json_object->value;
   // A string without a value fails to encode, like any other invalid node.
@@ -37,7 +34,7 @@ static int encode_string(struct json *json_object, struct string_tokenizer *toke
  * Encodes a JSON number value.
  *
  * @param struct json *json_object
- *   The JSON object to encode.
+ *   The node to encode, of the type JSON_NUMBER.
  * @param struct string_tokenizer *tokenizer
  *   The string tokenizer instance.
  *
@@ -45,9 +42,6 @@ static int encode_string(struct json *json_object, struct string_tokenizer *toke
  *   Returns 1 when the encoding succeeded; otherwise, 0.
  */
 static int encode_number(struct json *json_object, struct string_tokenizer *tokenizer) {
-  if (json_object->type != JSON_NUMBER) {
-    return 0;
-  }
   // Get the number value.
   double *value = (double *)json_object->value;
   // A number without a value fails to encode, like any other invalid node.
@@ -72,7 +66,7 @@ static int encode_number(struct json *json_object, struct string_tokenizer *toke
  * Encodes a JSON boolean value.
  *
  * @param struct json *json_object
- *   The JSON object to encode.
+ *   The node to encode, of the type JSON_BOOLEAN.
  * @param struct string_tokenizer *tokenizer
  *   The string tokenizer instance.
  *
@@ -80,9 +74,6 @@ static int encode_number(struct json *json_object, struct string_tokenizer *toke
  *   Returns 1 when the encoding succeeded; otherwise, 0.
  */
 static int encode_boolean(struct json *json_object, struct string_tokenizer *tokenizer) {
-  if (json_object->type != JSON_BOOLEAN) {
-    return 0;
-  }
   // Get the bool value as int.
   int *value = (int *)json_object->value;
   // A boolean without a value fails to encode, like any other invalid node.
@@ -106,18 +97,13 @@ static int encode_boolean(struct json *json_object, struct string_tokenizer *tok
 /**
  * Encodes a JSON null value.
  *
- * @param struct json *json_object
- *   The JSON object to encode.
  * @param struct string_tokenizer *tokenizer
  *   The string tokenizer instance.
  *
  * @return int
  *   Returns 1 when the encoding succeeded; otherwise, 0.
  */
-static int encode_null(struct json *json_object, struct string_tokenizer *tokenizer) {
-  if (json_object->type != JSON_NULL) {
-    return 0;
-  }
+static int encode_null(struct string_tokenizer *tokenizer) {
   // Append the null token; libstr returns 0 on success and 1 on failure, the
   // opposite of this function's own return.
   if (st_append_string(tokenizer, "null") == 1) {
@@ -131,7 +117,7 @@ static int encode_null(struct json *json_object, struct string_tokenizer *tokeni
  * Encodes a JSON array value.
  *
  * @param struct json *json_object
- *   The JSON object to encode.
+ *   The node to encode, of the type JSON_ARRAY.
  * @param struct string_tokenizer *tokenizer
  *   The string tokenizer instance.
  * @param size_t level
@@ -141,9 +127,6 @@ static int encode_null(struct json *json_object, struct string_tokenizer *tokeni
  *   Returns 1 when the encoding succeeded; otherwise, 0.
  */
 static int encode_array(struct json *json_object, struct string_tokenizer *tokenizer, size_t level) {
-  if (json_object->type != JSON_ARRAY) {
-    return 0;
-  }
   // Append the start array token.
   if (st_append_string(tokenizer, "[") == 1) {
     return 0;
@@ -176,7 +159,7 @@ static int encode_array(struct json *json_object, struct string_tokenizer *token
  * Encodes a JSON object value.
  *
  * @param struct json *json_object
- *   The JSON object to encode.
+ *   The node to encode, of the type JSON_OBJECT.
  * @param struct string_tokenizer *tokenizer
  *   The string tokenizer instance.
  * @param size_t level
@@ -186,10 +169,6 @@ static int encode_array(struct json *json_object, struct string_tokenizer *token
  *   Returns 1 when the encoding succeeded; otherwise, 0.
  */
 static int encode_object(struct json *json_object, struct string_tokenizer *tokenizer, size_t level) {
-  // Ensure the input JSON object is of type JSON_OBJECT.
-  if (json_object->type != JSON_OBJECT) {
-    return 0;
-  }
   // An object node without a key and without a value is an empty object, the
   // form json_empty_object() and an empty decoded object build: write {} and
   // return. Its next link belongs to the chain that holds the object, an
@@ -210,8 +189,8 @@ static int encode_object(struct json *json_object, struct string_tokenizer *toke
   }
   // Initialize the pointer to iterate through the JSON object's elements.
   struct json *current = json_object;
-  // Move the cursor to the next non-empty key, if the current key is NULL.
-  if (current->key == NULL && current->value != NULL) {
+  // Without a key, the node's value is the chain of the members.
+  if (current->key == NULL) {
     current = current->value;
   }
   // Iterate through each key-value pair in the JSON object.
@@ -252,7 +231,7 @@ static int encode_object(struct json *json_object, struct string_tokenizer *toke
 
 /** {@inheritdoc} */
 int json_encode_value(struct json *json_object, struct string_tokenizer *tokenizer, size_t level) {
-  if (json_object == NULL || tokenizer == NULL) {
+  if (json_object == NULL) {
     return 0;
   }
   // One level more than the limit is refused: json_decode() couldn't read the
@@ -284,7 +263,7 @@ int json_encode_value(struct json *json_object, struct string_tokenizer *tokeniz
   }
   // Check for null token.
   if (json_object->type == JSON_NULL) {
-    return encode_null(json_object, tokenizer);
+    return encode_null(tokenizer);
   }
   // Invalid JSON token.
   return 0;
