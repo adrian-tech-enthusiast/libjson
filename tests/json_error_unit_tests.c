@@ -16,6 +16,11 @@
 #define MISSING_FOLDER_FILE "build/json_error_unit_tests_missing/file.json"
 
 /**
+ * Room for the longest file that the checks write byte by byte.
+ */
+#define LARGEST_FILE 16
+
+/**
  * A text that is refused, beside one that differs in the mistake only.
  */
 struct refused_text {
@@ -32,6 +37,32 @@ struct refused_text {
    * @var const char *right_text.
    */
   const char *right_text;
+
+  /**
+   * What json_error_text() has to give.
+   *
+   * @var const char *expected.
+   */
+  const char *expected;
+};
+
+/**
+ * The contents of a file with a zero byte in it.
+ */
+struct file_with_zero_byte {
+  /**
+   * The bytes of the file.
+   *
+   * @var const char *bytes.
+   */
+  const char *bytes;
+
+  /**
+   * Their number.
+   *
+   * @var size_t length.
+   */
+  size_t length;
 
   /**
    * What json_error_text() has to give.
@@ -234,6 +265,103 @@ static int check_files(void) {
 }
 
 /**
+ * Writes bytes into the file of the checks, and opens it.
+ *
+ * @param const char *bytes
+ *   The bytes. Zero bytes are written like all others.
+ * @param size_t length
+ *   Their number.
+ * @param struct json_error *error
+ *   Receives the reason when the file is refused.
+ *
+ * @return struct json*
+ *   The tree, or NULL when the file is refused or can't be written.
+ */
+static struct json *open_bytes(const char *bytes, size_t length, struct json_error *error) {
+  FILE *file = fopen(ERROR_FILE, "wb");
+  if (file == NULL) {
+    return NULL;
+  }
+  const size_t written_length = fwrite(bytes, 1, length, file);
+  const int close_status = fclose(file);
+  if (written_length != length || close_status != 0) {
+    return NULL;
+  }
+  struct json *tree = json_open_with_error(ERROR_FILE, error);
+  (void)remove(ERROR_FILE);
+  return tree;
+}
+
+/**
+ * Opens files with a zero byte, which are refused for it, and the same files with a
+ * space in its place, which are accepted.
+ *
+ * @return int
+ *   The number of failures.
+ */
+static int check_zero_bytes(void) {
+  // The number of bytes leaves out the closing NUL of the C text only.
+  const struct file_with_zero_byte files[] = {
+    {"[1]\0", 4, "line 1, column 4: JSON has no zero byte"},
+    {"\0[1]", 4, "line 1, column 1: JSON has no zero byte"},
+    {"[1]\0\0\n", 6, "line 1, column 4: JSON has no zero byte"},
+    {"[\"a\0b\"]", 7, "line 1, column 4: JSON has no zero byte"},
+    {"{\"a\0\":1}", 8, "line 1, column 4: JSON has no zero byte"},
+    {"{\"a\"\0:1}", 8, "line 1, column 5: JSON has no zero byte"},
+    {"{\"a\":\0001}", 8, "line 1, column 6: JSON has no zero byte"},
+    {"[1\0,2]", 6, "line 1, column 3: JSON has no zero byte"},
+    {"[1,\n2,\n \0 3]", 12, "line 3, column 2: JSON has no zero byte"}
+  };
+  int failures = 0;
+  for (size_t i = 0; i < sizeof(files) / sizeof(files[0]); i++) {
+    struct json_error error = {.line = 0, .column = 0, .reason = ""};
+    struct json *refused = open_bytes(files[i].bytes, files[i].length, &error);
+    const int is_reason_right = gives_text(&error, files[i].expected);
+    char right_bytes[LARGEST_FILE];
+    for (size_t k = 0; k < files[i].length; k++) {
+      right_bytes[k] = (files[i].bytes[k] == '\0') ? ' ' : files[i].bytes[k];
+    }
+    struct json *accepted = open_bytes(right_bytes, files[i].length, &error);
+    failures += report(refused == NULL && is_reason_right == 1, files[i].expected);
+    failures += report(accepted != NULL, "the same file with a space instead");
+    json_destroy(refused);
+    json_destroy(accepted);
+  }
+  return failures;
+}
+
+/**
+ * Opens files that are wrong before their zero byte, and one with more than white
+ * space after it.
+ *
+ * @return int
+ *   The number of failures.
+ */
+static int check_mistakes_beside_zero_bytes(void) {
+  const struct file_with_zero_byte files[] = {
+    {"[1]\0garbage", 11, "line 1, column 4: JSON has no zero byte"},
+    {"[1 2]\0", 6, "line 1, column 4: a comma or ] is expected here"},
+    {"[1,]\0", 5, "line 1, column 4: a value is expected here"},
+    {"[tr\0ue]", 7, "line 1, column 2: a value is expected here"},
+    {"[1.\0005]", 6, "line 1, column 2: this is no JSON number"},
+    {"[\"a\tb\0\"]", 8, "line 1, column 4: a control character in a string needs an escape"},
+    {"[1] x\0", 6, "line 1, column 5: nothing may follow the value"}
+  };
+  int failures = 0;
+  for (size_t i = 0; i < sizeof(files) / sizeof(files[0]); i++) {
+    struct json_error error = {.line = 0, .column = 0, .reason = ""};
+    struct json *tree = open_bytes(files[i].bytes, files[i].length, &error);
+    const int is_reason_right = gives_text(&error, files[i].expected);
+    failures += report(tree == NULL && is_reason_right == 1, files[i].expected);
+    json_destroy(tree);
+  }
+  struct json *tree = open_bytes("[1]\0", 4, NULL);
+  failures += report(tree == NULL, "a file with a zero byte is refused also when nobody wants the reason");
+  json_destroy(tree);
+  return failures;
+}
+
+/**
  * Checks json_error_text() with little room and with missing pointers.
  *
  * @return int
@@ -306,6 +434,8 @@ int run_json_error_unit_tests(void) {
   failures += check_depth();
   failures += check_no_place();
   failures += check_files();
+  failures += check_zero_bytes();
+  failures += check_mistakes_beside_zero_bytes();
   failures += check_room();
   failures += check_encoding();
   return (failures == 0) ? EXIT_SUCCESS : EXIT_FAILURE;
