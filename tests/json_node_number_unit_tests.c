@@ -4,6 +4,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <test.h>
 #include "../include/json.h"
 #include "json_node_number_unit_tests.h"
 
@@ -12,26 +13,6 @@
  * node must leave it there.
  */
 #define UNTOUCHED 4711
-
-/**
- * Prints the result of one check.
- *
- * @param const int is_right
- *   1 when the check passed, otherwise 0.
- * @param const char *description
- *   What was checked.
- *
- * @return int
- *   The number of failures: 0 or 1.
- */
-static int report(const int is_right, const char *description) {
-  if (is_right == 1) {
-    printf("[Passed] %s\n", description);
-    return 0;
-  }
-  printf("[Failed] %s\n", description);
-  return 1;
-}
 
 /**
  * Reads right nodes, and gives no place for the result.
@@ -47,18 +28,18 @@ static int check_right_nodes(void) {
   long double long_double_value = UNTOUCHED;
   int failure_count = 0;
   int status = json_node_to_double(number, &double_value);
-  failure_count += report(status == 0 && double_value == -2.75, "json_node_to_double() reads a number");
+  failure_count += unit_test_report("json_node_to_double()", status == 0 && double_value == -2.75, "it reads a number");
   status = json_node_to_int(number, &int_value);
-  failure_count += report(status == 0 && int_value == -2, "json_node_to_int() cuts the decimals off");
+  failure_count += unit_test_report("json_node_to_int()", status == 0 && int_value == -2, "it cuts the decimals off");
   status = json_node_to_long_double(text, &long_double_value);
-  failure_count += report(status == 0 && long_double_value == 0.1L, "json_node_to_long_double() reads a number in a string");
+  failure_count += unit_test_report("json_node_to_long_double()", status == 0 && long_double_value == 0.1L, "it reads a number in a string");
   // Each call lacks only the place for the result.
   status = json_node_to_double(number, NULL);
-  failure_count += report(status == 1, "json_node_to_double() refuses to write nowhere");
+  failure_count += unit_test_report("json_node_to_double()", status == 1, "it refuses to write nowhere");
   status = json_node_to_int(number, NULL);
-  failure_count += report(status == 1, "json_node_to_int() refuses to write nowhere");
+  failure_count += unit_test_report("json_node_to_int()", status == 1, "it refuses to write nowhere");
   status = json_node_to_long_double(text, NULL);
-  failure_count += report(status == 1, "json_node_to_long_double() refuses to write nowhere");
+  failure_count += unit_test_report("json_node_to_long_double()", status == 1, "it refuses to write nowhere");
   json_destroy(number);
   json_destroy(text);
   return failure_count;
@@ -82,11 +63,11 @@ static int check_refused_node(const struct json *node, const char *description) 
   printf("  %s:\n", description);
   int failure_count = 0;
   int status = json_node_to_double(node, &double_value);
-  failure_count += report(status == 1 && double_value == UNTOUCHED, "json_node_to_double() refuses it");
+  failure_count += unit_test_report("json_node_to_double()", status == 1 && double_value == UNTOUCHED, "it refuses this node");
   status = json_node_to_int(node, &int_value);
-  failure_count += report(status == 1 && int_value == UNTOUCHED, "json_node_to_int() refuses it");
+  failure_count += unit_test_report("json_node_to_int()", status == 1 && int_value == UNTOUCHED, "it refuses this node");
   status = json_node_to_long_double(node, &long_double_value);
-  failure_count += report(status == 1 && long_double_value == UNTOUCHED, "json_node_to_long_double() refuses it");
+  failure_count += unit_test_report("json_node_to_long_double()", status == 1 && long_double_value == UNTOUCHED, "it refuses this node");
   return failure_count;
 }
 
@@ -132,11 +113,11 @@ static int check_exchanged_types(void) {
   long double long_double_value = UNTOUCHED;
   int failure_count = 0;
   int status = json_node_to_double(text, &double_value);
-  failure_count += report(status == 1 && double_value == UNTOUCHED, "json_node_to_double() refuses a string");
+  failure_count += unit_test_report("json_node_to_double()", status == 1 && double_value == UNTOUCHED, "it refuses a string");
   status = json_node_to_long_double(number, &long_double_value);
-  failure_count += report(status == 1 && long_double_value == UNTOUCHED, "json_node_to_long_double() refuses a number");
+  failure_count += unit_test_report("json_node_to_long_double()", status == 1 && long_double_value == UNTOUCHED, "it refuses a number");
   status = json_node_to_long_double(words, &long_double_value);
-  failure_count += report(status == 1 && long_double_value == UNTOUCHED, "json_node_to_long_double() refuses a string that isn't one number");
+  failure_count += unit_test_report("json_node_to_long_double()", status == 1 && long_double_value == UNTOUCHED, "it refuses a string that isn't one number");
   json_destroy(number);
   json_destroy(text);
   json_destroy(words);
@@ -162,10 +143,10 @@ static int check_int_limits(void) {
     json_destroy(node);
     const int expected_value = (statuses[i] == 0) ? values[i] : UNTOUCHED;
     printf("  the number %.17g:\n", numbers[i]);
-    failure_count += report(status == statuses[i] && value == expected_value, "json_node_to_int() takes it only when an int holds it");
+    failure_count += unit_test_report("json_node_to_int()", status == statuses[i] && value == expected_value, "it takes a number only when an int holds it");
     double number = numbers[i];
     const int old_value = json_number_value_to_int(&number);
-    failure_count += report(old_value == values[i], "json_number_value_to_int() gives it, or 0");
+    failure_count += unit_test_report("json_number_value_to_int()", old_value == values[i], "it gives the number, or 0");
   }
   return failure_count;
 }
@@ -180,13 +161,13 @@ static int check_missing_values(void) {
   int failure_count = 0;
   const double double_value = json_value_to_double(NULL);
   const int is_nan = (isnan(double_value) != 0);
-  failure_count += report(is_nan, "json_value_to_double() gives NaN for no value");
+  failure_count += unit_test_report("json_value_to_double()", is_nan, "it gives NaN for no value");
   const int int_value = json_number_value_to_int(NULL);
-  failure_count += report(int_value == 0, "json_number_value_to_int() gives 0 for no value");
+  failure_count += unit_test_report("json_number_value_to_int()", int_value == 0, "it gives 0 for no value");
   errno = 0;
   const long double long_double_value = json_number_string_value_to_long_double(NULL);
   const int error = errno;
-  failure_count += report(long_double_value == 0.0L && error == EINVAL, "json_number_string_value_to_long_double() says EINVAL for no value");
+  failure_count += unit_test_report("json_number_string_value_to_long_double()", long_double_value == 0.0L && error == EINVAL, "it says EINVAL for no value");
   return failure_count;
 }
 

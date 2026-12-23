@@ -2,6 +2,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <allocator.h>
+#include <test.h>
 #include "../include/json.h"
 #include "json_push_unit_tests.h"
 
@@ -10,26 +11,6 @@
  * would take five thousand million steps.
  */
 #define LONG_ARRAY_LENGTH 100000
-
-/**
- * Prints the result of one check.
- *
- * @param const int is_right
- *   1 when the check passed, otherwise 0.
- * @param const char *description
- *   What was checked.
- *
- * @return int
- *   The number of failures: 0 or 1.
- */
-static int report(const int is_right, const char *description) {
-  if (is_right == 1) {
-    printf("[Passed] json_push(): %s\n", description);
-    return 0;
-  }
-  printf("[Failed] json_push(): %s\n", description);
-  return 1;
-}
 
 /**
  * Compares the text of a tree with the expected one.
@@ -67,15 +48,15 @@ static int check_missing_nodes(void) {
   int failure_count = 0;
   int status = json_push(array, NULL);
   int is_unchanged = encodes_to(array, "[]");
-  failure_count += report(status == 1 && is_unchanged == 1, "no child is refused by an empty array");
+  failure_count += unit_test_report("json_push()", status == 1 && is_unchanged == 1, "no child is refused by an empty array");
   status = json_push(NULL, number);
-  failure_count += report(status == 1, "no container is refused");
+  failure_count += unit_test_report("json_push()", status == 1, "no container is refused");
   status = json_push(array, number);
   const int is_known = (array != NULL && array->last_child == number);
-  failure_count += report(status == 0 && is_known == 1, "the first child is accepted, and is the last one too");
+  failure_count += unit_test_report("json_push()", status == 0 && is_known == 1, "the first child is accepted, and is the last one too");
   status = json_push(array, NULL);
   is_unchanged = encodes_to(array, "[1]");
-  failure_count += report(status == 1 && is_unchanged == 1, "no child is refused by an array that has one");
+  failure_count += unit_test_report("json_push()", status == 1 && is_unchanged == 1, "no child is refused by an array that has one");
   json_destroy(array);
   return failure_count;
 }
@@ -95,7 +76,7 @@ static int check_wrong_containers(void) {
     struct json *child = json_number(7);
     const int status = json_push(containers[i], child);
     const int is_unchanged = encodes_to(containers[i], texts[i]);
-    failure_count += report(status == 1 && is_unchanged == 1, descriptions[i]);
+    failure_count += unit_test_report("json_push()", status == 1 && is_unchanged == 1, descriptions[i]);
     // A refused child is still the caller's.
     if (status == 1) {
       json_destroy(child);
@@ -121,14 +102,14 @@ static int check_links(void) {
   refused_count += json_push(array, third);
   if (refused_count != 0) {
     json_destroy(array);
-    return report(0, "three children are added");
+    return unit_test_report("json_push()", 0, "three children are added");
   }
   int failure_count = 0;
   const int goes_forward = (array->value == first && first->next == second && second->next == third);
-  failure_count += report(goes_forward == 1 && third->next == NULL, "each child leads to the next one");
+  failure_count += unit_test_report("json_push()", goes_forward == 1 && third->next == NULL, "each child leads to the next one");
   const int goes_back = (third->prev == second && second->prev == first && first->prev == NULL);
-  failure_count += report(goes_back, "each child leads to the one before it");
-  failure_count += report(array->last_child == third, "the array knows its last child");
+  failure_count += unit_test_report("json_push()", goes_back, "each child leads to the one before it");
+  failure_count += unit_test_report("json_push()", array->last_child == third, "the array knows its last child");
   json_destroy(array);
   return failure_count;
 }
@@ -147,7 +128,7 @@ static int check_decoded_array(void) {
   refused_count += json_push(array, fifth);
   const int is_right = encodes_to(array, "[1,2,3,4,5]");
   json_destroy(array);
-  return report(refused_count == 0 && is_right == 1, "a decoded array takes more children at its end");
+  return unit_test_report("json_push()", refused_count == 0 && is_right == 1, "a decoded array takes more children at its end");
 }
 
 /**
@@ -163,7 +144,7 @@ static int check_child_with_sibling(void) {
   struct json *third = json_number(3);
   if (first == NULL || second == NULL) {
     json_destroy(array);
-    return report(0, "two numbers are created");
+    return unit_test_report("json_push()", 0, "two numbers are created");
   }
   first->next = second;
   second->prev = first;
@@ -171,7 +152,7 @@ static int check_child_with_sibling(void) {
   refused_count += json_push(array, third);
   const int is_right = encodes_to(array, "[1,2,3]");
   json_destroy(array);
-  return report(refused_count == 0 && is_right == 1, "a child brings its siblings, and the next one comes after them");
+  return unit_test_report("json_push()", refused_count == 0 && is_right == 1, "a child brings its siblings, and the next one comes after them");
 }
 
 /**
@@ -187,7 +168,7 @@ static int check_chain_changed_by_hand(void) {
   int refused_count = json_push(array, third);
   if (refused_count != 0) {
     json_destroy(array);
-    return report(0, "a third child is added");
+    return unit_test_report("json_push()", 0, "a third child is added");
   }
   // The header asks for last_child to be NULL after such a change.
   third->prev->next = NULL;
@@ -197,7 +178,7 @@ static int check_chain_changed_by_hand(void) {
   refused_count += json_push(array, fourth);
   const int is_right = encodes_to(array, "[1,2,4]");
   json_destroy(array);
-  return report(refused_count == 0 && is_right == 1, "the end is found again after a change by hand");
+  return unit_test_report("json_push()", refused_count == 0 && is_right == 1, "the end is found again after a change by hand");
 }
 
 /**
@@ -215,7 +196,7 @@ static int check_long_array(void) {
   }
   if (refused_count != 0) {
     json_destroy(array);
-    return report(0, "100,000 children are added");
+    return unit_test_report("json_push()", 0, "100,000 children are added");
   }
   int position = 0;
   const struct json *child = (const struct json *)array->value;
@@ -224,7 +205,7 @@ static int check_long_array(void) {
     position++;
   }
   json_destroy(array);
-  return report(position == LONG_ARRAY_LENGTH, "100,000 children stand in their order");
+  return unit_test_report("json_push()", position == LONG_ARRAY_LENGTH, "100,000 children stand in their order");
 }
 
 /** {@inheritdoc} */

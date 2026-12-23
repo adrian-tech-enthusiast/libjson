@@ -3,6 +3,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <allocator.h>
+#include <prng.h>
 #include "../include/json.h"
 #include "json_string_unit_tests.h"
 
@@ -22,6 +23,11 @@
  */
 #define RANDOM_STRING_COUNT 10000
 #define RANDOM_PIECE_COUNT 40
+
+/**
+ * The start of the random numbers. It draws the same strings in every run.
+ */
+#define RANDOM_SEED 1
 
 /**
  * One random string in LONG_STRING_STEP is LONG_STRING_FACTOR times as long, so
@@ -450,52 +456,35 @@ static int check_saved_string(void) {
 }
 
 /**
- * Draws the next number of the xorshift64 generator.
- *
- * @param uint64_t *state
- *   The state of the generator, never 0.
- * @param const size_t limit
- *   The number to stay below, greater than 0.
- *
- * @return size_t
- *   A number from 0 to limit - 1.
- */
-static size_t draw_below(uint64_t *state, const size_t limit) {
-  *state ^= *state << 13;
-  *state ^= *state >> 7;
-  *state ^= *state << 17;
-  return (size_t)(*state % limit);
-}
-
-/**
  * Fills a buffer with a random string.
  *
  * Each piece is a control character, a character that means something in JSON,
  * a letter with an accent, or a printable character.
  *
- * @param uint64_t *state
- *   The state of the generator.
+ * @param struct prng *prng
+ *   The generator of the random numbers.
  * @param const size_t piece_count
  *   The number of pieces.
  * @param char *string
  *   The buffer, with room for 4 bytes for each piece and the closing NUL.
  */
-static void fill_random_string(uint64_t *state, const size_t piece_count, char *string) {
+static void fill_random_string(struct prng *prng, const size_t piece_count, char *string) {
   const char *special_pieces[] = {"\"", "\\", "/", "u", "\\u", "\xc3\xa9", "\xc3\xb1", "\xe2\x82\xac", "\xf0\x9f\x98\x80", "\x7f"};
   const size_t special_count = sizeof(special_pieces) / sizeof(special_pieces[0]);
   size_t length = 0;
   for (size_t i = 0; i < piece_count; ++i) {
-    const size_t kind = draw_below(state, 3);
+    const uint64_t kind = prng_next_below(prng, 3);
     if (kind == 0) {
-      string[length] = (char)(1 + draw_below(state, FIRST_PRINTABLE - 1));
+      string[length] = (char)(1 + prng_next_below(prng, FIRST_PRINTABLE - 1));
       length++;
     } else if (kind == 1) {
-      const char *piece = special_pieces[draw_below(state, special_count)];
+      const uint64_t special = prng_next_below(prng, special_count);
+      const char *piece = special_pieces[special];
       const size_t piece_length = strlen(piece);
       memcpy(&string[length], piece, piece_length);
       length += piece_length;
     } else {
-      string[length] = (char)(FIRST_PRINTABLE + draw_below(state, 95));
+      string[length] = (char)(FIRST_PRINTABLE + prng_next_below(prng, 95));
       length++;
     }
   }
@@ -543,15 +532,15 @@ static int check_string_round_trip(const char *string) {
  *   EXIT_SUCCESS if every string is the same, otherwise EXIT_FAILURE.
  */
 static int check_random_strings(void) {
-  // A fixed seed draws the same strings in every run.
-  uint64_t state = 0x9E3779B97F4A7C15ULL;
+  struct prng prng;
+  prng_seed(&prng, RANDOM_SEED);
   char string[TEXT_SIZE];
   for (size_t i = 0; i < RANDOM_STRING_COUNT; ++i) {
-    size_t piece_count = draw_below(&state, RANDOM_PIECE_COUNT + 1);
+    size_t piece_count = (size_t)prng_next_below(&prng, RANDOM_PIECE_COUNT + 1);
     if (i % LONG_STRING_STEP == 0) {
       piece_count *= LONG_STRING_FACTOR;
     }
-    fill_random_string(&state, piece_count, string);
+    fill_random_string(&prng, piece_count, string);
     if (check_string_round_trip(string) == EXIT_FAILURE) {
       return EXIT_FAILURE;
     }

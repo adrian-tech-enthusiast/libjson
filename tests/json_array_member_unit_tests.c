@@ -2,24 +2,9 @@
 #include <stdlib.h>
 #include <string.h>
 #include <allocator.h>
+#include <test.h>
 #include "../include/json.h"
 #include "json_array_member_unit_tests.h"
-
-/**
- * Prints the result of one check.
- *
- * @param int is_right
- *   1 when the check passed, otherwise 0.
- * @param const char *name
- *   What was checked.
- *
- * @return int
- *   The number of failures: 0 or 1.
- */
-static int report(int is_right, const char *name) {
-  printf("[%s] %s\n", (is_right == 1) ? "Passed" : "Failed", name);
-  return (is_right == 1) ? 0 : 1;
-}
 
 /**
  * Checks the text of an array, and that it counts as many elements as the array that
@@ -81,12 +66,12 @@ static int check_two_members(void) {
   int refused_count = json_push(array, first);
   refused_count += json_push(array, second);
   int is_right = is_array(array, "[{\"x\":1},{\"y\":2}]");
-  int failures = report(refused_count == 0 && is_right == 1, "two members are two objects");
+  int failures = unit_test_report("json_push()", refused_count == 0 && is_right == 1, "two members are two objects");
   const double x = read_member(array, 0, "x");
   const double y = read_member(array, 1, "y");
   const double other = read_member(array, 0, "y");
   is_right = (x == 1.0 && y == 2.0 && other == -1.0);
-  failures += report(is_right, "each member is found in its own element");
+  failures += unit_test_report("json_push()", is_right, "each member is found in its own element");
   json_destroy(array);
   return failures;
 }
@@ -107,7 +92,7 @@ static int check_member_and_values(void) {
   refused_count += json_push(array, object);
   const int is_right = is_array(array, "[1,{\"x\":\"a\"},{}]");
   json_destroy(array);
-  return report(refused_count == 0 && is_right == 1, "a member stands between a number and an object");
+  return unit_test_report("json_push()", refused_count == 0 && is_right == 1, "a member stands between a number and an object");
 }
 
 /**
@@ -124,7 +109,7 @@ static int check_decoded_object(void) {
   refused_count += json_push(array, member);
   const int is_right = is_array(array, "[{\"a\":1,\"b\":2},{\"c\":3}]");
   json_destroy(array);
-  return report(refused_count == 0 && is_right == 1, "an object with two members stays one element");
+  return unit_test_report("json_push()", refused_count == 0 && is_right == 1, "an object with two members stays one element");
 }
 
 /**
@@ -143,7 +128,7 @@ static int check_kept_address(void) {
   refused_count += json_push(person, age);
   const int is_right = is_array(array, "[{\"person\":{\"name\":\"Ana\",\"age\":30}}]");
   json_destroy(array);
-  return report(refused_count == 0 && is_right == 1, "more goes into a member after it was pushed");
+  return unit_test_report("json_push()", refused_count == 0 && is_right == 1, "more goes into a member after it was pushed");
 }
 
 /**
@@ -161,7 +146,7 @@ static int check_members_of_object(void) {
   const int is_right = is_array(object, "{\"x\":1,\"y\":2}");
   const int is_same_node = (object != NULL && object->value == first);
   json_destroy(object);
-  return report(refused_count == 0 && is_right == 1 && is_same_node == 1, "the members of an object stay as they are");
+  return unit_test_report("json_push()", refused_count == 0 && is_right == 1 && is_same_node == 1, "the members of an object stay as they are");
 }
 
 /**
@@ -175,26 +160,26 @@ static int check_lists(void) {
   struct json *items[] = {json_object_number("x", 1), json_number(2), json_object_number("y", 3)};
   int status = json_push_multiple(array, items, 3);
   int is_right = is_array(array, "[{\"x\":1},2,{\"y\":3}]");
-  int failures = report(status == 0 && is_right == 1, "json_push_multiple() adds members and values in their order");
+  int failures = unit_test_report("json_push_multiple()", status == 0 && is_right == 1, "it adds members and values in their order");
 
   // Two good items stand before the missing one. All of them stay the caller's.
   struct json *refused_items[] = {json_object_number("z", 4), json_number(5), NULL};
   status = json_push_multiple(array, refused_items, 3);
   is_right = is_array(array, "[{\"x\":1},2,{\"y\":3}]");
-  failures += report(status == 1 && is_right == 1, "json_push_multiple() with a missing item changes nothing");
+  failures += unit_test_report("json_push_multiple()", status == 1 && is_right == 1, "a missing item changes nothing");
   const int is_free = (refused_items[1] != NULL && refused_items[1]->prev == NULL && refused_items[1]->next == NULL);
-  failures += report(is_free, "a refused item is linked to nothing");
+  failures += unit_test_report("json_push_multiple()", is_free, "a refused item is linked to nothing");
   json_destroy_multiple(refused_items, 3);
 
   // A number holds no children.
   struct json *number = json_number(1);
   struct json *other_items[] = {json_object_number("z", 4)};
   status = json_push_multiple(number, other_items, 1);
-  failures += report(status == 1, "json_push_multiple() refuses a container that holds no children");
+  failures += unit_test_report("json_push_multiple()", status == 1, "it refuses a container that holds no children");
   json_destroy_multiple(other_items, 1);
   json_destroy(number);
   status = json_push_multiple(array, NULL, 1);
-  failures += report(status == 1, "json_push_multiple() refuses a missing list");
+  failures += unit_test_report("json_push_multiple()", status == 1, "it refuses a missing list");
   json_destroy(array);
   return failures;
 }
@@ -232,11 +217,11 @@ static int is_chain(const struct json *first, size_t expected_count) {
 static int check_decoded_links(void) {
   struct json *array = json_decode("[1,{\"a\":2},3]");
   int is_right = (array != NULL && is_chain(array->value, 3) == 1);
-  int failures = report(is_right, "the elements of a decoded array lead to each other");
+  int failures = unit_test_report("json_decode()", is_right, "the elements of a decoded array lead to each other");
   json_destroy(array);
   struct json *object = json_decode("{\"a\":1,\"b\":2,\"c\":3}");
   is_right = is_chain(object, 3);
-  failures += report(is_right, "the members of a decoded object lead to each other");
+  failures += unit_test_report("json_decode()", is_right, "the members of a decoded object lead to each other");
   json_destroy(object);
   return failures;
 }

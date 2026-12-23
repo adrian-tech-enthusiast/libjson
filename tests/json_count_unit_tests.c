@@ -1,5 +1,6 @@
 #include <stdio.h>
 #include <stdlib.h>
+#include <test.h>
 #include "../include/json.h"
 #include "json_count_unit_tests.h"
 
@@ -28,24 +29,6 @@ struct count_case {
    */
   size_t expected;
 };
-
-/**
- * Print the result of one check.
- *
- * @param size_t count
- *   The number that json_count() gave.
- * @param size_t expected
- *   The right number.
- * @param const char *name
- *   What was counted.
- *
- * @return int
- *   0 when both numbers are the same, otherwise 1.
- */
-static int report(size_t count, size_t expected, const char *name) {
-  printf("[%s] json_count() of %s is %zu, expected %zu.\n", (count == expected) ? "Passed" : "Failed", name, count, expected);
-  return (count == expected) ? 0 : 1;
-}
 
 /**
  * Count in texts that json_decode() read.
@@ -85,7 +68,7 @@ static int check_decoded_texts(void) {
       failures++;
     }
     const size_t count = json_count(node);
-    failures += report(count, cases[i].expected, cases[i].text);
+    failures += unit_test_report("json_count()", count == cases[i].expected, cases[i].text);
     json_destroy(tree);
   }
   return failures;
@@ -110,7 +93,7 @@ static int check_growing_container(struct json *container, const char *name) {
   int failures = 0;
   for (size_t expected = 0; expected <= 3; expected++) {
     const size_t count = json_count(container);
-    failures += report(count, expected, name);
+    failures += unit_test_report("json_count()", count == expected, name);
     // An object takes a member, and an array takes a value.
     struct json *entry = (container->type == JSON_OBJECT) ? json_object_number("a", 1.0) : json_null();
     if (json_push(container, entry) != 0) {
@@ -138,8 +121,8 @@ static int check_built_member(void) {
   const struct json *inner = json_find_node(member, "a", '.');
   const size_t inner_count = json_count(inner);
   json_destroy(member);
-  int failures = report(outer_count, 1, "an object made by json_object()");
-  failures += report(inner_count, 2, "the object inside it");
+  int failures = unit_test_report("json_count()", outer_count == 1, "an object made by json_object()");
+  failures += unit_test_report("json_count()", inner_count == 2, "the object inside it");
   return failures + push_failures;
 }
 
@@ -153,6 +136,6 @@ int run_json_count_unit_tests(void) {
   failures += check_growing_container(object, "an object that grows");
   failures += check_built_member();
   const size_t count = json_count(NULL);
-  failures += report(count, 0, "NULL");
+  failures += unit_test_report("json_count()", count == 0, "NULL");
   return (failures == 0) ? EXIT_SUCCESS : EXIT_FAILURE;
 }
