@@ -7,6 +7,7 @@
 #include "json_decode_unit_tests.h"
 #include "json_destroy_unit_tests.h"
 #include "json_encode_unit_tests.h"
+#include "json_error_unit_tests.h"
 #include "json_iterator_unit_tests.h"
 #include "json_language_unit_tests.h"
 #include "json_limits_unit_tests.h"
@@ -43,6 +44,7 @@ struct test_group {
  */
 static const struct test_group test_groups[] = {
   {"json_decode()", run_json_decode_unit_tests},
+  {"the reason and its place", run_json_error_unit_tests},
   {"json_open()", run_json_open_unit_tests},
   {"json_encode()", run_json_encode_unit_tests},
   {"strings and their escapes", run_json_string_unit_tests},
@@ -91,5 +93,5 @@ int main(void) {
       return EXIT_FAILURE;
     }
   }
-  printf("\n------------------------------ Unit Test: missing memory ------------------------------\n");
+  return EXIT_SUCCESS;
 }

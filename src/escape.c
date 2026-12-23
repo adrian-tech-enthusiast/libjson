@@ -1,7 +1,14 @@
+#include <limits.h>
 #include <stdint.h>
 #include <string.h>
 #include <allocator.h>
 #include "escape.h"
+
+/**
+ * What this file assumes about the machine. A compiler that has it otherwise
+ * stops here with the message.
+ */
+_Static_assert(CHAR_BIT == 8, "libjson needs bytes of 8 bits: it writes its texts in UTF-8, and a control character with two digits");
 
 /**
  * The letters that follow the backslash in a short escape, and the characters
@@ -42,6 +49,11 @@ static const char escaped_characters[] = "\"\\\b\f\n\r\t/";
 #define PART_RESERVE 8
 
 /**
+ * Why half of a surrogate pair is refused, whichever half it is.
+ */
+static const char missing_half[] = "the other half of a surrogate pair is missing";
+
+/**
  * The places of a string that is being read: in the JSON text, and in its real
  * characters.
  */
@@ -60,7 +72,30 @@ struct string_reader {
    * @var char *output.
    */
   char *output;
+
+  /**
+   * Why an escape is refused, or NULL.
+   *
+   * @var const char *reason.
+   */
+  const char *reason;
 };
+
+/**
+ * Refuses the escape that is being read.
+ *
+ * @param struct string_reader *reader
+ *   The reader, which gets the reason.
+ * @param const char *reason
+ *   Why the escape is refused.
+ *
+ * @return int
+ *   1, for the caller to return.
+ */
+static int refuse_escape(struct string_reader *reader, const char *reason) {
+  reader->reason = reason;
+  return 1;
+}
 
 /**
  * Translates one side of a short escape into the other.
@@ -94,7 +129,8 @@ static char translate_escape(const char character, const char *from, const char 
  *   Receives the number, on success only.
  *
  * @return int
- *   0 on success, or 1 when one of the four characters is no such digit.
+ *   0 on success, or 1 with the reason when one of the four characters is no such
+ *   digit.
  */
 static int read_unit(struct string_reader *reader, uint32_t *unit_out) {
   uint32_t unit = 0;
@@ -102,7 +138,7 @@ static int read_unit(struct string_reader *reader, uint32_t *unit_out) {
     // The closing quote is no digit, so the loop can't leave the string.
     const int value = st_hexadecimal_value(*reader->text);
     if (value < 0) {
-      return 1;
+      return refuse_escape(reader, "four hexadecimal digits must follow \\u");
     }
     unit = unit * 16 + (uint32_t)value;
     reader->text++;
@@ -122,11 +158,11 @@ static int read_unit(struct string_reader *reader, uint32_t *unit_out) {
  *   Receives the character, on success only.
  *
  * @return int
- *   0 on success, or 1 when no second half follows.
+ *   0 on success, or 1 with the reason when no second half follows.
  */
 static int read_second_half(struct string_reader *reader, const uint32_t first_half, uint32_t *character_out) {
   if (reader->text[0] != '\\' || reader->text[1] != 'u') {
-    return 1;
+    return refuse_escape(reader, missing_half);
   }
   reader->text += strlen("\\u");
   uint32_t second_half = 0;
@@ -134,7 +170,7 @@ static int read_second_half(struct string_reader *reader, const uint32_t first_h
     return 1;
   }
   if (second_half < SECOND_HALF_START || second_half >= SECOND_HALF_END) {
-    return 1;
+    return refuse_escape(reader, missing_half);
   }
   // The first half holds the higher bits.
   const uint32_t high_bits = (first_half - FIRST_HALF_START) << HALF_BITS;
@@ -149,7 +185,7 @@ static int read_second_half(struct string_reader *reader, const uint32_t first_h
  *   The reader, on the first digit.
  *
  * @return int
- *   0 on success, or 1 when the escape is refused.
+ *   0 on success, or 1 with the reason when the escape is refused.
  */
 static int read_unicode_escape(struct string_reader *reader) {
   uint32_t character = 0;
@@ -158,7 +194,7 @@ static int read_unicode_escape(struct string_reader *reader) {
   }
   // The NUL character would end the C text too early.
   if (character == 0) {
-    return 1;
+    return refuse_escape(reader, "a C text can't hold \\u0000");
   }
   // A first half needs its second one.
   if (character >= FIRST_HALF_START && character < SECOND_HALF_START) {
@@ -169,7 +205,7 @@ static int read_unicode_escape(struct string_reader *reader) {
   // libstr writes no half of a pair, so a second half that comes first is refused.
   const size_t byte_count = st_write_utf8(character, reader->output);
   if (byte_count == 0) {
-    return 1;
+    return refuse_escape(reader, missing_half);
   }
   reader->output += byte_count;
   return 0;
@@ -182,7 +218,7 @@ static int read_unicode_escape(struct string_reader *reader) {
  *   The reader, on the backslash. Both of its places move past the escape.
  *
  * @return int
- *   0 on success, or 1 when the escape is refused.
+ *   0 on success, or 1 with the reason when the escape is refused.
  */
 static int read_escape(struct string_reader *reader) {
   // The character after the backslash says which escape it is.
@@ -193,7 +229,7 @@ static int read_escape(struct string_reader *reader) {
   }
   const char character = translate_escape(letter, escape_letters, escaped_characters);
   if (character == '\0') {
-    return 1;
+    return refuse_escape(reader, "JSON has no such escape");
   }
   *reader->output = character;
   reader->output++;
@@ -223,13 +259,15 @@ static void copy_plain_characters(struct string_reader *reader, const char *end)
  * @param const char *text
  *   The text after the opening quote.
  * @param size_t *length_out
- *   Receives the number of characters before the closing quote, on success only.
+ *   Receives the number of characters before the closing quote. On a failure, the
+ *   number before the character that can't stand there.
  *
  * @return int
  *   0 on success, or 1 when the string never closes, or has a control character
  *   that isn't escaped.
  */
 static int measure_string(const char *text, size_t *length_out) {
+  int status = 0;
   size_t length = 0;
   while (text[length] != '"') {
     // The character after a backslash belongs to the escape, so a quote there
@@ -239,22 +277,27 @@ static int measure_string(const char *text, size_t *length_out) {
     }
     // The closing NUL of the text is below the space too.
     if ((unsigned char)text[length] < ' ') {
-      return 1;
+      status = 1;
+      break;
     }
     length++;
   }
   *length_out = length;
-  return 0;
+  return status;
 }
 
 /** {@inheritdoc} */
-char *json_read_string(struct string_tokenizer *tokenizer) {
-  if (st_current_token(tokenizer) != '"') {
-    return NULL;
-  }
+char *json_read_string(struct string_tokenizer *tokenizer, const char **reason_out) {
   const char *text = &tokenizer->string[tokenizer->position + 1];
   size_t length = 0;
   if (measure_string(text, &length) != 0) {
+    // A string that never closes is shown by its beginning.
+    if (text[length] == '\0') {
+      *reason_out = "this string never closes";
+      return NULL;
+    }
+    *reason_out = "a control character in a string needs an escape";
+    tokenizer->position += 1 + length;
     return NULL;
   }
   // No escape is shorter than the bytes that it stands for, so the length of the
@@ -264,11 +307,14 @@ char *json_read_string(struct string_tokenizer *tokenizer) {
     return NULL;
   }
   const char *end = text + length;
-  struct string_reader reader = {.text = text, .output = string};
+  struct string_reader reader = {.text = text, .output = string, .reason = NULL};
   copy_plain_characters(&reader, end);
   // Before the end, the reader stops on escapes only.
   while (reader.text < end) {
+    const char *escape = reader.text;
     if (read_escape(&reader) != 0) {
+      *reason_out = reader.reason;
+      tokenizer->position += 1 + (size_t)(escape - text);
       allocator_free(string);
       return NULL;
     }

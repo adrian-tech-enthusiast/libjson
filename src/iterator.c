@@ -1,10 +1,18 @@
 #include <errno.h>
+#include <float.h>
 #include <limits.h>
 #include <math.h>
 #include <string.h>
 #include <allocator.h>
 #include <strutils.h>
 #include "../include/json.h"
+
+/**
+ * What this file assumes about the machine. A compiler that has it otherwise
+ * stops here with the message.
+ */
+_Static_assert(INT_MAX == 2147483647, "libjson needs an int of 32 bits: a double must hold the numbers beside its limits exactly");
+_Static_assert(DBL_MANT_DIG == 53 && DBL_MAX_EXP == 1024, "libjson needs the usual double of 64 bits (IEEE 754): it is what the numbers of a text become");
 
 /**
  * Check whether a node's key equals a path segment.
@@ -138,7 +146,6 @@ struct json *json_find_node_by_index(struct json *object, const int index) {
   struct json *node = json_find_node(object, path, '.');
   // Free the memory.
   allocator_free(path);
-  path = NULL;
   // Return the JSON node.
   return node;
 }
