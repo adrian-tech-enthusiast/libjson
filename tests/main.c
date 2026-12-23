@@ -8,6 +8,7 @@
 #include "json_encode_allocation_unit_tests.h"
 #include "json_encode_unit_tests.h"
 #include "json_iterator_unit_tests.h"
+#include "json_limits_unit_tests.h"
 #include "json_open_unit_tests.h"
 #include "json_round_trip_unit_tests.h"
 #include "json_save_unit_tests.h"
@@ -72,6 +73,11 @@ int main(void) {
   }
   printf("\n------------------------------ Unit Test: strings and their escapes ------------------------------\n");
   if (run_json_string_unit_tests() == EXIT_FAILURE) {
+    // Unit tests failed.
+    return EXIT_FAILURE;
+  }
+  printf("\n------------------------------ Unit Test: stray bytes and depth ------------------------------\n");
+  if (run_json_limits_unit_tests() == EXIT_FAILURE) {
     // Unit tests failed.
     return EXIT_FAILURE;
   }

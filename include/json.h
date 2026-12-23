@@ -2,6 +2,12 @@
 #define JSON_H
 
 /**
+ * How deep arrays and objects may lie inside each other in a JSON text. Each [
+ * and each { on the way to a value is one level, also an empty one: [[]] has two.
+ */
+#define JSON_MAX_DEPTH 512
+
+/**
  * Supported JSON Data Types.
  *
  * In JSON, values must be one of the following data types:
