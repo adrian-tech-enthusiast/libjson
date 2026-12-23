@@ -1,6 +1,8 @@
 #ifndef JSON_H
 #define JSON_H
 
+#include <stddef.h>
+
 /**
  * How deep arrays and objects may lie inside each other in a JSON text. Each [
  * and each { on the way to a value is one level, also an empty one: [[]] has two.
@@ -234,6 +236,25 @@ struct json *json_find_node(struct json *object, const char *path, const char de
  *   The pointer to the JSON node object, if found; otherwise NULL.
  */
 struct json *json_find_node_by_index(struct json *object, const int index);
+
+/**
+ * Counts the elements of an array, or the entries of an object.
+ *
+ * It counts what json_encode() writes between the outer brackets: an element
+ * that is null counts, and the elements inside another element don't. The
+ * function walks along all of them.
+ *
+ * An object that json_object() made has one entry, the key it was made with.
+ * json_find_node() gives what was pushed into it.
+ *
+ * @param const struct json *container
+ *   The array or the object, such as json_find_node() returns it.
+ *
+ * @return size_t
+ *   The number of elements or entries. 0 when there is none, when the pointer is
+ *   NULL, or when the node is no array and no object.
+ */
+size_t json_count(const struct json *container);
 
 /**
  * Converts a JSON value to a double.
