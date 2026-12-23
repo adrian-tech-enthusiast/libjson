@@ -289,13 +289,16 @@ void json_destroy_multiple(struct json **items, int size);
 /**
  * Reads the given JSON file path and decodes its contents.
  *
+ * A file with a zero byte is refused, wherever the byte is: JSON has none, and a C
+ * text would end there.
+ *
  * @param const char *filepath
  *   The filepath with the JSON content.
  *
  * @return struct json*
  *   The tree, which json_destroy() frees. NULL when the path is NULL, the file
- *   can't be read, json_decode() refuses its text, or the memory is missing.
- *   json_open_with_error() says which.
+ *   can't be read, it has a zero byte, json_decode() refuses its text, or the
+ *   memory is missing. json_open_with_error() says which.
  */
 struct json *json_open(const char *filepath);
 
@@ -307,7 +310,8 @@ struct json *json_open(const char *filepath);
  * @param struct json_error *error
  *   Receives the reason, only when the function gives NULL. It can be NULL. A file
  *   that can't be read has the system's reason, in the language that the program
- *   has set.
+ *   has set. A zero byte is a reason with its place, unless the text is wrong
+ *   before it.
  *
  * @return struct json*
  *   The tree, or NULL, as json_open() gives it.

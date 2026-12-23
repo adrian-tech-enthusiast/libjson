@@ -109,16 +109,7 @@ static void describe_refusal(const struct json_decoder *decoder, struct json_err
     json_set_error(error, missing_memory, 0, 0);
     return;
   }
-  size_t line = 1;
-  size_t line_start = 0;
-  for (size_t i = 0; i < decoder->tokenizer->position; ++i) {
-    if (decoder->tokenizer->string[i] == '\n') {
-      line++;
-      line_start = i + 1;
-    }
-  }
-  const size_t column = decoder->tokenizer->position - line_start + 1;
-  json_set_error(error, decoder->reason, line, column);
+  json_set_error_in_text(error, decoder->reason, decoder->tokenizer->string, decoder->tokenizer->position);
 }
 
 /** {@inheritdoc} */

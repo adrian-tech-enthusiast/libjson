@@ -18,4 +18,18 @@
  */
 void json_set_error(struct json_error *error, const char *reason, size_t line, size_t column);
 
+/**
+ * Writes down why a text was refused, and finds the line and the column.
+ *
+ * @param struct json_error *error
+ *   Receives the reason and its place; NULL when the caller doesn't want it.
+ * @param const char *reason
+ *   The reason, without its place.
+ * @param const char *text
+ *   The text.
+ * @param size_t position
+ *   The byte of the text that the reason belongs to, from 0.
+ */
+void json_set_error_in_text(struct json_error *error, const char *reason, const char *text, size_t position);
+
 #endif // ERROR_H
