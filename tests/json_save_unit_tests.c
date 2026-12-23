@@ -2,6 +2,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <math.h>
+#include <allocator.h>
 #include <filehelper.h>
 #include "../include/json.h"
 #include "json_save_unit_tests.h"
@@ -55,7 +56,7 @@ static int check_save_to_file(void) {
   char expected[] = "{\"name\":\"John\",\"age\":30}";
 
   // Save the object; the write must succeed.
-  if (json_save(object, save_file_path) != WRITE_SUCCESS) {
+  if (json_save(object, save_file_path) != 0) {
     fprintf(stderr, "Failed to save the JSON object to '%s'.\n", save_file_path);
     json_destroy(object);
     return EXIT_FAILURE;
@@ -72,7 +73,7 @@ static int check_save_to_file(void) {
   // Compare the file content with the expected encoding.
   if (strcmp(saved, expected) != 0) {
     fprintf(stderr, "The saved JSON '%s' does not match expected '%s'.\n", saved, expected);
-    free(saved);
+    allocator_free(saved);
     json_destroy(object);
     return EXIT_FAILURE;
   }
@@ -81,7 +82,7 @@ static int check_save_to_file(void) {
   remove(save_file_path);
 
   // Clean up allocated memory.
-  free(saved);
+  allocator_free(saved);
   json_destroy(object);
 
   // Print results.
@@ -116,7 +117,7 @@ static int check_save_failure(void) {
   }
 
   // Save to the missing directory; the write must fail.
-  if (json_save(object, missing_dir_file_path) != WRITE_FAILURE) {
+  if (json_save(object, missing_dir_file_path) != 1) {
     fprintf(stderr, "Saving to '%s' did not report a write failure.\n", missing_dir_file_path);
     json_destroy(object);
     return EXIT_FAILURE;
@@ -165,7 +166,7 @@ static int check_save_of_an_unencodable_object(void) {
   }
 
   // Save the object; the save must fail, because the encode refuses the NaN.
-  if (json_save(object, unencodable_file_path) != WRITE_FAILURE) {
+  if (json_save(object, unencodable_file_path) != 1) {
     fprintf(stderr, "Saving the object with a NaN member did not report a write failure.\n");
     json_destroy(object);
     return EXIT_FAILURE;

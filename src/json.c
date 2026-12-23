@@ -1,15 +1,24 @@
-#include <stdlib.h>
-#include <string.h>
+#include <errno.h>
+#include <allocator.h>
 #include <strutils.h>
 #include "decoder.h"
 #include "encoder.h"
-#include "../include/json.h"
+#include "error.h"
+
+/**
+ * The size of the block that a text begins with. It grows with the text.
+ */
+#define FIRST_TEXT_SIZE 100
+
+/**
+ * The reason when the memory is missing.
+ */
+static const char missing_memory[] = "the memory is missing";
 
 /** {@inheritdoc} */
 struct json *json_create(enum json_type type, void *value) {
   // Allocate JSON object memory.
-  size_t size = sizeof(struct json);
-  struct json *json_object = malloc(size);
+  struct json *json_object = allocator_allocate(1, sizeof(*json_object));
   if (json_object == NULL) {
     return NULL;
   }
@@ -64,12 +73,12 @@ void json_destroy(struct json *object) {
       put_children_in_front(current);
     } else {
       // A string's, a number's or a boolean's value is one heap block.
-      free(current->value);
+      allocator_free(current->value);
     }
     // Keep the next node before freeing this one.
     struct json *next_node = current->next;
-    free(current->key);
-    free(current);
+    allocator_free(current->key);
+    allocator_free(current);
     current = next_node;
   }
 }
@@ -87,52 +96,90 @@ void json_destroy_multiple(struct json **items, int size) {
   }
 }
 
+/**
+ * Writes down why a text was refused, and finds the line and the column.
+ *
+ * @param const struct json_decoder *decoder
+ *   The decoder, after a decoding that failed.
+ * @param struct json_error *error
+ *   Receives the reason and its place; NULL when the caller doesn't want it.
+ */
+static void describe_refusal(const struct json_decoder *decoder, struct json_error *error) {
+  if (decoder->reason == NULL) {
+    json_set_error(error, missing_memory, 0, 0);
+    return;
+  }
+  size_t line = 1;
+  size_t line_start = 0;
+  for (size_t i = 0; i < decoder->tokenizer->position; ++i) {
+    if (decoder->tokenizer->string[i] == '\n') {
+      line++;
+      line_start = i + 1;
+    }
+  }
+  const size_t column = decoder->tokenizer->position - line_start + 1;
+  json_set_error(error, decoder->reason, line, column);
+}
+
 /** {@inheritdoc} */
 struct json *json_decode(const char *json_string) {
-  // The tokenizer takes a mutable string and stores the pointer; give it a copy
-  // of the input, so the caller's string is never written through.
+  return json_decode_with_error(json_string, NULL);
+}
+
+/** {@inheritdoc} */
+struct json *json_decode_with_error(const char *json_string, struct json_error *error) {
   if (json_string == NULL) {
+    json_set_error(error, "there is no text", 0, 0);
     return NULL;
   }
+  // libstr makes no tokenizer for an empty text.
+  if (json_string[0] == '\0') {
+    json_set_error(error, JSON_MISSING_VALUE, 1, 1);
+    return NULL;
+  }
+  // The tokenizer takes a mutable string and stores the pointer; give it a copy
+  // of the input, so the caller's string is never written through.
   char *json_string_copy = st_copy_string(json_string);
   if (json_string_copy == NULL) {
+    json_set_error(error, missing_memory, 0, 0);
     return NULL;
   }
   // Init the String Tokenizer instance.
   struct string_tokenizer *tokenizer = st_create(json_string_copy);
   if (tokenizer == NULL) {
-    free(json_string_copy);
+    json_set_error(error, missing_memory, 0, 0);
+    allocator_free(json_string_copy);
     return NULL;
   }
   // Decode the text: one JSON value, and nothing else but white space.
-  struct json *json_object = json_decode_text(tokenizer);
-  // Free the tokenizer memory.
+  struct json_decoder decoder = {.tokenizer = tokenizer, .reason = NULL};
+  struct json *json_object = json_decode_text(&decoder);
+  if (json_object == NULL) {
+    describe_refusal(&decoder, error);
+  }
   st_destroy(tokenizer);
-  // Free the copy of the input string.
-  free(json_string_copy);
-  // Return the decoded JSON object.
+  allocator_free(json_string_copy);
   return json_object;
 }
 
 /** {@inheritdoc} */
 char *json_encode(struct json *object) {
   // Init the String Tokenizer instance.
-  struct string_tokenizer *tokenizer = st_create_empty(100);
+  struct string_tokenizer *tokenizer = st_create_empty(FIRST_TEXT_SIZE);
   if (tokenizer == NULL) {
+    errno = ENOMEM;
     return NULL;
   }
-  // Try to encode the JSON object.
+  char *json_string = NULL;
   if (json_encode_value(object, tokenizer, 0) == 0) {
-    // Free the string buffer the tokenizer holds: st_destroy() frees the
-    // instance only, and on this path no caller ever receives the buffer.
-    free(tokenizer->string);
-    // Free the tokenizer memory.
-    st_destroy(tokenizer);
-    return NULL;
+    // The text is the caller's from here on.
+    json_string = tokenizer->string;
+    tokenizer->string = NULL;
   }
-  char *json_string = tokenizer->string;
-  // Free the tokenizer memory.
+  // Freeing can change errno, and the reason of a failure is there.
+  const int reason = errno;
+  allocator_free(tokenizer->string);
   st_destroy(tokenizer);
-  // Return the decoded JSON object.
+  errno = reason;
   return json_string;
 }

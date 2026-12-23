@@ -1,0 +1,65 @@
+there is no text: refused
+a value is expected here: refused
+a value is expected here: refused
+arrays and objects lie too deep inside each other: refused
+this string never closes: refused
+a control character in a string needs an escape: refused
+JSON has no such escape: refused
+four hexadecimal digits must follow \u: refused
+a C text can't hold \u0000: refused
+the other half of a surrogate pair is missing: refused
+the other half of a surrogate pair is missing: refused
+four hexadecimal digits must follow \u: refused
+the other half of a surrogate pair is missing: refused
+this is no JSON number: refused
+the number is too large for a double: refused
+a comma or ] is expected here: refused
+a value is expected here: refused
+a comma or } is expected here: refused
+a key in double quotes is expected here: refused
+a colon is expected here: refused
+a value is expected here: refused
+nothing may follow the value: refused
+json_encode() without a node: refused
+json_encode() of a number that JSON doesn't have: refused
+json_encode() of a member without a value: refused
+json_encode() of a string without a value: refused
+json_encode() of a boolean without a value: refused
+json_encode() of an unknown type: refused
+json_encode() of a tree with one level too many: refused
+json_save() of a number that JSON doesn't have: refused
+json_save() into a folder that isn't there: refused
+json_save() without a path: refused
+json_open() of a file that isn't there: refused
+json_string() without a text: refused
+json_object() without a key: refused
+json_object_string() without a text: refused
+json_object_number() without a key: refused
+json_object_number_string() without a key: refused
+json_push() without a container: refused
+json_push() into a string: refused
+json_push_multiple() without a list: refused
+json_find_node() without a node: refused
+json_find_node() of a key that isn't there: refused
+json_find_node() below null: refused
+json_find_node() with an empty path: refused
+json_find_node_by_index() without a node: refused
+json_find_node_by_index() with a negative index: refused
+json_get_array() of null: refused
+json_get_object() of an array: refused
+json_get_number() of an array: refused
+json_get_number_string() of an array: refused
+json_find_node() of a member without a value: refused
+json_node_to_double() without a node: refused
+json_node_to_long_double() without a node: refused
+json_node_to_double() of a text: refused
+json_node_to_int() of a text: refused
+json_node_to_long_double() of a text: refused
+json_node_to_int() of a number that is too large: refused
+json_node_to_long_double() of a number: refused
+json_value_to_double() without a value: refused
+json_number_string_value_to_long_double() without a value: refused
+json_error_text() without an error: refused
+Building trees was refused at each of 51 allocations.
+json_find_node_by_index() without memory: refused
+Encoding was refused at each of 330 allocations.

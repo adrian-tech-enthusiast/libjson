@@ -1,6 +1,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <allocator.h>
 #include "../include/json.h"
 #include "json_destroy_unit_tests.h"
 
@@ -235,11 +236,11 @@ static int check_destroy_built_nested_document(void) {
   }
   if (strcmp(encoded, expected) != 0) {
     fprintf(stderr, "The built document encodes to '%s', not to '%s'.\n", encoded, expected);
-    free(encoded);
+    allocator_free(encoded);
     json_destroy(document);
     return EXIT_FAILURE;
   }
-  free(encoded);
+  allocator_free(encoded);
 
   // Destroy the document: every node of its subtree must be freed.
   json_destroy(document);

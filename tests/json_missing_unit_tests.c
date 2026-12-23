@@ -1,5 +1,6 @@
 #include <stdio.h>
 #include <stdlib.h>
+#include <allocator.h>
 #include "../include/json.h"
 #include "json_missing_unit_tests.h"
 
@@ -32,7 +33,7 @@ static int check_missing_arguments(void) {
   json_destroy(decoded);
   char *encoded = json_encode(NULL);
   failure_count += report(encoded == NULL, "json_encode() gives NULL without a node");
-  free(encoded);
+  allocator_free(encoded);
   const struct json *found = json_find_node(NULL, "name", '.');
   failure_count += report(found == NULL, "json_find_node() gives NULL without a node");
   found = json_find_node_by_index(NULL, 0);
@@ -134,7 +135,7 @@ static int check_member_without_a_node(void) {
   failure_count += report(found == NULL, "json_find_node() finds nothing below a member without a value");
   char *encoded = json_encode(member);
   failure_count += report(encoded == NULL, "json_encode() refuses a member without a value");
-  free(encoded);
+  allocator_free(encoded);
   json_destroy(member);
   return failure_count;
 }
@@ -200,7 +201,7 @@ static int check_unknown_type(void) {
   // The types count from JSON_STRING to JSON_NULL.
   node->type = (enum json_type)(JSON_NULL + 1);
   char *encoded = json_encode(node);
-  free(encoded);
+  allocator_free(encoded);
   json_destroy(node);
   return report(encoded == NULL, "json_encode() refuses a node of an unknown type");
 }

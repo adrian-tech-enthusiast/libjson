@@ -851,15 +851,10 @@ static int check_array_element_lookups(void) {
 /**
  * Check that index 0 of an empty array finds nothing.
  *
- * The decoder cannot decode an empty array, so the check builds the empty
- * array with json_array(), owns it, and destroys it.
- *
  * @return int
  *   EXIT_SUCCESS if the lookup finds nothing, otherwise EXIT_FAILURE.
  */
 static int check_empty_array_index_lookup(void) {
-  // Index 0 of an empty array finds nothing. The decoder cannot decode an
-  // empty array, so the empty array is built with json_array().
   struct json *empty_array = json_array();
   if (empty_array == NULL) {
     fprintf(stderr, "Failed to create an empty JSON array.\n");

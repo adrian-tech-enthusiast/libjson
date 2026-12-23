@@ -15,8 +15,11 @@ as text.
 - **Searching:** find a node by its path, such as `employee.name`, or by its place in an array.
 - **Strings as JSON defines them:** an escape such as `\n` or `\u00e9` becomes its character when a
   text is read, and a character that needs an escape gets one when it is written.
-- **Wrong input is refused:** a text that isn't valid JSON gives NULL. So does one where arrays and
-  objects lie inside each other more than 512 levels deep (`JSON_MAX_DEPTH`).
+- **Wrong input is refused, with the reason and its place:** a text that isn't valid JSON gives NULL.
+  So does one where arrays and objects lie inside each other more than 512 levels deep
+  (`JSON_MAX_DEPTH`).
+- **No surprises for your program:** the library prints nothing, and its memory comes from
+  liballocator, so your program decides about both.
 
 ## Requirements
 
@@ -24,8 +27,9 @@ You need a C compiler, such as `gcc` or `clang`. These libraries come first:
 
 | Library | Version | What it does here |
 |---|---|---|
-| [libstr](https://github.com/adrian-tech-enthusiast/libstr#installation) | [3.1.0](https://github.com/adrian-tech-enthusiast/libstr/releases/tag/v3.1.0) or later | reads and builds texts |
-| [libfile](https://github.com/adrian-tech-enthusiast/libfile#installation) | [1.0.2](https://github.com/adrian-tech-enthusiast/libfile/releases/tag/v1.0.2) or later | reads and writes files |
+| [liballocator](https://github.com/adrian-tech-enthusiast/liballocator#installation) | [1.0.0](https://github.com/adrian-tech-enthusiast/liballocator/releases/tag/v1.0.0) or later | gives the memory, and lets your program replace where it comes from |
+| [libstr](https://github.com/adrian-tech-enthusiast/libstr#installation) | [4.0.0](https://github.com/adrian-tech-enthusiast/libstr/releases/tag/v4.0.0) or later | reads and builds texts |
+| [libfile](https://github.com/adrian-tech-enthusiast/libfile#installation) | [2.0.0](https://github.com/adrian-tech-enthusiast/libfile/releases/tag/v2.0.0) or later | reads and writes files |
 
 ## Installation
 
@@ -48,17 +52,19 @@ version 2.0.0:
    ldconfig -p | grep libjson.so
    ```
 
-To put the library into your program instead, link `libjson.a` from the same release, and those of
-the libraries above. To build both yourself, clone the repository and run
-`.github/build.sh install`, which writes to `/usr/local`, or to the folder in `PREFIX`.
+To put the library into your program instead, link `libjson.a` from the same release, and after it
+`libfile.a`, `libstr.a` and `liballocator.a`, in this order. To build both yourself, clone the
+repository and run `.github/build.sh install`, which writes to `/usr/local`, or to the folder in
+`PREFIX`.
 
 ## Usage
 
-### Example
+### Example 1: write a text and read it
 
 It builds an object, writes it as text, and reads one value back from the text:
 
 ```c
+#include <allocator.h>
 #include <json.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -88,7 +94,7 @@ int main(void) {
 
   // Read the text, and find a value by its path.
   struct json *decoded = json_decode(text);
-  free(text);
+  allocator_free(text);
   struct json *city = json_find_node(decoded, "employee.city", '.');
   if (city != NULL) {
     printf("The city is %s.\n", (char *)city->value);
@@ -105,12 +111,40 @@ It prints:
 The city is New York.
 ```
 
+### Example 2: say what is wrong with a text
+
+The comma after the second number is missing:
+
+```c
+#include <json.h>
+#include <stdio.h>
+#include <stdlib.h>
+
+int main(void) {
+  struct json_error error;
+  struct json *numbers = json_decode_with_error("[\n  1,\n  2\n  3\n]", &error);
+  if (numbers == NULL) {
+    char text[JSON_ERROR_TEXT_SIZE];
+    json_error_text(&error, text, sizeof(text));
+    printf("The numbers can't be read: %s.\n", text);
+  }
+  json_destroy(numbers);
+  return EXIT_SUCCESS;
+}
+```
+
+It prints:
+
+```text
+The numbers can't be read: line 4, column 3: a comma or ] is expected here.
+```
+
 ### Compiling
 
-Save an example as `my_program.c`, and link it with the library:
+Save an example as `my_program.c`, and link it with the libraries:
 
 ```bash
-gcc -o my_program my_program.c -ljson
+gcc -o my_program my_program.c -ljson -lallocator
 ```
 
 ## API
@@ -121,6 +155,7 @@ Each function is described in [`include/json.h`](include/json.h):
 |---|---|
 | `json_decode()`, `json_encode()` | convert between a text and a tree of nodes |
 | `json_open()`, `json_save()` | the same, for a file |
+| `json_decode_with_error()`, `json_open_with_error()`, `json_error_text()` | read a text or a file, and say why and where it was refused |
 | `json_string()`, `json_number()`, `json_bool()`, `json_null()`, `json_array()`, `json_object()` | make a node of each type |
 | `json_object_string()`, `json_object_number()`, `json_object_number_string()` | make a member: a key with its value |
 | `json_push()`, `json_push_multiple()` | put nodes into an object or an array |

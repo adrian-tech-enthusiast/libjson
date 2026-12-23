@@ -1,116 +1,113 @@
+#include <errno.h>
 #include <math.h>
-#include <string.h>
 #include "encoder.h"
 #include "escape.h"
 
 /**
+ * Refuses a node that can't be written as JSON.
+ *
+ * @return int
+ *   1, for the caller to return, with EINVAL in errno.
+ */
+static int refuse_node(void) {
+  errno = EINVAL;
+  return 1;
+}
+
+/**
+ * Says whether libstr could append something.
+ *
+ * It got everything that it needs, so only the memory can have been missing.
+ *
+ * @param const int status
+ *   What the function of libstr returned.
+ *
+ * @return int
+ *   0 on success; otherwise 1, with ENOMEM in errno.
+ */
+static int check_memory(const int status) {
+  if (status != 0) {
+    errno = ENOMEM;
+    return 1;
+  }
+  return 0;
+}
+
+/**
+ * Appends a part of the text that needs no escapes.
+ *
+ * @param struct string_tokenizer *tokenizer
+ *   The string tokenizer instance.
+ * @param const char *part
+ *   The part.
+ *
+ * @return int
+ *   0 on success; otherwise 1, with ENOMEM in errno.
+ */
+static int append_part(struct string_tokenizer *tokenizer, const char *part) {
+  const int status = st_append_string(tokenizer, part);
+  return check_memory(status);
+}
+
+/**
  * Encodes a JSON string value.
  *
- * @param struct json *json_object
- *   The node to encode, of the type JSON_STRING.
+ * @param const char *value
+ *   The value of the node, or NULL.
  * @param struct string_tokenizer *tokenizer
  *   The string tokenizer instance.
  *
  * @return int
- *   Returns 1 when the encoding succeeded; otherwise, 0.
+ *   0 on success; otherwise 1, with the reason in errno.
  */
-static int encode_string(struct json *json_object, struct string_tokenizer *tokenizer) {
-  // Get the string value.
-  char *value = (char *)json_object->value;
+static int encode_string(const char *value, struct string_tokenizer *tokenizer) {
   // A string without a value fails to encode, like any other invalid node.
   if (value == NULL) {
-    return 0;
+    return refuse_node();
   }
-  // Append the string value between quotes; json_write_string() returns 0 on
-  // success and 1 on failure, the opposite of this function's own return.
-  if (json_write_string(tokenizer, value) != 0) {
-    return 0;
-  }
-  // String encoding completed.
-  return 1;
+  const int status = json_write_string(tokenizer, value);
+  return check_memory(status);
 }
 
 /**
  * Encodes a JSON number value.
  *
- * @param struct json *json_object
- *   The node to encode, of the type JSON_NUMBER.
+ * @param const double *value
+ *   The value of the node, or NULL.
  * @param struct string_tokenizer *tokenizer
  *   The string tokenizer instance.
  *
  * @return int
- *   Returns 1 when the encoding succeeded; otherwise, 0.
+ *   0 on success; otherwise 1, with the reason in errno.
  */
-static int encode_number(struct json *json_object, struct string_tokenizer *tokenizer) {
-  // Get the number value.
-  double *value = (double *)json_object->value;
-  // A number without a value fails to encode, like any other invalid node.
-  if (value == NULL) {
-    return 0;
-  }
+static int encode_number(const double *value, struct string_tokenizer *tokenizer) {
   // JSON has no NaN or infinity (RFC 8259, section 6): a number holding one
   // fails the encode, instead of writing text json_decode cannot read back.
-  if (isfinite(*value) == 0) {
-    return 0;
+  if (value == NULL || isfinite(*value) == 0) {
+    return refuse_node();
   }
-  // Append the double value; libstr returns 0 on success and 1 on failure,
-  // the opposite of this function's own return.
-  if (st_append_double(tokenizer, value) == 1) {
-    return 0;
-  }
-  // Number encoding completed.
-  return 1;
+  const int status = st_append_double(tokenizer, value);
+  return check_memory(status);
 }
 
 /**
  * Encodes a JSON boolean value.
  *
- * @param struct json *json_object
- *   The node to encode, of the type JSON_BOOLEAN.
+ * @param const int *value
+ *   The value of the node, or NULL.
  * @param struct string_tokenizer *tokenizer
  *   The string tokenizer instance.
  *
  * @return int
- *   Returns 1 when the encoding succeeded; otherwise, 0.
+ *   0 on success; otherwise 1, with the reason in errno.
  */
-static int encode_boolean(struct json *json_object, struct string_tokenizer *tokenizer) {
-  // Get the bool value as int.
-  int *value = (int *)json_object->value;
+static int encode_boolean(const int *value, struct string_tokenizer *tokenizer) {
   // A boolean without a value fails to encode, like any other invalid node.
   if (value == NULL) {
-    return 0;
+    return refuse_node();
   }
-  // Choose the token: any non-zero value encodes as true, and 0 as false.
-  const char *token = "false";
-  if (*value != 0) {
-    token = "true";
-  }
-  // Append the token; libstr returns 0 on success and 1 on failure, the
-  // opposite of this function's own return.
-  if (st_append_string(tokenizer, token) == 1) {
-    return 0;
-  }
-  // Boolean encoding completed.
-  return 1;
-}
-
-/**
- * Encodes a JSON null value.
- *
- * @param struct string_tokenizer *tokenizer
- *   The string tokenizer instance.
- *
- * @return int
- *   Returns 1 when the encoding succeeded; otherwise, 0.
- */
-static int encode_null(struct string_tokenizer *tokenizer) {
-  // Append the null token; libstr returns 0 on success and 1 on failure, the
-  // opposite of this function's own return.
-  if (st_append_string(tokenizer, "null") == 1) {
-    return 0;
-  }
-  // Null encoding completed.
-  return 1;
+  // Any non-zero value is true.
+  return append_part(tokenizer, (*value != 0) ? "true" : "false");
 }
 
 /**
@@ -124,35 +121,53 @@ static int encode_null(struct string_tokenizer *tokenizer) {
  *   The number of arrays and objects around the elements, with this array.
  *
  * @return int
- *   Returns 1 when the encoding succeeded; otherwise, 0.
+ *   0 on success; otherwise 1, with the reason in errno.
  */
 static int encode_array(struct json *json_object, struct string_tokenizer *tokenizer, size_t level) {
-  // Append the start array token.
-  if (st_append_string(tokenizer, "[") == 1) {
-    return 0;
+  if (append_part(tokenizer, "[") != 0) {
+    return 1;
   }
-  // Loop through the comma separated array elements; the condition checks
-  // each element before the body runs, so an empty array, whose value is
-  // NULL, encodes as [].
+  // An empty array has no value, and becomes [].
   struct json *current = json_object->value;
   while (current != NULL) {
-    // Append the value.
-    if (json_encode_value(current, tokenizer, level) == 0) {
-      return 0;
+    if (json_encode_value(current, tokenizer, level) != 0) {
+      return 1;
     }
-    // Append comma(if there is a next sibling).
-    if (current->next != NULL && st_append_string(tokenizer, ",") == 1) {
-      return 0;
+    // A comma stands between two elements.
+    if (current->next != NULL && append_part(tokenizer, ",") != 0) {
+      return 1;
     }
-    // Move forward to the next sibling array.
     current = current->next;
   }
-  // Append the end array token.
-  if (st_append_string(tokenizer, "]") == 1) {
-    return 0;
+  return append_part(tokenizer, "]");
+}
+
+/**
+ * Encodes one member of an object: its key, a colon and its value.
+ *
+ * @param const struct json *member
+ *   The node of the member.
+ * @param struct string_tokenizer *tokenizer
+ *   The string tokenizer instance.
+ * @param size_t level
+ *   The number of arrays and objects around the value, with the member's object.
+ *
+ * @return int
+ *   0 on success; otherwise 1, with the reason in errno.
+ */
+static int encode_member(const struct json *member, struct string_tokenizer *tokenizer, size_t level) {
+  // A member without a key or a value fails the encode, instead of writing
+  // invalid text such as {,"b":1}, which json_decode cannot read back.
+  if (member->key == NULL || member->value == NULL) {
+    return refuse_node();
   }
-  // JSON array encoding completed.
-  return 1;
+  if (encode_string(member->key, tokenizer) != 0) {
+    return 1;
+  }
+  if (append_part(tokenizer, ":") != 0) {
+    return 1;
+  }
+  return json_encode_value(member->value, tokenizer, level);
 }
 
 /**
@@ -166,105 +181,63 @@ static int encode_array(struct json *json_object, struct string_tokenizer *token
  *   The number of arrays and objects around the members, with this object.
  *
  * @return int
- *   Returns 1 when the encoding succeeded; otherwise, 0.
+ *   0 on success; otherwise 1, with the reason in errno.
  */
 static int encode_object(struct json *json_object, struct string_tokenizer *tokenizer, size_t level) {
-  // An object node without a key and without a value is an empty object, the
-  // form json_empty_object() and an empty decoded object build: write {} and
-  // return. Its next link belongs to the chain that holds the object, an
-  // array's elements for example, so the loop below must not follow it: it
-  // would walk the chain's later nodes, skip them for having no key, and
-  // write their commas as the object's members', giving text such as [{,},1].
-  if (json_object->key == NULL && json_object->value == NULL) {
-    // Append the empty object text.
-    if (st_append_string(tokenizer, "{}") == 1) {
-      return 0;
-    }
-    // Empty object encoding completed.
+  if (append_part(tokenizer, "{") != 0) {
     return 1;
   }
-  // Append the start object token '{'.
-  if (st_append_string(tokenizer, "{") == 1) {
-    return 0;
+  // A node with a key is the first member itself. Without a key, its value is the
+  // chain of the members, and its next link belongs to the chain that holds the
+  // object, such as the elements of an array.
+  const struct json *current = json_object;
+  if (json_object->key == NULL) {
+    current = json_object->value;
   }
-  // Initialize the pointer to iterate through the JSON object's elements.
-  struct json *current = json_object;
-  // Without a key, the node's value is the chain of the members.
-  if (current->key == NULL) {
-    current = current->value;
-  }
-  // Iterate through each key-value pair in the JSON object.
-  do {
-    // Every member the loop reaches must have a key and a value: a member
-    // without either fails the encode, as the string, number and boolean
-    // encoders fail a node without a value, instead of writing invalid text
-    // such as {,"b":1} or {"b":1,}, which json_decode cannot read back.
-    if (current->key == NULL || current->value == NULL) {
-      return 0;
+  // An empty object has no member, and becomes {}.
+  while (current != NULL) {
+    if (encode_member(current, tokenizer, level) != 0) {
+      return 1;
     }
-    // Append the key enclosed in quotes.
-    if (json_write_string(tokenizer, current->key) != 0) {
-      return 0;
+    // A comma stands between two members.
+    if (current->next != NULL && append_part(tokenizer, ",") != 0) {
+      return 1;
     }
-    // Append the colon token ':' to separate key and value.
-    if (st_append_string(tokenizer, ":") == 1) {
-      return 0;
-    }
-    // Append the encoded value.
-    if (json_encode_value(current->value, tokenizer, level) == 0) {
-      return 0;
-    }
-    // Append a comma ',' if there is a next sibling element.
-    if (current->next != NULL && st_append_string(tokenizer, ",") == 1) {
-      return 0;
-    }
-    // Move forward to the next sibling object.
     current = current->next;
-  } while (current != NULL);
-  // Append the end object token '}'.
-  if (st_append_string(tokenizer, "}") == 1) {
-    return 0;
   }
-  // JSON object encoding completed successfully.
-  return 1;
+  return append_part(tokenizer, "}");
 }
 
 /** {@inheritdoc} */
 int json_encode_value(struct json *json_object, struct string_tokenizer *tokenizer, size_t level) {
   if (json_object == NULL) {
-    return 0;
+    return refuse_node();
   }
   // One level more than the limit is refused: json_decode() couldn't read the
   // text again, and the calls inside each other could use up the stack.
-  int is_container = (json_object->type == JSON_OBJECT || json_object->type == JSON_ARRAY);
+  const int is_container = (json_object->type == JSON_OBJECT || json_object->type == JSON_ARRAY);
   if (is_container == 1 && level >= JSON_MAX_DEPTH) {
-    return 0;
+    return refuse_node();
   }
-  // Encodes the object based on the different types of JSON values.
-  // Check for object token.
+  // The type of the node says how its value is written.
   if (json_object->type == JSON_OBJECT) {
     return encode_object(json_object, tokenizer, level + 1);
   }
-  // Check for array token.
   if (json_object->type == JSON_ARRAY) {
     return encode_array(json_object, tokenizer, level + 1);
   }
-  // Check for string double-quote token.
   if (json_object->type == JSON_STRING) {
-    return encode_string(json_object, tokenizer);
+    return encode_string(json_object->value, tokenizer);
   }
-  // Check for number token.
   if (json_object->type == JSON_NUMBER) {
-    return encode_number(json_object, tokenizer);
+    return encode_number(json_object->value, tokenizer);
   }
-  // Check for boolean tokens(true or false).
   if (json_object->type == JSON_BOOLEAN) {
-    return encode_boolean(json_object, tokenizer);
+    return encode_boolean(json_object->value, tokenizer);
   }
-  // Check for null token.
   if (json_object->type == JSON_NULL) {
-    return encode_null(tokenizer);
+    return append_part(tokenizer, "null");
   }
-  // Invalid JSON token.
-  return 0;
+  // The library knows no other type.
+  return refuse_node();
 }

@@ -2,6 +2,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <strutils.h>
+#include <allocator.h>
 #include "../include/json.h"
 #include "json_builder_unit_tests.h"
 
@@ -93,12 +94,12 @@ static int check_json_object_number_string_repeated_calls(void) {
   // Loop through the calls: build, check and free one node per call.
   for (int i = 0; i < call_count; ++i) {
     if (check_json_object_number_string_call(key, number, expected_string) == EXIT_FAILURE) {
-      free(expected_string);
+      allocator_free(expected_string);
       return EXIT_FAILURE;
     }
   }
   // Free the expected string; the test owns it.
-  free(expected_string);
+  allocator_free(expected_string);
   // Print results.
   printf("json_object_number_string built %d nodes with the key '%s'; every node was destroyed.\n", call_count, key);
   return EXIT_SUCCESS;
@@ -282,40 +283,40 @@ static int check_json_number_string_call(const double number) {
   struct json *node = json_number_string(number);
   if (node == NULL) {
     fprintf(stderr, "Error: json_number_string returned NULL.\n");
-    free(expected_text);
+    allocator_free(expected_text);
     return EXIT_FAILURE;
   }
   // The node must be a string.
   if (node->type != JSON_STRING) {
     fprintf(stderr, "Error: json_number_string did not build a string node.\n");
     json_destroy(node);
-    free(expected_text);
+    allocator_free(expected_text);
     return EXIT_FAILURE;
   }
   // The node must hold no key and no sibling links.
   if (node->key != NULL || node->next != NULL || node->prev != NULL) {
     fprintf(stderr, "Error: json_number_string built a node with a key or a sibling.\n");
     json_destroy(node);
-    free(expected_text);
+    allocator_free(expected_text);
     return EXIT_FAILURE;
   }
   // The node must hold the number's conversion.
   if (node->value == NULL) {
     fprintf(stderr, "Error: json_number_string built a node without a value.\n");
     json_destroy(node);
-    free(expected_text);
+    allocator_free(expected_text);
     return EXIT_FAILURE;
   }
   const char *stored_text = (const char *)node->value;
   if (strcmp(stored_text, expected_text) != 0) {
     fprintf(stderr, "Error: json_number_string stored '%s'; expected '%s'.\n", stored_text, expected_text);
     json_destroy(node);
-    free(expected_text);
+    allocator_free(expected_text);
     return EXIT_FAILURE;
   }
   // Free the node and the expected text; the test owns the text.
   json_destroy(node);
-  free(expected_text);
+  allocator_free(expected_text);
   return EXIT_SUCCESS;
 }
 
@@ -399,7 +400,7 @@ static int check_created_node_and_free(struct json *node, const enum json_type e
  */
 static int check_json_create(void) {
   // The number value: one heap double, as json_number builds.
-  double *number_value = malloc(sizeof(double));
+  double *number_value = allocator_allocate(1, sizeof(double));
   if (number_value == NULL) {
     fprintf(stderr, "Error: the number value allocation failed.\n");
     return EXIT_FAILURE;
@@ -408,14 +409,14 @@ static int check_json_create(void) {
   struct json *number_node = json_create(JSON_NUMBER, number_value);
   if (number_node == NULL) {
     fprintf(stderr, "Error: json_create returned NULL.\n");
-    free(number_value);
+    allocator_free(number_value);
     return EXIT_FAILURE;
   }
   if (check_created_node_and_free(number_node, JSON_NUMBER, number_value) == EXIT_FAILURE) {
     return EXIT_FAILURE;
   }
   // The boolean value: one heap int, as json_bool builds.
-  int *boolean_value = malloc(sizeof(int));
+  int *boolean_value = allocator_allocate(1, sizeof(int));
   if (boolean_value == NULL) {
     fprintf(stderr, "Error: the boolean value allocation failed.\n");
     return EXIT_FAILURE;
@@ -424,7 +425,7 @@ static int check_json_create(void) {
   struct json *boolean_node = json_create(JSON_BOOLEAN, boolean_value);
   if (boolean_node == NULL) {
     fprintf(stderr, "Error: json_create returned NULL.\n");
-    free(boolean_value);
+    allocator_free(boolean_value);
     return EXIT_FAILURE;
   }
   if (check_created_node_and_free(boolean_node, JSON_BOOLEAN, boolean_value) == EXIT_FAILURE) {
@@ -494,12 +495,12 @@ static int check_json_push_multiple_success(void) {
   }
   if (strcmp(encoded, expected) != 0) {
     fprintf(stderr, "Error: the array encodes to '%s', not '%s'.\n", encoded, expected);
-    free(encoded);
+    allocator_free(encoded);
     json_destroy(array);
     return EXIT_FAILURE;
   }
   // Clean up allocated memory.
-  free(encoded);
+  allocator_free(encoded);
   json_destroy(array);
   // Print results.
   printf("json_push_multiple added three items to the array in order.\n");
@@ -510,9 +511,8 @@ static int check_json_push_multiple_success(void) {
  * Check that json_push_multiple reports the failures it must refuse.
  *
  * A NULL container, NULL items, and a NULL item in the array must all
- * return 1, the return the header documents for any failed addition. With a
- * NULL item, the items before it are added and the call takes them; the
- * item at and after the NULL slot is never taken, so the test frees it.
+ * return 1, the return the header documents for any failed addition. The call
+ * takes none of the items then, so the test frees all of them.
  *
  * @return int
  *   EXIT_SUCCESS if every refusal returns 1, otherwise EXIT_FAILURE.
@@ -546,17 +546,15 @@ static int check_json_push_multiple_failures(void) {
     return EXIT_FAILURE;
   }
   struct json *items[] = {first_item, NULL, last_item};
-  if (json_push_multiple(object, items, 3) != 1) {
-    fprintf(stderr, "Error: json_push_multiple did not refuse a NULL item.\n");
-    json_destroy(first_item);
-    json_destroy(last_item);
-    json_destroy(object);
+  const int status = json_push_multiple(object, items, 3);
+  const size_t member_count = json_count(object);
+  json_destroy(first_item);
+  json_destroy(last_item);
+  json_destroy(object);
+  if (status != 1 || member_count != 0) {
+    fprintf(stderr, "Error: json_push_multiple did not refuse a NULL item, or took one of the others.\n");
     return EXIT_FAILURE;
   }
-  // The call never took the last item: the test frees it.
-  json_destroy(last_item);
-  // The object owns the first item now: destroying it frees it.
-  json_destroy(object);
   // Print results.
   printf("json_push_multiple refused a NULL container, NULL items and a NULL item.\n");
   return EXIT_SUCCESS;

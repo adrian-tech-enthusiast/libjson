@@ -2,6 +2,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <allocator.h>
 #include "../include/json.h"
 #include "json_language_unit_tests.h"
 
@@ -63,7 +64,7 @@ static int is_encoded_as(struct json *tree, const char *expected) {
     return 0;
   }
   const int difference = strcmp(text, expected);
-  free(text);
+  allocator_free(text);
   return (difference == 0) ? 1 : 0;
 }
 

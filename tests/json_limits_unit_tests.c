@@ -2,6 +2,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <allocator.h>
 #include "../include/json.h"
 #include "json_limits_unit_tests.h"
 
@@ -137,7 +138,7 @@ static int check_byte_at_place(const struct divided_text *divided, size_t place,
   char *encoded = json_encode(tree);
   json_destroy(tree);
   int is_same = (encoded != NULL && strcmp(encoded, divided->compact_text) == 0);
-  free(encoded);
+  allocator_free(encoded);
   if (is_same == 0) {
     printf("[Failed] The byte %d before part %zu of %s wasn't skipped.\n", byte, place, divided->compact_text);
     return 1;
@@ -208,7 +209,7 @@ static char *nested_text(const char *opening, const char *middle, const char *cl
   size_t opening_length = strlen(opening);
   size_t middle_length = strlen(middle);
   size_t closing_length = strlen(closing);
-  char *text = malloc((opening_length + closing_length) * count + middle_length + 1);
+  char *text = allocator_allocate((opening_length + closing_length) * count + middle_length + 1, sizeof(char));
   if (text == NULL) {
     return NULL;
   }
@@ -256,10 +257,10 @@ static int check_nested_text(const char *opening, const char *middle, const char
     // What was read is written again, letter for letter.
     char *encoded = json_encode(tree);
     is_right = (encoded != NULL && strcmp(encoded, text) == 0);
-    free(encoded);
+    allocator_free(encoded);
   }
   json_destroy(tree);
-  free(text);
+  allocator_free(text);
   if (is_right == 0) {
     printf("[Failed] %zu times '%s' around '%s' (accepted: %d).\n", count, opening, middle, is_accepted);
     return 1;
@@ -361,8 +362,8 @@ static int check_depth_of_trees(void) {
     } else {
       printf("[Passed] json_encode() at the limit of the depth (objects: %d).\n", is_object);
     }
-    free(deepest_text);
-    free(too_deep_text);
+    allocator_free(deepest_text);
+    allocator_free(too_deep_text);
     json_destroy(deepest);
     json_destroy(too_deep);
   }

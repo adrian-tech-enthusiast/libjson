@@ -2,6 +2,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <allocator.h>
 #include "../include/json.h"
 #include "json_string_unit_tests.h"
 
@@ -339,7 +340,7 @@ static int check_written_string(const char *characters, const char *expected) {
   if (report_text("the text", characters, expected_document, document) == EXIT_FAILURE) {
     exit_status = EXIT_FAILURE;
   }
-  free(document);
+  allocator_free(document);
   json_destroy(value);
   // Write the same string as the key of a member.
   snprintf(expected_document, sizeof(expected_document), "{\"%s\":1}", expected);
@@ -348,7 +349,7 @@ static int check_written_string(const char *characters, const char *expected) {
   if (report_text("the text with the key", characters, expected_document, document) == EXIT_FAILURE) {
     exit_status = EXIT_FAILURE;
   }
-  free(document);
+  allocator_free(document);
   json_destroy(member);
   return exit_status;
 }
@@ -412,10 +413,10 @@ static int check_every_length_is_written(void) {
     json_destroy(value);
     if (document == NULL || strcmp(document, expected) != 0) {
       printf("Test Failed: a string of %zu letters and one control character is written wrong.\n", length);
-      free(document);
+      allocator_free(document);
       return EXIT_FAILURE;
     }
-    free(document);
+    allocator_free(document);
   }
   printf("Test Passed: strings of 0 to %d letters and one control character are written right.\n", LONGEST_WRITTEN_STRING);
   return EXIT_SUCCESS;
@@ -516,7 +517,7 @@ static int check_string_round_trip(const char *string) {
   char *document = json_encode(member);
   json_destroy(member);
   struct json *decoded = json_decode(document);
-  free(document);
+  allocator_free(document);
   if (decoded == NULL) {
     printf("Test Failed: the text of a random string isn't read back: ");
     print_bytes(string);

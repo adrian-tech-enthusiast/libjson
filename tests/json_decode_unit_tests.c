@@ -1,6 +1,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <allocator.h>
 #include "../include/json.h"
 #include "json_decode_unit_tests.h"
 
@@ -150,7 +151,7 @@ static int check_decoded_arrays_keep_objects_apart(void) {
     // encode as one element of the array.
     if (strcmp(encoded, document) != 0) {
       fprintf(stderr, "The decoded '%s' encodes back to '%s'.\n", document, encoded);
-      free(encoded);
+      allocator_free(encoded);
       json_destroy(decoded);
       return EXIT_FAILURE;
     }
@@ -159,7 +160,7 @@ static int check_decoded_arrays_keep_objects_apart(void) {
     printf("Decoded '%s' and encoded it back unchanged.\n", document);
 
     // Clean up allocated memory.
-    free(encoded);
+    allocator_free(encoded);
     json_destroy(decoded);
   }
 
@@ -565,7 +566,7 @@ static int check_empty_objects_and_arrays_decode(void) {
     // The document must encode back unchanged.
     if (strcmp(encoded, document) != 0) {
       fprintf(stderr, "The decoded '%s' encodes back to '%s'.\n", document, encoded);
-      free(encoded);
+      allocator_free(encoded);
       json_destroy(decoded);
       return EXIT_FAILURE;
     }
@@ -574,7 +575,7 @@ static int check_empty_objects_and_arrays_decode(void) {
     printf("Decoded '%s' and encoded it back unchanged.\n", document);
 
     // Clean up allocated memory.
-    free(encoded);
+    allocator_free(encoded);
     json_destroy(decoded);
   }
 
@@ -921,7 +922,7 @@ static int check_whitespace_around_the_value_is_accepted(void) {
     // whitespace.
     if (strcmp(encoded, expected_texts[i]) != 0) {
       fprintf(stderr, "The decoded '%s' encodes back to '%s'; expected '%s'.\n", escaped_document, encoded, expected_texts[i]);
-      free(encoded);
+      allocator_free(encoded);
       json_destroy(decoded);
       return EXIT_FAILURE;
     }
@@ -930,7 +931,7 @@ static int check_whitespace_around_the_value_is_accepted(void) {
     printf("Decoded '%s' and encoded it back as '%s'.\n", escaped_document, encoded);
 
     // Clean up allocated memory.
-    free(encoded);
+    allocator_free(encoded);
     json_destroy(decoded);
   }
 

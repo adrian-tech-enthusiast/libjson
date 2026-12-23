@@ -1,21 +1,41 @@
+#include <errno.h>
+#include <float.h>
+#include <math.h>
 #include <stddef.h>
+#include <allocator.h>
 #include "decoder.h"
 #include "escape.h"
 
 /**
- * Decodes the JSON value at the position of the tokenizer.
+ * Decodes the JSON value at the position of the decoder.
  *
  * The position ends on the last character of the value.
  *
- * @param struct string_tokenizer *tokenizer
- *   The string tokenizer instance.
+ * @param struct json_decoder *decoder
+ *   The decoder.
  * @param size_t level
  *   The number of arrays and objects around the value: 0 for the text's own one.
  *
  * @return struct json*
- *   Returns the decoded JSON object instance; otherwise, NULL.
+ *   The node of the value; otherwise NULL.
  */
-static struct json *decode_value(struct string_tokenizer *tokenizer, size_t level);
+static struct json *decode_value(struct json_decoder *decoder, size_t level);
+
+/**
+ * Refuses the text at the position of the decoder.
+ *
+ * @param struct json_decoder *decoder
+ *   The decoder, which gets the reason.
+ * @param const char *reason
+ *   Why the text is refused.
+ *
+ * @return struct json*
+ *   NULL, for the caller to return.
+ */
+static struct json *refuse(struct json_decoder *decoder, const char *reason) {
+  decoder->reason = reason;
+  return NULL;
+}
 
 /**
  * Checks whether a character is JSON whitespace.
@@ -77,89 +97,111 @@ static char next_part(struct string_tokenizer *tokenizer) {
 /**
  * Decodes a JSON string value.
  *
- * @param struct string_tokenizer *tokenizer
- *   The string tokenizer instance.
+ * @param struct json_decoder *decoder
+ *   The decoder, on the opening quote.
  *
  * @return struct json*
- *   Returns the decoded JSON object instance; otherwise, NULL.
+ *   The node of the string; otherwise NULL.
  */
-static struct json *decode_string(struct string_tokenizer *tokenizer) {
+static struct json *decode_string(struct json_decoder *decoder) {
   // Get the characters between the double quotes.
-  char *value = json_read_string(tokenizer);
+  char *value = json_read_string(decoder->tokenizer, &decoder->reason);
   if (value == NULL) {
     return NULL;
   }
-  // Init the JSON object instance.
   struct json *json_object = json_create(JSON_STRING, value);
   if (json_object == NULL) {
-    free(value);
+    allocator_free(value);
   }
-  // String decoding completed.
   return json_object;
 }
 
 /**
- * Decodes a JSON boolean value.
+ * Moves past the digits at the start of a text.
  *
- * @param struct string_tokenizer *tokenizer
- *   The string tokenizer instance, on a 't' or an 'f'.
+ * @param const char *text
+ *   The text.
  *
- * @return struct json*
- *   Returns the decoded JSON object instance; otherwise, NULL.
+ * @return const char*
+ *   The first character that is no digit; the text itself when it begins with
+ *   none.
  */
-static struct json *decode_boolean(struct string_tokenizer *tokenizer) {
-  // Get the current token in the tokenizer.
-  const char token = st_current_token(tokenizer);
-  // Declare the bool value as int.
-  int *value = NULL;
-  if (token == 't') {
-    // Search for the boolean true token.
-    value = st_extract_boolean(tokenizer, "true", 1);
-  } else {
-    // Search for the boolean false token.
-    value = st_extract_boolean(tokenizer, "false", 0);
+static const char *skip_digits(const char *text) {
+  const char *rest = text;
+  while (*rest >= '0' && *rest <= '9') {
+    rest++;
   }
-  // Check the extracted value.
-  if (value == NULL) {
-    return NULL;
-  }
-  // Init the JSON object instance.
-  struct json *json_object = json_create(JSON_BOOLEAN, value);
-  if (json_object == NULL) {
-    free(value);
-  }
-  // Boolean decoding completed.
-  return json_object;
+  return rest;
 }
 
 /**
- * Decodes a JSON null value.
+ * Moves past the whole part of a number: '0' alone, or a digit from 1 to 9 with
+ * any digits after it.
  *
- * @param struct string_tokenizer *tokenizer
- *   The string tokenizer instance.
+ * @param const char *text
+ *   The number after its sign.
  *
- * @return struct json*
- *   Returns the decoded JSON object instance; otherwise, NULL.
+ * @return const char*
+ *   What follows the whole part, or NULL when there is none. After the '0' of
+ *   "01" that is another digit, which begins neither of the other parts.
  */
-static struct json *decode_null(struct string_tokenizer *tokenizer) {
-  // Search for the null string.
-  if (st_starts_with(tokenizer, "null") == 0) {
-    // Not a null token.
-    return NULL;
+static const char *skip_whole_part(const char *text) {
+  if (*text == '0') {
+    return text + 1;
   }
-  // NULL decoding completed.
-  return json_create(JSON_NULL, NULL);
+  const char *rest = skip_digits(text);
+  return (rest == text) ? NULL : rest;
+}
+
+/**
+ * Moves past the fraction of a number: a point with one digit or more.
+ *
+ * @param const char *text
+ *   The number after its whole part.
+ *
+ * @return const char*
+ *   What follows the fraction, or the text itself when it begins with no point.
+ *   NULL when no digit follows the point.
+ */
+static const char *skip_fraction(const char *text) {
+  if (*text != '.') {
+    return text;
+  }
+  const char *digits = text + 1;
+  const char *rest = skip_digits(digits);
+  return (rest == digits) ? NULL : rest;
+}
+
+/**
+ * Moves past the exponent of a number: 'e' or 'E', a sign or none, and one digit
+ * or more.
+ *
+ * @param const char *text
+ *   The number after its fraction.
+ *
+ * @return const char*
+ *   What follows the exponent, or the text itself when it begins with neither
+ *   letter. NULL when the digits are missing.
+ */
+static const char *skip_exponent(const char *text) {
+  if (*text != 'e' && *text != 'E') {
+    return text;
+  }
+  const char *digits = text + 1;
+  if (*digits == '+' || *digits == '-') {
+    digits++;
+  }
+  const char *rest = skip_digits(digits);
+  return (rest == digits) ? NULL : rest;
 }
 
 /**
  * Checks whether a run of characters is one JSON number.
  *
- * The run must match the JSON number grammar (RFC 8259, section 6): an
- * optional '-', then '0' alone or a digit from 1 to 9 followed by any
- * digits, then optionally '.' and one or more digits, then optionally 'e'
- * or 'E', an optional '+' or '-', and one or more digits. The whole run
- * must match: runs that are not JSON numbers, such as "1.2.3", "-", "01",
- * "+1", "1." and "1e", are rejected.
+ * The run must match the JSON number grammar (RFC 8259, section 6): a minus sign
+ * or none, the whole part, a fraction or none, and an exponent or none. The
+ * whole run must match, so "1.2.3", "-", "01", "+1", "1." and "1e" are no
+ * numbers.
  *
  * @param const char *text
  *   The run of characters to check, a NUL-terminated string.
@@ -168,62 +210,35 @@ static struct json *decode_null(struct string_tokenizer *tokenizer) {
  *   Returns 1 if the whole run is one JSON number, otherwise 0.
  */
 static int is_json_number(const char *text) {
-  // Set the index into the run.
-  size_t position = 0;
-  // Consume the optional minus sign.
-  if (text[position] == '-') {
-    position++;
+  const char *rest = (*text == '-') ? text + 1 : text;
+  rest = skip_whole_part(rest);
+  if (rest != NULL) {
+    rest = skip_fraction(rest);
   }
-  // Read the integer part: '0' alone, or a digit from 1 to 9 followed by
-  // any digits. A run whose integer part starts with '0' and carries
-  // another digit, such as '01', is not a JSON number, so '0' ends the
-  // part on its own.
-  const char integer_digit = text[position];
-  if (integer_digit == '0') {
-    position++;
-  } else if (integer_digit >= '1' && integer_digit <= '9') {
-    position++;
-    while (text[position] >= '0' && text[position] <= '9') {
-      position++;
-    }
-  } else {
-    // No integer digit at all, as in '-', '.5' or '+1'.
-    return 0;
+  if (rest != NULL) {
+    rest = skip_exponent(rest);
   }
-  // Read the optional fraction: '.' followed by one or more digits.
-  if (text[position] == '.') {
-    position++;
-    if (text[position] < '0' || text[position] > '9') {
-      // A '.' with no digit after it, as in '1.'.
-      return 0;
-    }
-    while (text[position] >= '0' && text[position] <= '9') {
-      position++;
-    }
-  }
-  // Read the optional exponent: 'e' or 'E', an optional '+' or '-', and
-  // one or more digits.
-  if (text[position] == 'e' || text[position] == 'E') {
-    position++;
-    if (text[position] == '+' || text[position] == '-') {
-      position++;
-    }
-    if (text[position] < '0' || text[position] > '9') {
-      // An exponent with no digit after it, as in '1e' or '1e+'.
-      return 0;
-    }
-    while (text[position] >= '0' && text[position] <= '9') {
-      position++;
-    }
-  }
-  // The whole run must be one number: the scan must reach the NUL. A
-  // character left over, as the second point of '1.2.3' or the second
-  // digit of '01', rejects the run.
-  if (text[position] != '\0') {
-    return 0;
-  }
-  // The run is one JSON number.
-  return 1;
+  return (rest != NULL && *rest == '\0') ? 1 : 0;
+}
+
+/**
+ * Says whether a number is too large for a double.
+ *
+ * st_parse_double() refuses such a number, and in some languages it also fails
+ * without memory. This tells both apart.
+ *
+ * @param const char *numbers
+ *   The number, one that st_parse_double() refused.
+ *
+ * @return int
+ *   1 when the number is too large for a double, otherwise 0.
+ */
+static int is_too_large(const char *numbers) {
+  // A long double holds more numbers. The ones that it can't hold either give
+  // ERANGE.
+  errno = 0;
+  const long double number = st_stold(numbers);
+  return (errno == ERANGE || fabsl(number) > (long double)DBL_MAX) ? 1 : 0;
 }
 
 /**
@@ -232,54 +247,88 @@ static int is_json_number(const char *text) {
  * The number must be valid JSON (RFC 8259, section 6): a run that is not
  * one JSON number, or that overflows a double, fails the decode.
  *
- * @param struct string_tokenizer *tokenizer
- *   The string tokenizer instance.
+ * @param struct json_decoder *decoder
+ *   The decoder, on a minus sign or a digit.
  *
  * @return struct json*
- *   Returns the decoded JSON object instance; otherwise, NULL.
+ *   The node of the number; otherwise NULL.
  */
-static struct json *decode_number(struct string_tokenizer *tokenizer) {
+static struct json *decode_number(struct json_decoder *decoder) {
   // Extract the run of numeric characters at the current position.
-  char *numbers = st_extract_numbers(tokenizer);
+  const size_t start = decoder->tokenizer->position;
+  char *numbers = st_extract_numbers(decoder->tokenizer);
   if (numbers == NULL) {
     return NULL;
   }
-  // The run must be one JSON number (RFC 8259, section 6); a run that is
-  // not, such as "1.2.3" or "01", is rejected instead of read as a
-  // different value.
-  if (is_json_number(numbers) == 0) {
-    // Not a JSON number: free the run and fail the decode.
-    free(numbers);
-    return NULL;
-  }
   // Convert the run to a double. libstr takes the point as the decimal sign in
-  // every language, and refuses a number that is too large for a double. One that
-  // is too small becomes the nearest double, or 0.
-  double converted = 0.0;
-  if (st_parse_double(numbers, &converted) != 0) {
-    free(numbers);
-    return NULL;
+  // every language. A number that is too small becomes the nearest double, or 0.
+  struct json *json_object = NULL;
+  double value = 0.0;
+  if (is_json_number(numbers) == 0) {
+    decoder->reason = "this is no JSON number";
+  } else if (st_parse_double(numbers, &value) == 0) {
+    json_object = json_number(value);
+  } else if (is_too_large(numbers) == 1) {
+    decoder->reason = "the number is too large for a double";
   }
-  // Allocate the number's value.
-  size_t size = sizeof(double);
-  double *value = malloc(size);
-  if (value == NULL) {
-    // The failed step frees everything allocated so far: the numbers string
-    // must not leak on the failure path.
-    free(numbers);
-    return NULL;
+  allocator_free(numbers);
+  // A refusal belongs to the start of the number.
+  if (decoder->reason != NULL) {
+    decoder->tokenizer->position = start;
   }
-  // Store the converted value.
-  *value = converted;
-  // Free the memory used for the string numbers.
-  free(numbers);
-  // Init the JSON object instance.
-  struct json *json_object = json_create(JSON_NUMBER, value);
-  if (json_object == NULL) {
-    free(value);
-  }
-  // Number decoding completed.
   return json_object;
+}
+
+/**
+ * Decodes true, false or null.
+ *
+ * @param struct json_decoder *decoder
+ *   The decoder, on a character that begins no other value.
+ *
+ * @return struct json*
+ *   The node of the value; otherwise NULL.
+ */
+static struct json *decode_word(struct json_decoder *decoder) {
+  // The position stays when the word isn't there, and moves to the last letter
+  // of the one that is.
+  if (st_starts_with(decoder->tokenizer, "true") == 1) {
+    return json_bool(1);
+  }
+  if (st_starts_with(decoder->tokenizer, "false") == 1) {
+    return json_bool(0);
+  }
+  if (st_starts_with(decoder->tokenizer, "null") == 1) {
+    return json_null();
+  }
+  return refuse(decoder, JSON_MISSING_VALUE);
+}
+
+/**
+ * Decodes one element of an array.
+ *
+ * A decoded object is the chain of its members, linked through next, the same
+ * link that the elements of an array use. So the chain goes into one node without
+ * a key, the form that json_empty_object() and json_push() build. Only a member
+ * has a key.
+ *
+ * @param struct json_decoder *decoder
+ *   The decoder, at the start of the element.
+ * @param size_t level
+ *   The number of arrays and objects around the element, with its array.
+ *
+ * @return struct json*
+ *   The node of the element; otherwise NULL.
+ */
+static struct json *decode_array_element(struct json_decoder *decoder, size_t level) {
+  struct json *element = decode_value(decoder, level);
+  if (element == NULL || element->key == NULL) {
+    return element;
+  }
+  struct json *object = json_create(JSON_OBJECT, element);
+  if (object == NULL) {
+    json_destroy(element);
+  }
+  return object;
 }
 
 /**
@@ -290,138 +339,84 @@ static struct json *decode_number(struct string_tokenizer *tokenizer) {
  * decoded so far before the NULL return, so no node of the partial array
  * is left to the caller.
  *
- * @param struct string_tokenizer *tokenizer
- *   The string tokenizer instance, on the '[' of the array.
+ * @param struct json_decoder *decoder
+ *   The decoder, on the '[' of the array.
  * @param size_t level
  *   The number of arrays and objects around the elements, with this array.
  *
  * @return struct json*
- *   Returns the decoded JSON object instance; otherwise, NULL.
+ *   The node of the array; otherwise NULL.
  */
-static struct json *decode_array(struct string_tokenizer *tokenizer, size_t level) {
-  // Loop through the comma separated array elements.
-  char token = '\0';
-  struct json *head = NULL, *current = NULL, *prev = NULL;
-  do {
-    // Get the next valid token.
-    token = next_part(tokenizer);
-    // An empty array closes right after '[': the decode returns the array
-    // without elements that json_array() builds. Only the first pass can
-    // close here, while head is still NULL and no element is linked yet; a
-    // ']' on a later pass closes a list that already holds elements, and
-    // the decode fails on it below, as before.
-    if (token == ']' && head == NULL) {
-      return json_array();
-    }
-    // Decodes the array value.
-    current = decode_value(tokenizer, level);
-    if (current == NULL) {
-      // The failed step frees everything allocated so far: the elements
-      // decoded before this one must not leak on the failure path.
-      json_destroy(head);
-      return NULL;
-    }
-    // A decoded object is the chain of its members, linked through next,
-    // the same link the array elements use. Wrap the chain in one node
-    // without a key, the form json_empty_object() and json_push() build,
-    // so the array's chain never touches the members. Only an object
-    // member carries a key: json_create sets every node's key to NULL,
-    // and only decode_object assigns one.
-    if (current->key != NULL) {
-      struct json *object_element = json_create(JSON_OBJECT, current);
-      if (object_element == NULL) {
-        // Free the element just decoded and the elements decoded so far.
-        json_destroy(current);
-        json_destroy(head);
-        return NULL;
-      }
-      current = object_element;
-    }
-    // Get the next valid token.
-    token = next_part(tokenizer);
-    // Updates the position of the current element in the linked list.
-    if (head == NULL) {
-      head = current;
-      prev = current;
-    } else {
-      prev->next = current;
-      current->prev = prev;
-      prev = current;
-    }
-  } while (token == ',');
-  // Check the JSON array closing token.
-  if (token != ']') {
-    json_destroy(head);
-    return NULL;
+static struct json *decode_array(struct json_decoder *decoder, size_t level) {
+  // Only an array without elements closes here. A ']' after a comma is refused
+  // below, where a value is expected.
+  char token = next_part(decoder->tokenizer);
+  if (token == ']') {
+    return json_array();
   }
-  // Create the array instance.
-  struct json *decoded_array = json_create(JSON_ARRAY, head);
-  if (decoded_array == NULL) {
-    // The failed step frees everything allocated so far: json_destroy frees
-    // the elements with their subtrees; freeing the first element alone
-    // would leak the elements after it.
-    json_destroy(head);
-    return NULL;
+  // Decode the first element, and then one after each comma.
+  struct json *head = decode_array_element(decoder, level);
+  struct json *last = head;
+  while (last != NULL) {
+    token = next_part(decoder->tokenizer);
+    if (token != ',') {
+      break;
+    }
+    (void)next_part(decoder->tokenizer);
+    struct json *element = decode_array_element(decoder, level);
+    if (element != NULL) {
+      element->prev = last;
+      last->next = element;
+    }
+    last = element;
   }
-  // JSON array decoding completed.
-  return decoded_array;
+  // An element that failed has left its reason, if it wasn't the memory.
+  if (last != NULL && token != ']') {
+    (void)refuse(decoder, "a comma or ] is expected here");
+    last = NULL;
+  }
+  struct json *array = (last != NULL) ? json_create(JSON_ARRAY, head) : NULL;
+  if (array == NULL) {
+    json_destroy(head);
+  }
+  return array;
 }
 
 /**
- * Decodes one member of a JSON object.
+ * Decodes one member of a JSON object: its key, the colon and its value.
  *
- * The member is one key node: the key string between double quotes, the
- * colon, and the value decoded by decode_value(). The helper returns the
- * member node with its key and value set, or NULL when the key, the colon
- * or the value fails to decode; the failed step frees the member's own key
- * and value, and the caller frees the members decoded before this one.
- *
- * @param struct string_tokenizer *tokenizer
- *   The string tokenizer instance, positioned at the start of the member.
+ * @param struct json_decoder *decoder
+ *   The decoder, at the start of the member.
  * @param size_t level
  *   The number of arrays and objects around the value, with this member's object.
  *
  * @return struct json*
- *   Returns the decoded member node; otherwise, NULL.
+ *   The node of the member, with its key and its value; otherwise NULL.
  */
-static struct json *decode_object_member(struct string_tokenizer *tokenizer, size_t level) {
-  // Extract the object key.
-  char *key = json_read_string(tokenizer);
+static struct json *decode_object_member(struct json_decoder *decoder, size_t level) {
+  const char quote = st_current_token(decoder->tokenizer);
+  if (quote != '"') {
+    return refuse(decoder, "a key in double quotes is expected here");
+  }
+  char *key = json_read_string(decoder->tokenizer, &decoder->reason);
   if (key == NULL) {
-    // Not a member key: the caller frees the members decoded before this one.
     return NULL;
   }
-  // Check for the colon (:) character.
-  char token = next_part(tokenizer);
-  if (token != ':') {
-    // The failed step frees everything allocated so far: the key of this
-    // member must not leak on the failure path.
-    free(key);
-    return NULL;
+  struct json *value = NULL;
+  const char colon = next_part(decoder->tokenizer);
+  if (colon == ':') {
+    (void)next_part(decoder->tokenizer);
+    value = decode_value(decoder, level);
+  } else {
+    (void)refuse(decoder, "a colon is expected here");
   }
-  // Get the next valid token.
-  (void)next_part(tokenizer);
-  // Decodes the object value.
-  struct json *value = decode_value(tokenizer, level);
-  if (value == NULL) {
-    // The failed step frees everything allocated so far: the key of this
-    // member must not leak on the failure path.
-    free(key);
-    return NULL;
-  }
-  // Create the object instance.
-  struct json *member = json_create(JSON_OBJECT, value);
+  struct json *member = (value != NULL) ? json_create(JSON_OBJECT, value) : NULL;
   if (member == NULL) {
-    // The failed step frees everything allocated so far: the key of this
-    // member and the value just decoded with its subtree must not leak.
-    free(key);
     json_destroy(value);
+    allocator_free(key);
     return NULL;
   }
-  // Set the object value and the key.
   member->key = key;
-  member->value = value;
-  // The member is decoded.
   return member;
 }
 
@@ -433,111 +428,87 @@ static struct json *decode_object_member(struct string_tokenizer *tokenizer, siz
  * members decoded so far before the NULL return, so no node of the partial
  * object is left to the caller.
  *
- * @param struct string_tokenizer *tokenizer
- *   The string tokenizer instance, on the '{' of the object.
+ * @param struct json_decoder *decoder
+ *   The decoder, on the '{' of the object.
  * @param size_t level
  *   The number of arrays and objects around the members, with this object.
  *
  * @return struct json*
- *   Returns the decoded JSON object instance; otherwise, NULL.
+ *   The first member, which leads to the others; otherwise NULL.
  */
-static struct json *decode_object(struct string_tokenizer *tokenizer, size_t level) {
-  // Loop through the comma separated members.
-  char token = '\0';
-  struct json *head = NULL, *prev = NULL;
-  do {
-    // Move to the next valid token.
-    token = next_part(tokenizer);
-    // An empty object closes right after '{': the decode returns the object
-    // without members that json_empty_object() builds. Only the first pass
-    // can close here, while head is still NULL and no member is linked yet;
-    // a '}' on a later pass closes a list that already holds members, and
-    // the decode fails on it below, as before.
-    if (token == '}' && head == NULL) {
-      return json_empty_object();
+static struct json *decode_object(struct json_decoder *decoder, size_t level) {
+  // Only an object without members closes here. A '}' after a comma is refused
+  // below, where a key is expected.
+  char token = next_part(decoder->tokenizer);
+  if (token == '}') {
+    return json_empty_object();
+  }
+  // Decode the first member, and then one after each comma.
+  struct json *head = decode_object_member(decoder, level);
+  struct json *last = head;
+  while (last != NULL) {
+    token = next_part(decoder->tokenizer);
+    if (token != ',') {
+      break;
     }
-    // Decodes one member: its key node, or NULL when the member fails.
-    struct json *current = decode_object_member(tokenizer, level);
-    if (current == NULL) {
-      // The failed step frees everything allocated so far: the members
-      // decoded before this one must not leak on the failure path.
-      json_destroy(head);
-      return NULL;
+    (void)next_part(decoder->tokenizer);
+    struct json *member = decode_object_member(decoder, level);
+    if (member != NULL) {
+      member->prev = last;
+      last->next = member;
     }
-    // Get the next valid token.
-    token = next_part(tokenizer);
-    // Updates the position of the current element in the linked list.
-    if (head == NULL) {
-      head = current;
-      prev = current;
-    } else {
-      prev->next = current;
-      current->prev = prev;
-      prev = current;
-    }
-  } while (token == ',');
-  // Check the JSON object closing token.
-  if (token != '}') {
+    last = member;
+  }
+  // A member that failed has left its reason, if it wasn't the memory.
+  if (last != NULL && token != '}') {
+    (void)refuse(decoder, "a comma or } is expected here");
+    last = NULL;
+  }
+  if (last == NULL) {
     json_destroy(head);
     return NULL;
   }
-  // JSON object decoding completed.
   return head;
 }
 
 /** {@inheritdoc} */
-static struct json *decode_value(struct string_tokenizer *tokenizer, size_t level) {
-  // Get the current token in the tokenizer.
-  const char token = st_current_token(tokenizer);
+static struct json *decode_value(struct json_decoder *decoder, size_t level) {
+  const char token = st_current_token(decoder->tokenizer);
   // One level more than the limit is refused, so the calls inside each other
   // can't use up the stack.
   if ((token == '{' || token == '[') && level >= JSON_MAX_DEPTH) {
-    return NULL;
+    return refuse(decoder, "arrays and objects lie too deep inside each other");
   }
-  // Decodes the token based on the different types of JSON values.
-  // Check for object token.
+  // The first character says which type the value has.
   if (token == '{') {
-    return decode_object(tokenizer, level + 1);
+    return decode_object(decoder, level + 1);
   }
-  // Check for array token.
   if (token == '[') {
-    return decode_array(tokenizer, level + 1);
+    return decode_array(decoder, level + 1);
   }
-  // Check for string double-quote token.
-  if (token == '\"') {
-    return decode_string(tokenizer);
+  if (token == '"') {
+    return decode_string(decoder);
   }
-  // Check for number token: a JSON number starts with '-' or a digit,
-  // and the digit test joins with &&, so other tokens fall through.
   if (token == '-' || (token >= '0' && token <= '9')) {
-    return decode_number(tokenizer);
+    return decode_number(decoder);
   }
-  // Check for boolean tokens(true or false).
-  if (token == 't' || token == 'f') {
-    return decode_boolean(tokenizer);
-  }
-  // Check for null token.
-  if (token == 'n') {
-    return decode_null(tokenizer);
-  }
-  // Invalid JSON token.
-  return NULL;
+  return decode_word(decoder);
 }
 
 /** {@inheritdoc} */
-struct json *json_decode_text(struct string_tokenizer *tokenizer) {
+struct json *json_decode_text(struct json_decoder *decoder) {
   // Only white space may stand before the value.
-  (void)skip_json_whitespace(tokenizer);
-  struct json *json_object = decode_value(tokenizer, 0);
+  (void)skip_json_whitespace(decoder->tokenizer);
+  struct json *json_object = decode_value(decoder, 0);
   if (json_object == NULL) {
     return NULL;
   }
   // And only white space after it: anything else means that the text holds more
   // than the one value, or that it is damaged.
-  char token = next_part(tokenizer);
+  const char token = next_part(decoder->tokenizer);
   if (token != '\0') {
     json_destroy(json_object);
-    return NULL;
+    return refuse(decoder, "nothing may follow the value");
   }
   return json_object;
 }

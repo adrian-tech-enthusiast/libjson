@@ -1,13 +1,15 @@
 #include <stdio.h>
 #include <stdlib.h>
-#include "json_builder_allocation_unit_tests.h"
+#include <allocator.h>
+#include <allocator_counter.h>
+#include "allocation_unit_tests.h"
+#include "json_array_member_unit_tests.h"
 #include "json_builder_unit_tests.h"
 #include "json_count_unit_tests.h"
-#include "json_decode_allocation_unit_tests.h"
 #include "json_decode_unit_tests.h"
 #include "json_destroy_unit_tests.h"
-#include "json_encode_allocation_unit_tests.h"
 #include "json_encode_unit_tests.h"
+#include "json_error_unit_tests.h"
 #include "json_iterator_unit_tests.h"
 #include "json_language_unit_tests.h"
 #include "json_limits_unit_tests.h"
@@ -21,149 +23,79 @@
 #include "json_value_unit_tests.h"
 
 /**
- * The allocation failure checks need the wrapper around malloc and libstr's
- * functions that allocate, which only the build that defines
- * JSON_TEST_MALLOC_WRAPPER provides (see tests/malloc_wrapper.c).
+ * A group of tests.
  */
-#ifdef JSON_TEST_MALLOC_WRAPPER
+struct test_group {
+  /**
+   * What the group tests, for the line above its results.
+   *
+   * @var const char *name.
+   */
+  const char *name;
+
+  /**
+   * Runs the tests, and gives EXIT_SUCCESS or EXIT_FAILURE.
+   *
+   * @var int (*run)(void).
+   */
+  int (*run)(void);
+};
 
 /**
- * Runs the tests that make allocations fail.
- *
- * @return int
- *   EXIT_SUCCESS if all tests pass, otherwise EXIT_FAILURE.
+ * All groups that need no control over the memory.
  */
-static int run_allocation_unit_tests(void) {
-  printf("\n------------------------------ Unit Test: decode allocation failures ------------------------------\n");
-  if (run_json_decode_allocation_unit_tests() == EXIT_FAILURE) {
-    // Unit tests failed.
-    return EXIT_FAILURE;
-  }
-  printf("\n------------------------------ Unit Test: encode allocation failures ------------------------------\n");
-  if (run_json_encode_allocation_unit_tests() == EXIT_FAILURE) {
-    // Unit tests failed.
-    return EXIT_FAILURE;
-  }
-  printf("\n------------------------------ Unit Test: builder allocation failures ------------------------------\n");
-  if (run_json_builder_allocation_unit_tests() == EXIT_FAILURE) {
-    // Unit tests failed.
-    return EXIT_FAILURE;
-  }
-  return EXIT_SUCCESS;
-}
-
-#endif // JSON_TEST_MALLOC_WRAPPER
+static const struct test_group test_groups[] = {
+  {"json_decode()", run_json_decode_unit_tests},
+  {"the reason and its place", run_json_error_unit_tests},
+  {"json_open()", run_json_open_unit_tests},
+  {"json_encode()", run_json_encode_unit_tests},
+  {"strings and their escapes", run_json_string_unit_tests},
+  {"stray bytes and depth", run_json_limits_unit_tests},
+  {"json_find_node()", run_json_iterator_unit_tests},
+  {"json_save()", run_json_save_unit_tests},
+  {"json_destroy()", run_json_destroy_unit_tests},
+  {"json builders", run_json_builder_unit_tests},
+  {"json_push()", run_json_push_unit_tests},
+  {"members in arrays", run_json_array_member_unit_tests},
+  {"json_count()", run_json_count_unit_tests},
+  {"the numbers of nodes", run_json_node_number_unit_tests},
+  {"numbers in every language", run_json_language_unit_tests},
+  {"calls with something missing", run_json_missing_unit_tests},
+  {"json value conversions", run_json_value_unit_tests},
+  {"json round trips", run_json_round_trip_unit_tests}
+};
 
 /**
- * Runs the tests that link nodes with json_push(), count them, read their numbers,
- * also in other languages, and leave something out.
+ * Runs all tests, and checks after each group that no block is left.
  *
  * @return int
- *   EXIT_SUCCESS if all tests pass, otherwise EXIT_FAILURE.
- */
-static int run_node_unit_tests(void) {
-  printf("\n------------------------------ Unit Test: json_push() ------------------------------\n");
-  if (run_json_push_unit_tests() == EXIT_FAILURE) {
-    // Unit tests failed.
-    return EXIT_FAILURE;
-  }
-  printf("\n------------------------------ Unit Test: json_count() ------------------------------\n");
-  if (run_json_count_unit_tests() == EXIT_FAILURE) {
-    // Unit tests failed.
-    return EXIT_FAILURE;
-  }
-  printf("\n------------------------------ Unit Test: the numbers of nodes ------------------------------\n");
-  if (run_json_node_number_unit_tests() == EXIT_FAILURE) {
-    // Unit tests failed.
-    return EXIT_FAILURE;
-  }
-  printf("\n------------------------------ Unit Test: numbers in every language ------------------------------\n");
-  if (run_json_language_unit_tests() == EXIT_FAILURE) {
-    // Unit tests failed.
-    return EXIT_FAILURE;
-  }
-  printf("\n------------------------------ Unit Test: calls with something missing ------------------------------\n");
-  if (run_json_missing_unit_tests() == EXIT_FAILURE) {
-    // Unit tests failed.
-    return EXIT_FAILURE;
-  }
-  printf("\n------------------------------ Unit Test: json value conversions ------------------------------\n");
-  if (run_json_value_unit_tests() == EXIT_FAILURE) {
-    // Unit tests failed.
-    return EXIT_FAILURE;
-  }
-  return EXIT_SUCCESS;
-}
-
-/**
- * Main Unit Testing controller function.
- *
- * @return int
- *   The constant that represent the exit status.
+ *   EXIT_SUCCESS when every test passed, otherwise EXIT_FAILURE.
  */
 int main(void) {
-  printf("------------------------------ Unit Test: json_decode() ------------------------------\n");
-  if (run_json_decode_unit_tests() == EXIT_FAILURE) {
-    // Unit tests failed.
+  // The counter stands before malloc(), and has to stay as long as the program
+  // uses memory.
+  static struct allocator_counter counter;
+  if (allocator_counter_start(&counter, NULL) != 0) {
+    printf("FAIL: the counter could not be started\n");
     return EXIT_FAILURE;
   }
-  printf("\n------------------------------ Unit Test: json_open() ------------------------------\n");
-  if (run_json_open_unit_tests() == EXIT_FAILURE) {
-    // Unit tests failed.
+  const struct allocator counting_allocator = allocator_counter_functions(&counter);
+  if (allocator_set(&counting_allocator) != 0) {
+    printf("FAIL: the counter could not be set as the allocator\n");
     return EXIT_FAILURE;
   }
-  printf("\n------------------------------ Unit Test: json_encode() ------------------------------\n");
-  if (run_json_encode_unit_tests() == EXIT_FAILURE) {
-    // Unit tests failed.
-    return EXIT_FAILURE;
+
+  for (size_t i = 0; i < sizeof(test_groups) / sizeof(test_groups[0]); i++) {
+    printf("\n------------------------------ Unit Test: %s ------------------------------\n", test_groups[i].name);
+    const int status = test_groups[i].run();
+    const size_t block_count = allocator_counter_blocks(&counter);
+    if (block_count != 0) {
+      printf("FAIL: %zu blocks are left\n", block_count);
+    }
+    if (status != EXIT_SUCCESS || block_count != 0) {
+      return EXIT_FAILURE;
+    }
   }
-  printf("\n------------------------------ Unit Test: strings and their escapes ------------------------------\n");
-  if (run_json_string_unit_tests() == EXIT_FAILURE) {
-    // Unit tests failed.
-    return EXIT_FAILURE;
-  }
-  printf("\n------------------------------ Unit Test: stray bytes and depth ------------------------------\n");
-  if (run_json_limits_unit_tests() == EXIT_FAILURE) {
-    // Unit tests failed.
-    return EXIT_FAILURE;
-  }
-  printf("\n------------------------------ Unit Test: json_find_node() ------------------------------\n");
-  if (run_json_iterator_unit_tests() == EXIT_FAILURE) {
-    // Unit tests failed.
-    return EXIT_FAILURE;
-  }
-  printf("\n------------------------------ Unit Test: json_save() ------------------------------\n");
-  if (run_json_save_unit_tests() == EXIT_FAILURE) {
-    // Unit tests failed.
-    return EXIT_FAILURE;
-  }
-  printf("\n------------------------------ Unit Test: json_destroy() ------------------------------\n");
-  if (run_json_destroy_unit_tests() == EXIT_FAILURE) {
-    // Unit tests failed.
-    return EXIT_FAILURE;
-  }
-  printf("\n------------------------------ Unit Test: json builders ------------------------------\n");
-  if (run_json_builder_unit_tests() == EXIT_FAILURE) {
-    // Unit tests failed.
-    return EXIT_FAILURE;
-  }
-  if (run_node_unit_tests() == EXIT_FAILURE) {
-    // Unit tests failed.
-    return EXIT_FAILURE;
-  }
-  printf("\n------------------------------ Unit Test: json round trips ------------------------------\n");
-  if (run_json_round_trip_unit_tests() == EXIT_FAILURE) {
-    // Unit tests failed.
-    return EXIT_FAILURE;
-  }
-  // Only the test build has the wrapper that these tests need.
-#ifdef JSON_TEST_MALLOC_WRAPPER
-  if (run_allocation_unit_tests() == EXIT_FAILURE) {
-    // Unit tests failed.
-    return EXIT_FAILURE;
-  }
-#endif
-  printf("\n");
-  // Unit tests succeeded.
-  return EXIT_SUCCESS;
+  printf("\n------------------------------ Unit Test: missing memory ------------------------------\n");
+  return run_allocation_unit_tests(&counter);
 }

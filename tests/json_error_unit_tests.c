@@ -1,0 +1,312 @@
+#include <errno.h>
+#include <math.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <allocator.h>
+#include <filehelper.h>
+#include "../include/json.h"
+#include "json_error_unit_tests.h"
+
+/**
+ * The files that the checks write, and one that is never there.
+ */
+#define ERROR_FILE "build/json_error_unit_tests.json"
+#define MISSING_FILE "build/json_error_unit_tests_missing.json"
+#define MISSING_FOLDER_FILE "build/json_error_unit_tests_missing/file.json"
+
+/**
+ * A text that is refused, beside one that differs in the mistake only.
+ */
+struct refused_text {
+  /**
+   * The text that is refused.
+   *
+   * @var const char *text.
+   */
+  const char *text;
+
+  /**
+   * The text without the mistake.
+   *
+   * @var const char *right_text.
+   */
+  const char *right_text;
+
+  /**
+   * What json_error_text() has to give.
+   *
+   * @var const char *expected.
+   */
+  const char *expected;
+};
+
+/**
+ * Prints the result of one check.
+ *
+ * @param int is_right
+ *   1 when the check passed, otherwise 0.
+ * @param const char *name
+ *   What was checked.
+ *
+ * @return int
+ *   The number of failures: 0 or 1.
+ */
+static int report(int is_right, const char *name) {
+  printf("[%s] %s\n", (is_right == 1) ? "Passed" : "Failed", name);
+  return (is_right == 1) ? 0 : 1;
+}
+
+/**
+ * Checks that an error gives the expected text.
+ *
+ * @param const struct json_error *error
+ *   The error.
+ * @param const char *expected
+ *   The text.
+ *
+ * @return int
+ *   1 when both are the same, otherwise 0.
+ */
+static int gives_text(const struct json_error *error, const char *expected) {
+  char text[JSON_ERROR_TEXT_SIZE] = "";
+  const int status = json_error_text(error, text, sizeof(text));
+  const int difference = strcmp(text, expected);
+  if (difference != 0) {
+    printf("  expected \"%s\", got \"%s\"\n", expected, text);
+  }
+  return (status == 0 && difference == 0) ? 1 : 0;
+}
+
+/**
+ * Decodes each of the given texts, which must be refused for the right reason, and
+ * the text without the mistake, which must be accepted.
+ *
+ * @param const struct refused_text *texts
+ *   The texts.
+ * @param size_t text_count
+ *   Their number.
+ *
+ * @return int
+ *   The number of failures.
+ */
+static int check_refused_texts(const struct refused_text *texts, size_t text_count) {
+  int failures = 0;
+  for (size_t i = 0; i < text_count; i++) {
+    struct json_error error = {.line = 0, .column = 0, .reason = ""};
+    struct json *refused = json_decode_with_error(texts[i].text, &error);
+    const int is_reason_right = gives_text(&error, texts[i].expected);
+    struct json *accepted = json_decode_with_error(texts[i].right_text, &error);
+    const int is_right = (refused == NULL && is_reason_right == 1 && accepted != NULL);
+    failures += report(is_right, texts[i].expected);
+    json_destroy(refused);
+    json_destroy(accepted);
+  }
+  return failures;
+}
+
+/**
+ * Checks the reasons that belong to values, arrays and objects.
+ *
+ * @return int
+ *   The number of failures.
+ */
+static int check_structure(void) {
+  const struct refused_text texts[] = {
+    {"", "1", "line 1, column 1: a value is expected here"},
+    {" \n\t ", " \n\t 1", "line 2, column 3: a value is expected here"},
+    {"[1,]", "[1,2]", "line 1, column 4: a value is expected here"},
+    {"[1,\n tru]", "[1,\n true]", "line 2, column 2: a value is expected here"},
+    {"{\"a\":}", "{\"a\":1}", "line 1, column 6: a value is expected here"},
+    {"[1 2]", "[1,2]", "line 1, column 4: a comma or ] is expected here"},
+    {"[1\r\n,2\r\n 3]", "[1\r\n,2\r\n]", "line 3, column 2: a comma or ] is expected here"},
+    {"[[1,2]", "[[1,2]]", "line 1, column 7: a comma or ] is expected here"},
+    {"{\"a\":1 \"b\":2}", "{\"a\":1,\"b\":2}", "line 1, column 8: a comma or } is expected here"},
+    {"{\"a\":1", "{\"a\":1}", "line 1, column 7: a comma or } is expected here"},
+    {"{\"a\":1,}", "{\"a\":1}", "line 1, column 8: a key in double quotes is expected here"},
+    {"{a:1}", "{\"a\":1}", "line 1, column 2: a key in double quotes is expected here"},
+    {"{\"a\" 1}", "{\"a\" :1}", "line 1, column 6: a colon is expected here"},
+    {"[1] x", "[1] ", "line 1, column 5: nothing may follow the value"},
+    {"{}\n{}", "{}\n", "line 2, column 1: nothing may follow the value"}
+  };
+  return check_refused_texts(texts, sizeof(texts) / sizeof(texts[0]));
+}
+
+/**
+ * Checks the reasons that belong to numbers and strings.
+ *
+ * @return int
+ *   The number of failures.
+ */
+static int check_numbers_and_strings(void) {
+  const struct refused_text texts[] = {
+    {"[1,2.5.1]", "[1,2.51]", "line 1, column 4: this is no JSON number"},
+    {"[01]", "[10]", "line 1, column 2: this is no JSON number"},
+    {"[-]", "[-1]", "line 1, column 2: this is no JSON number"},
+    {"[1.]", "[1.0]", "line 1, column 2: this is no JSON number"},
+    {"[1e+]", "[1e+1]", "line 1, column 2: this is no JSON number"},
+    {"[1,1e309]", "[1,1e308]", "line 1, column 4: the number is too large for a double"},
+    {"[-1e99999]", "[-1e-99999]", "line 1, column 2: the number is too large for a double"},
+    {"[1,\"ab]", "[1,\"ab\"]", "line 1, column 4: this string never closes"},
+    {"[\"ab\\\"]", "[\"ab\\\\\"]", "line 1, column 2: this string never closes"},
+    {"[\"a\tb\"]", "[\"a\\tb\"]", "line 1, column 4: a control character in a string needs an escape"},
+    {"[\"a\nb\"]", "[\"a\\nb\"]", "line 1, column 4: a control character in a string needs an escape"},
+    {"[\"\\n\\x\"]", "[\"\\n\\\\x\"]", "line 1, column 5: JSON has no such escape"},
+    {"[\"a\\u12g4\"]", "[\"a\\u1234\"]", "line 1, column 4: four hexadecimal digits must follow \\u"},
+    {"[\"\\u0000\"]", "[\"\\u0001\"]", "line 1, column 3: a C text can't hold \\u0000"},
+    {"[\"\\ud83d\"]", "[\"\\ud83d\\ude00\"]", "line 1, column 3: the other half of a surrogate pair is missing"},
+    {"[\"\\ud83dx\\ude00\"]", "[\"\\ud83d\\ude00\"]", "line 1, column 3: the other half of a surrogate pair is missing"},
+    {"[\"\\ud83d\\u0041\"]", "[\"\\ud83d\\ude00\"]", "line 1, column 3: the other half of a surrogate pair is missing"},
+    {"[\"\\ude00\"]", "[\"\\ud83d\\ude00\"]", "line 1, column 3: the other half of a surrogate pair is missing"},
+    {"{\"a\\q\":1}", "{\"a\\\\q\":1}", "line 1, column 4: JSON has no such escape"}
+  };
+  return check_refused_texts(texts, sizeof(texts) / sizeof(texts[0]));
+}
+
+/**
+ * Decodes a text with one level more than allowed.
+ *
+ * @return int
+ *   The number of failures.
+ */
+static int check_depth(void) {
+  char text[JSON_MAX_DEPTH + 2];
+  memset(text, '[', JSON_MAX_DEPTH + 1);
+  text[JSON_MAX_DEPTH + 1] = '\0';
+  struct json_error error = {.line = 0, .column = 0, .reason = ""};
+  struct json *refused = json_decode_with_error(text, &error);
+  const int is_right = gives_text(&error, "line 1, column 513: arrays and objects lie too deep inside each other");
+  json_destroy(refused);
+  return report(refused == NULL && is_right == 1, "one level too many");
+}
+
+/**
+ * Checks the reasons that have no place, and that a success writes no reason.
+ *
+ * @return int
+ *   The number of failures.
+ */
+static int check_no_place(void) {
+  struct json_error error = {.line = 7, .column = 7, .reason = "as before"};
+  struct json *tree = json_decode_with_error("[1]", &error);
+  int is_right = gives_text(&error, "line 7, column 7: as before");
+  int failures = report(tree != NULL && is_right == 1, "a text that is accepted leaves the error alone");
+  json_destroy(tree);
+
+  tree = json_decode_with_error(NULL, &error);
+  is_right = gives_text(&error, "there is no text");
+  failures += report(tree == NULL && error.line == 0 && error.column == 0, "a missing text has no place");
+  failures += report(is_right, "a missing text has its reason");
+  json_destroy(tree);
+
+  tree = json_decode_with_error("[1", NULL);
+  failures += report(tree == NULL, "a text is refused also when nobody wants the reason");
+  json_destroy(tree);
+  return failures;
+}
+
+/**
+ * Opens a file with a mistake, one without, and one that isn't there.
+ *
+ * @return int
+ *   The number of failures.
+ */
+static int check_files(void) {
+  struct json_error error = {.line = 0, .column = 0, .reason = ""};
+  int status = file_put_contents(ERROR_FILE, "{\n  \"a\": 1,\n  \"b\" 2\n}\n");
+  struct json *tree = json_open_with_error(ERROR_FILE, &error);
+  int is_right = gives_text(&error, "line 3, column 7: a colon is expected here");
+  int failures = report(status == WRITE_SUCCESS && tree == NULL && is_right == 1, "a file with a mistake");
+  json_destroy(tree);
+
+  status = file_put_contents(ERROR_FILE, "{\n  \"a\": 1,\n  \"b\": 2\n}\n");
+  tree = json_open_with_error(ERROR_FILE, &error);
+  failures += report(status == WRITE_SUCCESS && tree != NULL, "the file without the mistake");
+  json_destroy(tree);
+  (void)remove(ERROR_FILE);
+
+  tree = json_open_with_error(MISSING_FILE, &error);
+  const char *system_reason = strerror(ENOENT);
+  is_right = gives_text(&error, system_reason);
+  failures += report(tree == NULL && is_right == 1, "a file that isn't there has the system's reason");
+  json_destroy(tree);
+  return failures;
+}
+
+/**
+ * Checks json_error_text() with little room and with missing pointers.
+ *
+ * @return int
+ *   The number of failures.
+ */
+static int check_room(void) {
+  const struct json_error error = {.line = 12, .column = 3, .reason = "why"};
+  const char expected[] = "line 12, column 3: why";
+  char text[] = "**********************";
+  int is_right = 1;
+  // A text that is cut off keeps its beginning and its closing NUL.
+  for (size_t size = 1; size <= sizeof(expected); size++) {
+    memset(text, '*', sizeof(text));
+    const int status = json_error_text(&error, text, size);
+    const int difference = strncmp(text, expected, size - 1);
+    const int expected_status = (size == sizeof(expected)) ? 0 : 1;
+    if (status != expected_status || difference != 0 || text[size - 1] != '\0') {
+      is_right = 0;
+    }
+    if (size < sizeof(text) && text[size] != '*') {
+      is_right = 0;
+    }
+  }
+  int failures = report(is_right, "a text is cut off where the room ends");
+  text[0] = '*';
+  int status = json_error_text(&error, text, 0);
+  failures += report(status == 1 && text[0] == '*', "no room is refused");
+  status = json_error_text(NULL, text, sizeof(text));
+  failures += report(status == 1 && text[0] == '*', "a missing error is refused");
+  status = json_error_text(&error, NULL, sizeof(text));
+  failures += report(status == 1, "a missing place for the text is refused");
+  return failures;
+}
+
+/**
+ * Checks the reason that json_encode() leaves in errno, and json_save() with it.
+ *
+ * @return int
+ *   The number of failures.
+ */
+static int check_encoding(void) {
+  struct json *number = json_number(NAN);
+  errno = 0;
+  char *text = json_encode(number);
+  int failures = report(text == NULL && errno == EINVAL, "json_encode() of a number that JSON doesn't have");
+  allocator_free(text);
+  errno = 0;
+  int status = json_save(number, ERROR_FILE);
+  failures += report(status == 1 && errno == EINVAL, "json_save() of a number that JSON doesn't have");
+  json_destroy(number);
+
+  number = json_number(1.0);
+  errno = 0;
+  status = json_save(number, MISSING_FOLDER_FILE);
+  failures += report(status == 1 && errno == ENOENT, "json_save() into a folder that isn't there");
+  errno = 0;
+  status = json_save(number, NULL);
+  failures += report(status == 1 && errno == EINVAL, "json_save() without a path");
+  status = json_save(number, ERROR_FILE);
+  failures += report(status == 0, "json_save() of a number");
+  (void)remove(ERROR_FILE);
+  json_destroy(number);
+  return failures;
+}
+
+/** {@inheritdoc} */
+int run_json_error_unit_tests(void) {
+  int failures = check_structure();
+  failures += check_numbers_and_strings();
+  failures += check_depth();
+  failures += check_no_place();
+  failures += check_files();
+  failures += check_room();
+  failures += check_encoding();
+  return (failures == 0) ? EXIT_SUCCESS : EXIT_FAILURE;
+}
