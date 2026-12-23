@@ -5,12 +5,13 @@
  * Reset the call counter and stop failing calls.
  *
  * The wrapper (tests/malloc_wrapper.c) counts every allocation call of the
- * test app since the last reset — malloc and st_copy_string calls together —
- * and fails one of them on request, so a test can run each allocation failure
- * path of a function in turn. These functions exist only in a build that
- * defines JSON_TEST_MALLOC_WRAPPER and links the test app with
- * -Wl,--wrap=malloc and -Wl,--wrap=st_copy_string; every other build compiles
- * the wrapper away.
+ * test app since the last reset, and fails one of them on request, so a test
+ * can run each allocation failure path of a function in turn. The calls are
+ * those to malloc() and to the functions of libstr that allocate:
+ * st_copy_string(), st_create_empty(), st_expand_string(), st_append_string()
+ * and st_append_double(). These functions exist only in a build that defines
+ * JSON_TEST_MALLOC_WRAPPER and links the test app with -Wl,--wrap for each of
+ * them; every other build compiles the wrapper away.
  */
 void malloc_wrapper_reset(void);
 

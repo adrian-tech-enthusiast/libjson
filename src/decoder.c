@@ -2,6 +2,7 @@
 #include <math.h>
 #include <stddef.h>
 #include "decoder.h"
+#include "escape.h"
 
 /**
  * Decodes a JSON string value.
@@ -13,8 +14,8 @@
  *   Returns the decoded JSON object instance; otherwise, NULL.
  */
 static struct json *decode_string(struct string_tokenizer *tokenizer) {
-  // Get the substring between the double quotes.
-  char *value = st_sub_string(tokenizer, '\"', '\"');
+  // Get the characters between the double quotes.
+  char *value = json_read_string(tokenizer);
   if (value == NULL) {
     return NULL;
   }
@@ -329,7 +330,7 @@ static struct json *decode_array(struct string_tokenizer *tokenizer) {
  */
 static struct json *decode_object_member(struct string_tokenizer *tokenizer) {
   // Extract the object key.
-  char *key = st_sub_string(tokenizer, '\"', '\"');
+  char *key = json_read_string(tokenizer);
   if (key == NULL) {
     // Not a member key: the caller frees the members decoded before this one.
     return NULL;

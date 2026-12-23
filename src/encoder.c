@@ -1,6 +1,7 @@
 #include <math.h>
 #include <string.h>
 #include "encoder.h"
+#include "escape.h"
 
 /**
  * Encodes a JSON string value.
@@ -23,9 +24,9 @@ static int encode_string(struct json *json_object, struct string_tokenizer *toke
   if (value == NULL) {
     return 0;
   }
-  // Append the quoted string value; libstr returns 0 on success and 1 on
-  // failure, the opposite of this function's own return.
-  if (st_append_quoted_string(tokenizer, value) == 1) {
+  // Append the string value between quotes; json_write_string() returns 0 on
+  // success and 1 on failure, the opposite of this function's own return.
+  if (json_write_string(tokenizer, value) != 0) {
     return 0;
   }
   // String encoding completed.
@@ -219,7 +220,7 @@ static int encode_object(struct json *json_object, struct string_tokenizer *toke
       return 0;
     }
     // Append the key enclosed in quotes.
-    if (st_append_quoted_string(tokenizer, current->key) == 1) {
+    if (json_write_string(tokenizer, current->key) != 0) {
       return 0;
     }
     // Append the colon token ':' to separate key and value.

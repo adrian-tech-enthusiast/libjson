@@ -84,6 +84,12 @@ struct json *json_create(enum json_type type, void *value);
  * is NULL, instead of a tree that drops the text after the value; an input
  * that holds no value, empty or whitespace only, also returns NULL.
  *
+ * The strings and the keys of the tree hold their real characters (RFC 8259,
+ * section 7): \n becomes a line break, and \uXXXX becomes UTF-8. A string that
+ * never closes, an escape that JSON doesn't have, half of a surrogate pair and a
+ * control character that isn't escaped fail the decode. So does \u0000, because
+ * a C text can't hold it.
+ *
  * @param const char *json_string
  *   The json string being decoded.
  *
@@ -98,6 +104,10 @@ struct json *json_decode(const char *json_string);
  * JSON has no NaN or infinity (RFC 8259, section 6): a tree holding a NaN or
  * an infinite number fails to encode, and the return is NULL, instead of text
  * json_decode cannot read back.
+ *
+ * In a string or a key, a quote, a backslash and each control character are
+ * written as an escape. All other characters stay as they are, so a text in
+ * UTF-8 gives JSON in UTF-8.
  *
  * @param struct json *object
  *   The JSON object being encoded.

@@ -14,9 +14,9 @@
 /**
  * Check that json_decode returns NULL when one of its allocations fails.
  *
- * The check counts the allocations of one successful decode of the
- * document {"a":1,"b":[1,2]}, which holds a number member and an array
- * member, then fails each of those calls in turn and requires NULL back.
+ * The check counts the allocations of one successful decode of a document
+ * with a number member, an array member, and a string member whose key and
+ * value have escapes, then fails each of those calls in turn and requires NULL back.
  * A failed allocation reaches the decoders' failure paths, the ones that
  * free what was decoded so far: the two allocation-failure paths of the
  * container decoders, which free a single node today and leak the rest of
@@ -29,7 +29,7 @@
  */
 static int check_json_decode_allocation_failures(void) {
   // The document whose successful decode counts the allocations.
-  const char *document = "{\"a\":1,\"b\":[1,2]}";
+  const char *document = "{\"a\":1,\"b\":[1,2],\"c\\n\":\"d\\u00e9\"}";
 
   // Count the allocations of one successful decode, no failing call armed.
   malloc_wrapper_reset();
