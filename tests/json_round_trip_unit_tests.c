@@ -12,13 +12,10 @@
 static unsigned long long prng_state = 0x9E3779B97F4A7C15ULL;
 
 /**
- * The document string alphabet: printable ASCII 0x20 to 0x7E except '"'
- * (0x22) and '\' (0x5C). The string reader scans to the next quote and the
- * encoder writes strings back unchanged, so a quote inside a generated
- * string would break the round-trip's own text, and a backslash would test
- * the reader's raw-byte path instead of the document structure.
+ * The document string alphabet: printable ASCII 0x20 to 0x7E, with the quote
+ * and the backslash, which the encoder writes as escapes.
  */
-static const char document_alphabet[] = " !#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[]^_`abcdefghijklmnopqrstuvwxyz{|}~";
+static const char document_alphabet[] = " !\"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{|}~";
 
 /**
  * The pool of tricky finite doubles the random numbers draw from: the two
@@ -156,8 +153,7 @@ static int is_digit(const char character) {
  * Fills a buffer with a random document string's text.
  *
  * The text is 0 to max_document_string_length characters of the document
- * alphabet, so it needs no escaping and the round-trip reads it back
- * unchanged.
+ * alphabet. The round-trip reads it back unchanged.
  *
  * @param char *text
  *   The buffer to fill; at least DOCUMENT_STRING_BUFFER bytes.
@@ -165,7 +161,7 @@ static int is_digit(const char character) {
 static void fill_document_string(char *text) {
   // The text's length: 0 to the greatest length.
   const size_t length = prng_below(max_document_string_length + 1);
-  // The alphabet's length: every character but '"' and '\'.
+  // The alphabet's length, without the closing NUL.
   const size_t alphabet_length = sizeof(document_alphabet) - 1;
   // Loop through the characters.
   for (size_t i = 0; i < length; ++i) {
