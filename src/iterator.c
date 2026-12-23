@@ -143,6 +143,25 @@ struct json *json_find_node_by_index(struct json *object, const int index) {
   return node;
 }
 
+/** {@inheritdoc} */
+size_t json_count(const struct json *container) {
+  if (container == NULL || (container->type != JSON_ARRAY && container->type != JSON_OBJECT)) {
+    return 0;
+  }
+  // An object with a key is its own first entry. An array, and an object without
+  // a key, hold their nodes in the value.
+  const struct json *current = container;
+  if (container->key == NULL) {
+    current = container->value;
+  }
+  size_t count = 0;
+  while (current != NULL) {
+    count++;
+    current = current->next;
+  }
+  return count;
+}
+
 /**
  * Converts a number to an int without its decimals, or refuses it.
  *

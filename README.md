@@ -125,6 +125,7 @@ Each function is described in [`include/json.h`](include/json.h):
 | `json_object_string()`, `json_object_number()`, `json_object_number_string()` | make a member: a key with its value |
 | `json_push()`, `json_push_multiple()` | put nodes into an object or an array |
 | `json_find_node()`, `json_find_node_by_index()` | find a node by its path or its place |
+| `json_count()` | count the elements of an array or the entries of an object |
 | `json_get_object()`, `json_get_array()`, `json_get_number()`, `json_get_number_string()` | find a node of one type by its path |
 | `json_node_to_double()`, `json_node_to_int()`, `json_node_to_long_double()` | read a node's number, or refuse the node |
 | `json_value_to_double()`, `json_number_value_to_int()`, `json_number_string_value_to_long_double()` | convert a value to a number without checking its type |

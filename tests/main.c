@@ -2,6 +2,7 @@
 #include <stdlib.h>
 #include "json_builder_allocation_unit_tests.h"
 #include "json_builder_unit_tests.h"
+#include "json_count_unit_tests.h"
 #include "json_decode_allocation_unit_tests.h"
 #include "json_decode_unit_tests.h"
 #include "json_destroy_unit_tests.h"
@@ -54,8 +55,8 @@ static int run_allocation_unit_tests(void) {
 #endif // JSON_TEST_MALLOC_WRAPPER
 
 /**
- * Runs the tests that link nodes with json_push(), read their numbers, also in
- * other languages, and leave something out.
+ * Runs the tests that link nodes with json_push(), count them, read their numbers,
+ * also in other languages, and leave something out.
  *
  * @return int
  *   EXIT_SUCCESS if all tests pass, otherwise EXIT_FAILURE.
@@ -63,6 +64,11 @@ static int run_allocation_unit_tests(void) {
 static int run_node_unit_tests(void) {
   printf("\n------------------------------ Unit Test: json_push() ------------------------------\n");
   if (run_json_push_unit_tests() == EXIT_FAILURE) {
+    // Unit tests failed.
+    return EXIT_FAILURE;
+  }
+  printf("\n------------------------------ Unit Test: json_count() ------------------------------\n");
+  if (run_json_count_unit_tests() == EXIT_FAILURE) {
     // Unit tests failed.
     return EXIT_FAILURE;
   }
