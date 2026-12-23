@@ -4,17 +4,28 @@
 #include <stddef.h>
 
 /**
+ * @file json.h
+ * @brief Read, build, search and write JSON.
+ *
  * What holds for all functions:
  *
  * - Every block that they give comes from liballocator. A text goes back with
  *   allocator_free(), and a tree with json_destroy(); never with free().
  * - The library prints nothing. A function that fails says so with what it
  *   returns, and its comment names everything that it refuses.
+ *
+ * @see https://www.rfc-editor.org/rfc/rfc8259
+ *   RFC 8259, "The JavaScript Object Notation (JSON) Data Interchange Format", 2017.
+ * @see https://ecma-international.org/publications-and-standards/standards/ecma-404/
+ *   ECMA-404, "The JSON data interchange syntax", 3rd edition, 2026. The same grammar.
+ * @see https://www.rfc-editor.org/rfc/rfc3629
+ *   RFC 3629, "UTF-8, a transformation format of ISO 10646", 2003.
  */
 
 /**
  * How deep arrays and objects may lie inside each other in a JSON text. Each [
  * and each { on the way to a value is one level, also an empty one: [[]] has two.
+ * RFC 8259 allows such a limit (section 9).
  */
 #define JSON_MAX_DEPTH 512
 
@@ -182,14 +193,17 @@ struct json *json_create(enum json_type type, void *value);
  * that is nested deeper than JSON_MAX_DEPTH levels.
  *
  * The strings and the keys of the tree hold their real characters (RFC 8259,
- * section 7): \n becomes a line break, and \uXXXX becomes UTF-8. A string that
- * never closes, an escape that JSON doesn't have, half of a surrogate pair and a
- * control character that isn't escaped fail the decode. So does \u0000, because
- * a C text can't hold it. The bytes above 127 are kept as they are: the function
- * doesn't check that they are UTF-8.
+ * section 7): \n becomes a line break, and \uXXXX becomes UTF-8 (RFC 3629, section
+ * 3). A string that never closes, an escape that JSON doesn't have, half of a
+ * surrogate pair and a control character that isn't escaped fail the decode. So
+ * does \u0000, because a C text can't hold it. The bytes above 127 are kept as
+ * they are: the function doesn't check that they are UTF-8.
  *
  * The decimal sign of a number is a point, whatever language the program has set.
  * A number that is too large for a double fails the decode.
+ *
+ * A name that stands twice in one object is no mistake in the grammar (RFC 8259,
+ * section 4): both members stay in the tree, in the order of the text.
  *
  * @param const char *json_string
  *   The json string being decoded.
@@ -340,7 +354,8 @@ int json_save(struct json *json_object, const char *filepath);
  * An object built with json_empty_object() and json_push(), and an object
  * element of a decoded array, is one node without a key whose value is the
  * chain of its members: the search looks for each segment in that chain, so
- * both behave like a decoded object.
+ * both behave like a decoded object. When a name stands twice in one object, the
+ * search takes the first member.
  *
  * @param struct json *object
  *   The JSON object to search.

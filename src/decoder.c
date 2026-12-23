@@ -282,7 +282,7 @@ static struct json *decode_number(struct json_decoder *decoder) {
 }
 
 /**
- * Decodes true, false or null.
+ * Decodes true, false or null (RFC 8259, section 3).
  *
  * @param struct json_decoder *decoder
  *   The decoder, on a character that begins no other value.
@@ -334,7 +334,7 @@ static struct json *decode_array_element(struct json_decoder *decoder, size_t le
 }
 
 /**
- * Decodes a JSON array value.
+ * Decodes a JSON array value (RFC 8259, section 5).
  *
  * An empty array, [], decodes to the array without elements that
  * json_array() builds. A document that fails to decode frees the elements
@@ -423,7 +423,7 @@ static struct json *decode_object_member(struct json_decoder *decoder, size_t le
 }
 
 /**
- * Decodes a JSON object value.
+ * Decodes a JSON object value (RFC 8259, section 4).
  *
  * An empty object, {}, decodes to the object without members that
  * json_empty_object() builds. A document that fails to decode frees the
@@ -477,7 +477,7 @@ static struct json *decode_object(struct json_decoder *decoder, size_t level) {
 static struct json *decode_value(struct json_decoder *decoder, size_t level) {
   const char token = st_current_token(decoder->tokenizer);
   // One level more than the limit is refused, so the calls inside each other
-  // can't use up the stack.
+  // can't use up the stack. RFC 8259 allows a limit (section 9).
   if ((token == '{' || token == '[') && level >= JSON_MAX_DEPTH) {
     return refuse(decoder, "arrays and objects lie too deep inside each other");
   }
