@@ -80,6 +80,31 @@ static int check_missing_nodes(void) {
 }
 
 /**
+ * Pushes a number into each type of node that holds no children.
+ *
+ * @return int
+ *   The number of failures.
+ */
+static int check_wrong_containers(void) {
+  struct json *containers[] = {json_string("ab"), json_number(1.5), json_bool(1), json_null()};
+  const char *texts[] = {"\"ab\"", "1.5", "true", "null"};
+  const char *descriptions[] = {"a string takes no child", "a number takes no child", "a boolean takes no child", "a null takes no child"};
+  int failure_count = 0;
+  for (int i = 0; i < 4; i++) {
+    struct json *child = json_number(7);
+    const int status = json_push(containers[i], child);
+    const int is_unchanged = encodes_to(containers[i], texts[i]);
+    failure_count += report(status == 1 && is_unchanged == 1, descriptions[i]);
+    // A refused child is still the caller's.
+    if (status == 1) {
+      json_destroy(child);
+    }
+    json_destroy(containers[i]);
+  }
+  return failure_count;
+}
+
+/**
  * Checks the links between three children.
  *
  * @return int
@@ -205,6 +230,7 @@ static int check_long_array(void) {
 int run_json_push_unit_tests(void) {
   int (*checks[])(void) = {
     check_missing_nodes,
+    check_wrong_containers,
     check_links,
     check_decoded_array,
     check_child_with_sibling,
