@@ -1,6 +1,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <strutils.h>
+#include <allocator.h>
 #include "../include/json.h"
 #include "json_value_unit_tests.h"
 
@@ -25,7 +26,7 @@ static int check_json_value_to_double(void) {
   // Loop through the values.
   for (size_t i = 0; i < value_count; ++i) {
     // The value: one heap double, as a number node stores it.
-    double *value = malloc(sizeof(double));
+    double *value = allocator_allocate(1, sizeof(double));
     if (value == NULL) {
       fprintf(stderr, "Error: the value allocation failed.\n");
       return EXIT_FAILURE;
@@ -34,7 +35,7 @@ static int check_json_value_to_double(void) {
     // Read the value back through the conversion.
     double converted = json_value_to_double(value);
     // Free the value; the conversion copies it.
-    free(value);
+    allocator_free(value);
     // The conversion must return the same double.
     if (converted != values[i]) {
       fprintf(stderr, "Error: json_value_to_double returned %lf; expected %lf.\n", converted, values[i]);
@@ -80,7 +81,7 @@ static int check_json_number_value_to_int(void) {
   // Loop through the rows.
   for (size_t i = 0; i < row_count; ++i) {
     // The value: one heap double, as a number node stores it.
-    double *value = malloc(sizeof(double));
+    double *value = allocator_allocate(1, sizeof(double));
     if (value == NULL) {
       fprintf(stderr, "Error: the value allocation failed.\n");
       return EXIT_FAILURE;
@@ -89,7 +90,7 @@ static int check_json_number_value_to_int(void) {
     // Convert the value.
     int converted = json_number_value_to_int(value);
     // Free the value; the conversion copies it.
-    free(value);
+    allocator_free(value);
     // The conversion must return the expected int.
     if (converted != expected[i]) {
       fprintf(stderr, "Error: json_number_value_to_int converted %lf to %d; expected %d.\n", values[i], converted, expected[i]);
@@ -170,7 +171,7 @@ static int check_ldtos_conversions(void) {
     // Convert the text back.
     long double converted = json_number_string_value_to_long_double(text);
     // Free the text; the conversion reads it only.
-    free(text);
+    allocator_free(text);
     // The conversion must return the same long double.
     if (converted != numbers[i]) {
       fprintf(stderr, "Error: the conversion of %Lg converted back to %Lg.\n", numbers[i], converted);

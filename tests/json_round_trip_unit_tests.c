@@ -1,6 +1,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <allocator.h>
 #include "../include/json.h"
 #include "json_round_trip_unit_tests.h"
 
@@ -474,13 +475,13 @@ static int check_encoded_text_round_trips(const char *encoded, const size_t numb
   // The second encoding must be the same text as the first.
   if (strcmp(reencoded, encoded) != 0) {
     fprintf(stderr, "Error: the random document %zu round-tripped to '%s'; expected '%s'.\n", number, reencoded, encoded);
-    free(reencoded);
+    allocator_free(reencoded);
     json_destroy(decoded);
     return EXIT_FAILURE;
   }
   // Clean up: destroy the tree and free the second text.
   json_destroy(decoded);
-  free(reencoded);
+  allocator_free(reencoded);
   return EXIT_SUCCESS;
 }
 
@@ -512,7 +513,7 @@ static int check_trailing_character_is_refused(const char *encoded, const size_t
   const size_t encoded_length = strlen(encoded);
   // The text with the character appended: the text's length, plus the
   // character and the closing NUL.
-  char *padded = malloc(encoded_length + 2);
+  char *padded = allocator_allocate(encoded_length + 2, sizeof(char));
   if (padded == NULL) {
     fprintf(stderr, "Error: the random document %zu's padded text failed to allocate.\n", number);
     return EXIT_FAILURE;
@@ -533,12 +534,12 @@ static int check_trailing_character_is_refused(const char *encoded, const size_t
       // failure and leaks nothing of its own.
       json_destroy(decoded);
       fprintf(stderr, "Error: the random document %zu's text with the trailing character '%c' decoded.\n", number, trailing);
-      free(padded);
+      allocator_free(padded);
       return EXIT_FAILURE;
     }
   }
   // Clean up the padded text.
-  free(padded);
+  allocator_free(padded);
   return EXIT_SUCCESS;
 }
 
@@ -572,7 +573,7 @@ static int check_whitespace_padding_decodes_to_the_same_text(const char *encoded
   const size_t encoded_length = strlen(encoded);
   // The padded text: the text's length, plus the two whitespace characters
   // and the closing NUL.
-  char *padded = malloc(encoded_length + 3);
+  char *padded = allocator_allocate(encoded_length + 3, sizeof(char));
   if (padded == NULL) {
     fprintf(stderr, "Error: the random document %zu's padded text failed to allocate.\n", number);
     return EXIT_FAILURE;
@@ -587,7 +588,7 @@ static int check_whitespace_padding_decodes_to_the_same_text(const char *encoded
   struct json *decoded = json_decode(padded);
   if (decoded == NULL) {
     fprintf(stderr, "Error: the random document %zu's text with whitespace around it failed to decode.\n", number);
-    free(padded);
+    allocator_free(padded);
     return EXIT_FAILURE;
   }
   // The decoded tree must encode.
@@ -595,21 +596,21 @@ static int check_whitespace_padding_decodes_to_the_same_text(const char *encoded
   if (reencoded == NULL) {
     fprintf(stderr, "Error: the random document %zu's decoded tree failed to encode.\n", number);
     json_destroy(decoded);
-    free(padded);
+    allocator_free(padded);
     return EXIT_FAILURE;
   }
   // The re-encoding must be the same text as the document's.
   if (strcmp(reencoded, encoded) != 0) {
     fprintf(stderr, "Error: the random document %zu's text with whitespace around it decoded to '%s'; expected '%s'.\n", number, reencoded, encoded);
-    free(reencoded);
+    allocator_free(reencoded);
     json_destroy(decoded);
-    free(padded);
+    allocator_free(padded);
     return EXIT_FAILURE;
   }
   // Clean up: destroy the tree and free the texts.
   json_destroy(decoded);
-  free(reencoded);
-  free(padded);
+  allocator_free(reencoded);
+  allocator_free(padded);
   return EXIT_SUCCESS;
 }
 
@@ -647,26 +648,26 @@ static int check_one_random_document(const size_t number) {
   // The document's text must round-trip through a decode and an encode.
   if (check_encoded_text_round_trips(encoded, number) == EXIT_FAILURE) {
     json_destroy(document);
-    free(encoded);
+    allocator_free(encoded);
     return EXIT_FAILURE;
   }
   // The document's text followed by one random printable character other
   // than whitespace must be refused.
   if (check_trailing_character_is_refused(encoded, number) == EXIT_FAILURE) {
     json_destroy(document);
-    free(encoded);
+    allocator_free(encoded);
     return EXIT_FAILURE;
   }
   // The document's text with whitespace before and after it must decode to
   // the same text.
   if (check_whitespace_padding_decodes_to_the_same_text(encoded, number) == EXIT_FAILURE) {
     json_destroy(document);
-    free(encoded);
+    allocator_free(encoded);
     return EXIT_FAILURE;
   }
   // Clean up: destroy the document and free its text.
   json_destroy(document);
-  free(encoded);
+  allocator_free(encoded);
   return EXIT_SUCCESS;
 }
 
@@ -729,7 +730,7 @@ static int check_one_random_input(const char *input) {
   struct json *redecoded = json_decode(encoded);
   if (redecoded == NULL) {
     fprintf(stderr, "Error: the encoding '%s' of the input '%s' failed to decode.\n", encoded, input);
-    free(encoded);
+    allocator_free(encoded);
     json_destroy(decoded);
     return EXIT_FAILURE;
   }
@@ -737,7 +738,7 @@ static int check_one_random_input(const char *input) {
   char *reencoded = json_encode(redecoded);
   if (reencoded == NULL) {
     fprintf(stderr, "Error: the input '%s' decoded to a tree that failed to re-encode.\n", input);
-    free(encoded);
+    allocator_free(encoded);
     json_destroy(decoded);
     json_destroy(redecoded);
     return EXIT_FAILURE;
@@ -745,8 +746,8 @@ static int check_one_random_input(const char *input) {
   // The second encoding must be the same text as the first.
   if (strcmp(reencoded, encoded) != 0) {
     fprintf(stderr, "Error: the input '%s' decoded to an unstable tree: '%s', not '%s'.\n", input, reencoded, encoded);
-    free(encoded);
-    free(reencoded);
+    allocator_free(encoded);
+    allocator_free(reencoded);
     json_destroy(decoded);
     json_destroy(redecoded);
     return EXIT_FAILURE;
@@ -754,8 +755,8 @@ static int check_one_random_input(const char *input) {
   // Clean up: destroy both trees and free both texts.
   json_destroy(decoded);
   json_destroy(redecoded);
-  free(encoded);
-  free(reencoded);
+  allocator_free(encoded);
+  allocator_free(reencoded);
   return EXIT_SUCCESS;
 }
 

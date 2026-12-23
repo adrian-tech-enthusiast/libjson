@@ -2,6 +2,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <math.h>
+#include <allocator.h>
 #include <filehelper.h>
 #include "../include/json.h"
 #include "json_save_unit_tests.h"
@@ -72,7 +73,7 @@ static int check_save_to_file(void) {
   // Compare the file content with the expected encoding.
   if (strcmp(saved, expected) != 0) {
     fprintf(stderr, "The saved JSON '%s' does not match expected '%s'.\n", saved, expected);
-    free(saved);
+    allocator_free(saved);
     json_destroy(object);
     return EXIT_FAILURE;
   }
@@ -81,7 +82,7 @@ static int check_save_to_file(void) {
   remove(save_file_path);
 
   // Clean up allocated memory.
-  free(saved);
+  allocator_free(saved);
   json_destroy(object);
 
   // Print results.

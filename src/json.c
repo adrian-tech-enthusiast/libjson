@@ -1,5 +1,5 @@
-#include <stdlib.h>
 #include <string.h>
+#include <allocator.h>
 #include <strutils.h>
 #include "decoder.h"
 #include "encoder.h"
@@ -8,8 +8,7 @@
 /** {@inheritdoc} */
 struct json *json_create(enum json_type type, void *value) {
   // Allocate JSON object memory.
-  size_t size = sizeof(struct json);
-  struct json *json_object = malloc(size);
+  struct json *json_object = allocator_allocate(1, sizeof(*json_object));
   if (json_object == NULL) {
     return NULL;
   }
@@ -64,12 +63,12 @@ void json_destroy(struct json *object) {
       put_children_in_front(current);
     } else {
       // A string's, a number's or a boolean's value is one heap block.
-      free(current->value);
+      allocator_free(current->value);
     }
     // Keep the next node before freeing this one.
     struct json *next_node = current->next;
-    free(current->key);
-    free(current);
+    allocator_free(current->key);
+    allocator_free(current);
     current = next_node;
   }
 }
@@ -101,7 +100,7 @@ struct json *json_decode(const char *json_string) {
   // Init the String Tokenizer instance.
   struct string_tokenizer *tokenizer = st_create(json_string_copy);
   if (tokenizer == NULL) {
-    free(json_string_copy);
+    allocator_free(json_string_copy);
     return NULL;
   }
   // Decode the text: one JSON value, and nothing else but white space.
@@ -109,7 +108,7 @@ struct json *json_decode(const char *json_string) {
   // Free the tokenizer memory.
   st_destroy(tokenizer);
   // Free the copy of the input string.
-  free(json_string_copy);
+  allocator_free(json_string_copy);
   // Return the decoded JSON object.
   return json_object;
 }
@@ -125,7 +124,7 @@ char *json_encode(struct json *object) {
   if (json_encode_value(object, tokenizer, 0) == 0) {
     // Free the string buffer the tokenizer holds: st_destroy() frees the
     // instance only, and on this path no caller ever receives the buffer.
-    free(tokenizer->string);
+    allocator_free(tokenizer->string);
     // Free the tokenizer memory.
     st_destroy(tokenizer);
     return NULL;

@@ -1,6 +1,6 @@
 #include <stdint.h>
-#include <stdlib.h>
 #include <string.h>
+#include <allocator.h>
 #include "escape.h"
 
 /**
@@ -259,7 +259,7 @@ char *json_read_string(struct string_tokenizer *tokenizer) {
   }
   // No escape is shorter than the bytes that it stands for, so the length of the
   // text is room enough.
-  char *string = malloc(length + sizeof(""));
+  char *string = allocator_allocate(length + sizeof(""), sizeof(*string));
   if (string == NULL) {
     return NULL;
   }
@@ -269,7 +269,7 @@ char *json_read_string(struct string_tokenizer *tokenizer) {
   // Before the end, the reader stops on escapes only.
   while (reader.text < end) {
     if (read_escape(&reader) != 0) {
-      free(string);
+      allocator_free(string);
       return NULL;
     }
     copy_plain_characters(&reader, end);

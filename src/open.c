@@ -1,4 +1,4 @@
-#include <stdlib.h>
+#include <allocator.h>
 #include <filehelper.h>
 #include "../include/json.h"
 
@@ -12,7 +12,7 @@ struct json *json_open(const char *filepath) {
   // Decode the JSON string.
   struct json *json_object = json_decode(json_string);
   // Free the memory.
-  free(json_string);
+  allocator_free(json_string);
   // Return the JSON object.
   return json_object;
 }

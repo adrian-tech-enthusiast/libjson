@@ -1,6 +1,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <allocator.h>
 #include "../include/json.h"
 #include "json_push_unit_tests.h"
 
@@ -50,7 +51,7 @@ static int encodes_to(struct json *object, const char *expected) {
   if (is_same == 0) {
     printf("  expected %s, got %s\n", expected, encoded);
   }
-  free(encoded);
+  allocator_free(encoded);
   return is_same;
 }
 

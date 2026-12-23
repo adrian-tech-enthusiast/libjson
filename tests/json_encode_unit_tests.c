@@ -2,6 +2,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <allocator.h>
 #include "../include/json.h"
 #include "json_encode_unit_tests.h"
 
@@ -108,7 +109,7 @@ static int run_json_encode_object_under_a_key(void) {
   int result = run_json_encode_compare(expected_json_string, encoded_json_string);
 
   // Clean up allocated memory.
-  free(encoded_json_string);
+  allocator_free(encoded_json_string);
   json_destroy(employee);
 
   return result;
@@ -141,7 +142,7 @@ static int run_json_encode_empty_object(void) {
   int result = run_json_encode_compare(expected_json_empty_string, encoded_json_empty_string);
 
   // Clean up allocated memory.
-  free(encoded_json_empty_string);
+  allocator_free(encoded_json_empty_string);
   json_destroy(empty_json);
 
   return result;
@@ -184,7 +185,7 @@ static int run_json_encode_empty_object_member(void) {
   int result = run_json_encode_compare(expected, encoded);
 
   // Clean up allocated memory.
-  free(encoded);
+  allocator_free(encoded);
   json_destroy(empty_property);
 
   return result;
@@ -248,7 +249,7 @@ static int run_json_encode_nested_arrays(void) {
   int result = run_json_encode_compare(expected, encoded);
 
   // Clean up allocated memory.
-  free(encoded);
+  allocator_free(encoded);
   json_destroy(container);
 
   return result;
@@ -299,7 +300,7 @@ static int run_json_encode_object_members(void) {
   int result = run_json_encode_compare(expected_json_string, encoded_json_string);
 
   // Clean up allocated memory.
-  free(encoded_json_string);
+  allocator_free(encoded_json_string);
   json_destroy(jobject);
 
   return result;
@@ -342,7 +343,7 @@ static int run_json_encode_non_integer_numbers(void) {
     // Compare the encoded JSON string with the expected JSON string.
     int result = run_json_encode_compare(expected[i], encoded);
     // Clean up allocated memory.
-    free(encoded);
+    allocator_free(encoded);
     json_destroy(object);
     if (result == EXIT_FAILURE) {
       return EXIT_FAILURE;
@@ -382,7 +383,7 @@ static int run_json_encode_round_trip_row(const double value, const char *name) 
   struct json *decoded = json_decode(encoded);
   if (decoded == NULL) {
     fprintf(stderr, "Failed to decode '%s'.\n", encoded);
-    free(encoded);
+    allocator_free(encoded);
     json_destroy(object);
     return EXIT_FAILURE;
   }
@@ -391,7 +392,7 @@ static int run_json_encode_round_trip_row(const double value, const char *name) 
   if (node == NULL || node->value == NULL) {
     fprintf(stderr, "Failed to find 'x' in '%s'.\n", encoded);
     json_destroy(decoded);
-    free(encoded);
+    allocator_free(encoded);
     json_destroy(object);
     return EXIT_FAILURE;
   }
@@ -400,14 +401,14 @@ static int run_json_encode_round_trip_row(const double value, const char *name) 
   if (memcmp(decoded_value, &value, sizeof(double)) != 0) {
     fprintf(stderr, "The decoded value for '%s' is not the same double as the original.\n", name);
     json_destroy(decoded);
-    free(encoded);
+    allocator_free(encoded);
     json_destroy(object);
     return EXIT_FAILURE;
   }
   // Print the result.
   printf("Round trip for '%s': encoded '%s', decoded the same double.\n", name, encoded);
   // Clean up allocated memory.
-  free(encoded);
+  allocator_free(encoded);
   json_destroy(decoded);
   json_destroy(object);
   // The round trip kept the same double.
@@ -469,7 +470,7 @@ static int run_json_encode_boolean_without_value(void) {
   char *encoded = json_encode(boolean);
   if (encoded != NULL) {
     fprintf(stderr, "Encoding a boolean without a value returned '%s'; expected NULL.\n", encoded);
-    free(encoded);
+    allocator_free(encoded);
     json_destroy(boolean);
     return EXIT_FAILURE;
   }
@@ -520,7 +521,7 @@ static int run_json_encode_boolean_of_two(void) {
   // Compare the encoded JSON string with the expected JSON string.
   int result = run_json_encode_compare(expected, encoded);
   // Clean up allocated memory.
-  free(encoded);
+  allocator_free(encoded);
   json_destroy(container);
   return result;
 }
@@ -550,7 +551,7 @@ static int run_json_encode_empty_array(void) {
   // Compare the encoded JSON string with the expected JSON string.
   int result = run_json_encode_compare(expected, encoded);
   // Clean up allocated memory.
-  free(encoded);
+  allocator_free(encoded);
   json_destroy(container);
   return result;
 }
@@ -605,7 +606,7 @@ static int run_json_encode_both_booleans(void) {
   // Compare the encoded JSON string with the expected JSON string.
   int result = run_json_encode_compare(expected, encoded);
   // Clean up allocated memory.
-  free(encoded);
+  allocator_free(encoded);
   json_destroy(container);
   return result;
 }
@@ -652,7 +653,7 @@ static int run_json_encode_empty_array_member(void) {
   // Compare the encoded JSON string with the expected JSON string.
   int result = run_json_encode_compare(expected, encoded);
   // Clean up allocated memory.
-  free(encoded);
+  allocator_free(encoded);
   json_destroy(object);
   return result;
 }
@@ -684,7 +685,7 @@ static int run_json_encode_rejects_non_finite_row(const double value, const char
   char *encoded = json_encode(object);
   if (encoded != NULL) {
     fprintf(stderr, "Encoding the '%s' member returned '%s'; expected NULL.\n", name, encoded);
-    free(encoded);
+    allocator_free(encoded);
     json_destroy(object);
     return EXIT_FAILURE;
   }
@@ -771,7 +772,7 @@ static int run_json_encode_non_finite_array_element(void) {
   char *encoded = json_encode(container);
   if (encoded != NULL) {
     fprintf(stderr, "Encoding the array with a NaN member returned '%s'; expected NULL.\n", encoded);
-    free(encoded);
+    allocator_free(encoded);
     json_destroy(container);
     return EXIT_FAILURE;
   }
@@ -824,7 +825,7 @@ static int run_json_encode_rejects_valueless_member_row(const enum json_type val
   char *encoded = json_encode(object);
   if (encoded != NULL) {
     fprintf(stderr, "Encoding the object with the '%s' member returned '%s'; expected NULL.\n", name, encoded);
-    free(encoded);
+    allocator_free(encoded);
     json_destroy(object);
     return EXIT_FAILURE;
   }
@@ -913,7 +914,7 @@ static int run_json_encode_array_element_without_value(void) {
   char *encoded = json_encode(container);
   if (encoded != NULL) {
     fprintf(stderr, "Encoding the array with a member without a value returned '%s'; expected NULL.\n", encoded);
-    free(encoded);
+    allocator_free(encoded);
     json_destroy(container);
     return EXIT_FAILURE;
   }
@@ -974,7 +975,7 @@ static int run_json_encode_members_with_values(void) {
   // Compare the encoded JSON string with the expected JSON string.
   int result = run_json_encode_compare(expected, encoded);
   // Clean up allocated memory.
-  free(encoded);
+  allocator_free(encoded);
   json_destroy(object);
   return result;
 }
@@ -1028,7 +1029,7 @@ static int run_json_encode_empty_object_round_trips(void) {
     // The document must encode back unchanged.
     if (strcmp(encoded, document) != 0) {
       fprintf(stderr, "The decoded '%s' encodes back to '%s'.\n", document, encoded);
-      free(encoded);
+      allocator_free(encoded);
       json_destroy(decoded);
       return EXIT_FAILURE;
     }
@@ -1037,7 +1038,7 @@ static int run_json_encode_empty_object_round_trips(void) {
     printf("Decoded '%s' and encoded it back unchanged.\n", document);
 
     // Clean up allocated memory.
-    free(encoded);
+    allocator_free(encoded);
     json_destroy(decoded);
   }
 
@@ -1098,7 +1099,7 @@ static int run_json_encode_empty_object_before_number(void) {
   // Compare the encoded JSON string with the expected JSON string.
   int result = run_json_encode_compare(expected, encoded);
   // Clean up allocated memory.
-  free(encoded);
+  allocator_free(encoded);
   json_destroy(container);
   return result;
 }
@@ -1149,7 +1150,7 @@ static int run_json_encode_first_member_without_value(void) {
   char *encoded = json_encode(object);
   if (encoded != NULL) {
     fprintf(stderr, "Encoding the object with the member without a value first returned '%s'; expected NULL.\n", encoded);
-    free(encoded);
+    allocator_free(encoded);
     json_destroy(object);
     return EXIT_FAILURE;
   }
@@ -1204,7 +1205,7 @@ static int run_json_encode_last_member_without_value(void) {
   char *encoded = json_encode(object);
   if (encoded != NULL) {
     fprintf(stderr, "Encoding the object with the member without a value last returned '%s'; expected NULL.\n", encoded);
-    free(encoded);
+    allocator_free(encoded);
     json_destroy(object);
     return EXIT_FAILURE;
   }
@@ -1260,7 +1261,7 @@ static int run_json_encode_member_without_key(void) {
   char *encoded = json_encode(object);
   if (encoded != NULL) {
     fprintf(stderr, "Encoding the object with the member without a key returned '%s'; expected NULL.\n", encoded);
-    free(encoded);
+    allocator_free(encoded);
     json_destroy(object);
     return EXIT_FAILURE;
   }

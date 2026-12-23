@@ -1,5 +1,5 @@
-#include <stdlib.h>
 #include <string.h>
+#include <allocator.h>
 #include <strutils.h>
 #include "../include/json.h"
 
@@ -12,7 +12,7 @@ struct json *json_string(const char *string) {
   }
   struct json *object = json_create(JSON_STRING, value);
   if (object == NULL) {
-    free(value);
+    allocator_free(value);
     return NULL;
   }
   return object;
@@ -21,15 +21,14 @@ struct json *json_string(const char *string) {
 /** {@inheritdoc} */
 struct json *json_number(const double number) {
   // Build the JSON double instance.
-  size_t size = sizeof(double);
-  double *value = malloc(size);
+  double *value = allocator_allocate(1, sizeof(*value));
   if (value == NULL) {
     return NULL;
   }
   *value = number;
   struct json *object = json_create(JSON_NUMBER, value);
   if (object == NULL) {
-    free(value);
+    allocator_free(value);
     return NULL;
   }
   return object;
@@ -45,7 +44,7 @@ struct json *json_number_string(const double number) {
   // Create a JSON object with the string representation of the number.
   struct json *object = json_create(JSON_STRING, value);
   if (object == NULL) {
-    free(value);
+    allocator_free(value);
     return NULL;
   }
   return object;
@@ -54,14 +53,14 @@ struct json *json_number_string(const double number) {
 /** {@inheritdoc} */
 struct json *json_bool(const int bool_value) {
   // Build the JSON boolean instance.
-  int *value = malloc(sizeof(int));
+  int *value = allocator_allocate(1, sizeof(*value));
   if (value == NULL) {
     return NULL;
   }
   *value = bool_value;
   struct json *object = json_create(JSON_BOOLEAN, value);
   if (object == NULL) {
-    free(value);
+    allocator_free(value);
     return NULL;
   }
   return object;
@@ -90,7 +89,7 @@ struct json *json_object(const char *key, void *value) {
   }
   char *object_key = st_copy_string(key);
   if (object_key == NULL) {
-    free(object);
+    allocator_free(object);
     return NULL;
   }
   object->key = object_key;
@@ -108,8 +107,8 @@ struct json *json_object_string(const char *key, const char *string) {
   // Add the JSON string value.
   object->value = json_string(string);
   if (object->value == NULL) {
-    free(object->key);
-    free(object);
+    allocator_free(object->key);
+    allocator_free(object);
     return NULL;
   }
   return object;
@@ -125,8 +124,8 @@ struct json *json_object_number(const char *key, const double number) {
   // Add the JSON number value.
   object->value = json_number(number);
   if (object->value == NULL) {
-    free(object->key);
-    free(object);
+    allocator_free(object->key);
+    allocator_free(object);
     return NULL;
   }
   return object;
@@ -144,7 +143,7 @@ struct json *json_object_number_string(const char *key, const double number) {
   // returns.
   struct json *object = json_object_string(key, value_string);
   // Free the string the conversion allocated; the node holds its own copy.
-  free(value_string);
+  allocator_free(value_string);
   return object;
 }
 

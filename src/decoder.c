@@ -1,4 +1,5 @@
 #include <stddef.h>
+#include <allocator.h>
 #include "decoder.h"
 #include "escape.h"
 
@@ -92,7 +93,7 @@ static struct json *decode_string(struct string_tokenizer *tokenizer) {
   // Init the JSON object instance.
   struct json *json_object = json_create(JSON_STRING, value);
   if (json_object == NULL) {
-    free(value);
+    allocator_free(value);
   }
   // String decoding completed.
   return json_object;
@@ -126,7 +127,7 @@ static struct json *decode_boolean(struct string_tokenizer *tokenizer) {
   // Init the JSON object instance.
   struct json *json_object = json_create(JSON_BOOLEAN, value);
   if (json_object == NULL) {
-    free(value);
+    allocator_free(value);
   }
   // Boolean decoding completed.
   return json_object;
@@ -249,7 +250,7 @@ static struct json *decode_number(struct string_tokenizer *tokenizer) {
   // different value.
   if (is_json_number(numbers) == 0) {
     // Not a JSON number: free the run and fail the decode.
-    free(numbers);
+    allocator_free(numbers);
     return NULL;
   }
   // Convert the run to a double. libstr takes the point as the decimal sign in
@@ -257,26 +258,25 @@ static struct json *decode_number(struct string_tokenizer *tokenizer) {
   // is too small becomes the nearest double, or 0.
   double converted = 0.0;
   if (st_parse_double(numbers, &converted) != 0) {
-    free(numbers);
+    allocator_free(numbers);
     return NULL;
   }
   // Allocate the number's value.
-  size_t size = sizeof(double);
-  double *value = malloc(size);
+  double *value = allocator_allocate(1, sizeof(*value));
   if (value == NULL) {
     // The failed step frees everything allocated so far: the numbers string
     // must not leak on the failure path.
-    free(numbers);
+    allocator_free(numbers);
     return NULL;
   }
   // Store the converted value.
   *value = converted;
   // Free the memory used for the string numbers.
-  free(numbers);
+  allocator_free(numbers);
   // Init the JSON object instance.
   struct json *json_object = json_create(JSON_NUMBER, value);
   if (json_object == NULL) {
-    free(value);
+    allocator_free(value);
   }
   // Number decoding completed.
   return json_object;
@@ -396,7 +396,7 @@ static struct json *decode_object_member(struct string_tokenizer *tokenizer, siz
   if (token != ':') {
     // The failed step frees everything allocated so far: the key of this
     // member must not leak on the failure path.
-    free(key);
+    allocator_free(key);
     return NULL;
   }
   // Get the next valid token.
@@ -406,7 +406,7 @@ static struct json *decode_object_member(struct string_tokenizer *tokenizer, siz
   if (value == NULL) {
     // The failed step frees everything allocated so far: the key of this
     // member must not leak on the failure path.
-    free(key);
+    allocator_free(key);
     return NULL;
   }
   // Create the object instance.
@@ -414,7 +414,7 @@ static struct json *decode_object_member(struct string_tokenizer *tokenizer, siz
   if (member == NULL) {
     // The failed step frees everything allocated so far: the key of this
     // member and the value just decoded with its subtree must not leak.
-    free(key);
+    allocator_free(key);
     json_destroy(value);
     return NULL;
   }

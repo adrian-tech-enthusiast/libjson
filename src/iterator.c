@@ -1,8 +1,8 @@
 #include <errno.h>
 #include <limits.h>
 #include <math.h>
-#include <stdlib.h>
 #include <string.h>
+#include <allocator.h>
 #include <strutils.h>
 #include "../include/json.h"
 
@@ -137,7 +137,7 @@ struct json *json_find_node_by_index(struct json *object, const int index) {
   // Find the node.
   struct json *node = json_find_node(object, path, '.');
   // Free the memory.
-  free(path);
+  allocator_free(path);
   path = NULL;
   // Return the JSON node.
   return node;
