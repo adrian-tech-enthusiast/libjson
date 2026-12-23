@@ -72,7 +72,7 @@ struct json *json_find_node(struct json *object, const char *path, const char de
     // Search the members instead, so a built object behaves like a decoded
     // one; an empty object has no members, so its value is NULL and the
     // search below finds nothing.
-    if (node != NULL && node->key == NULL && node->type == JSON_OBJECT) {
+    if (node->key == NULL && node->type == JSON_OBJECT) {
       node = (struct json *)node->value;
     }
     // Find the sibling whose key equals the segment. A node without a key

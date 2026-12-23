@@ -386,8 +386,16 @@ static int check_invalid_numbers_are_rejected(void) {
     "[1e]",
     // An exponent sign with no digit after it.
     "[1e+]",
-    // A number that overflows a double.
+    // An exponent without a digit before it, after the minus sign and after the
+    // decimal point.
+    "[-e5]",
+    "[1.e5]",
+    // Two exponents.
+    "[1ee5]",
+    "[1e5e5]",
+    // Numbers that overflow a double, on both sides.
     "[1e999]",
+    "[-1e999]",
   };
   // The number of documents in the table.
   const size_t document_count = sizeof(documents) / sizeof(documents[0]);
@@ -418,7 +426,9 @@ static int check_invalid_numbers_are_rejected(void) {
  *
  * The grammar check must not change a valid number: '[0]', '[-0]', '[10]',
  * '[1.5]', '[1e5]', '[2E-3]', '[-0.5e+10]' and '{"a":-12.25}' decode to the
- * same doubles they decoded to before. The number is the array's only
+ * same doubles they decoded to before. So do '[5e-324]', the smallest double
+ * above 0, and '[1e-999]', which is too small for a double and becomes 0. The
+ * number is the array's only
  * element, or the object's member "a". Each decoded document is destroyed at
  * the end of its case, so the memory checks that run the tests fail the run
  * while any node of it leaks.
@@ -438,6 +448,8 @@ static int check_valid_numbers_keep_their_values(void) {
     "[1e5]",
     "[2E-3]",
     "[-0.5e+10]",
+    "[5e-324]",
+    "[1e-999]",
   };
   // The value each array document's number must decode to, one per row.
   const double array_values[] = {
@@ -448,6 +460,8 @@ static int check_valid_numbers_keep_their_values(void) {
     100000.0,
     0.002,
     -5000000000.0,
+    5e-324,
+    0.0,
   };
   // The number of rows in the two tables.
   const size_t array_count = sizeof(array_documents) / sizeof(array_documents[0]);
@@ -590,6 +604,16 @@ static int check_malformed_documents_decode_to_null(void) {
   const char *documents[] = {
     // An object whose first key is not a string.
     "{1:2}",
+    // An object whose key lacks its first quote.
+    "{a\":1}",
+    // An object with no colon after the key, and with a comma in its place.
+    "{\"a\" 1}",
+    "{\"a\",1}",
+    // Words that begin like true and false.
+    "t",
+    "f",
+    "[tru]",
+    "{\"a\":fals}",
     // An object whose key after the comma is not a string; the first member
     // is already decoded.
     "{\"a\":1,}",

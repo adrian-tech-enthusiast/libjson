@@ -9,6 +9,7 @@
 #include "json_encode_unit_tests.h"
 #include "json_iterator_unit_tests.h"
 #include "json_limits_unit_tests.h"
+#include "json_missing_unit_tests.h"
 #include "json_node_number_unit_tests.h"
 #include "json_open_unit_tests.h"
 #include "json_push_unit_tests.h"
@@ -52,7 +53,8 @@ static int run_allocation_unit_tests(void) {
 #endif // JSON_TEST_MALLOC_WRAPPER
 
 /**
- * Runs the tests that link nodes with json_push() and read their numbers.
+ * Runs the tests that link nodes with json_push(), read their numbers, and
+ * leave something out.
  *
  * @return int
  *   EXIT_SUCCESS if all tests pass, otherwise EXIT_FAILURE.
@@ -65,6 +67,11 @@ static int run_node_unit_tests(void) {
   }
   printf("\n------------------------------ Unit Test: the numbers of nodes ------------------------------\n");
   if (run_json_node_number_unit_tests() == EXIT_FAILURE) {
+    // Unit tests failed.
+    return EXIT_FAILURE;
+  }
+  printf("\n------------------------------ Unit Test: calls with something missing ------------------------------\n");
+  if (run_json_missing_unit_tests() == EXIT_FAILURE) {
     // Unit tests failed.
     return EXIT_FAILURE;
   }

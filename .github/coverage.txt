@@ -1,0 +1,10 @@
+# The lines and branches that no test runs; c-library-ci's README explains the check.
+# <file> | <function> | <the line's text> | <the reason>
+src/builder.c | json_number_string | if (value == NULL) { | only when an allocation fails: #93
+src/builder.c | json_number_string | return NULL; | only when an allocation fails: #93
+src/builder.c | json_object_number_string | if (value_string == NULL) { | only when an allocation fails: #93
+src/builder.c | json_object_number_string | return NULL; | only when an allocation fails: #93
+src/decoder.c | decode_number | if (numbers == NULL) { | only when an allocation fails: #93
+src/decoder.c | decode_number | return NULL; | only when an allocation fails: #93
+src/iterator.c | json_find_node_by_index | if (path == NULL) { | only when an allocation fails: #93
+src/iterator.c | json_find_node_by_index | return NULL; | only when an allocation fails: #93

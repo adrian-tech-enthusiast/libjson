@@ -1,5 +1,9 @@
 # libjson
 
+| **Language** | **Coverage** |
+|---|---|
+| ![C11](.github/language.svg) | [![coverage](.github/coverage.svg)](https://github.com/adrian-tech-enthusiast/libjson/actions/workflows/unit-tests.yml) |
+
 A C library that reads JSON into a tree of nodes, builds and searches that tree, and writes it back
 as text.
 

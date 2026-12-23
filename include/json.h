@@ -337,6 +337,7 @@ int json_node_to_long_double(const struct json *node, long double *value_out);
  *
  * @return struct json*
  *   Pointer to the JSON array if found and of type JSON_ARRAY, otherwise NULL.
+ *   An empty array gives NULL too.
  */
 struct json *json_get_array(struct json *json_object, const char *path);
 
@@ -354,6 +355,7 @@ struct json *json_get_array(struct json *json_object, const char *path);
  *
  * @return struct json*
  *   Pointer to the JSON object if found and of type JSON_OBJECT, otherwise NULL.
+ *   An empty object gives NULL too.
  */
 struct json *json_get_object(struct json *json_object, const char *path);
 

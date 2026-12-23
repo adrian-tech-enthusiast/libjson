@@ -70,10 +70,9 @@ static char skip_json_whitespace(struct string_tokenizer *tokenizer) {
  *   string.
  */
 static char next_part(struct string_tokenizer *tokenizer) {
-  // The position never goes past the closing NUL.
-  if (tokenizer->position < tokenizer->length) {
-    tokenizer->position++;
-  }
+  // A part has at least one character, so this step ends on the closing NUL at
+  // the latest.
+  tokenizer->position++;
   return skip_json_whitespace(tokenizer);
 }
 
@@ -105,7 +104,7 @@ static struct json *decode_string(struct string_tokenizer *tokenizer) {
  * Decodes a JSON boolean value.
  *
  * @param struct string_tokenizer *tokenizer
- *   The string tokenizer instance.
+ *   The string tokenizer instance, on a 't' or an 'f'.
  *
  * @return struct json*
  *   Returns the decoded JSON object instance; otherwise, NULL.
@@ -118,12 +117,9 @@ static struct json *decode_boolean(struct string_tokenizer *tokenizer) {
   if (token == 't') {
     // Search for the boolean true token.
     value = st_extract_boolean(tokenizer, "true", 1);
-  } else if (token == 'f') {
+  } else {
     // Search for the boolean false token.
     value = st_extract_boolean(tokenizer, "false", 0);
-  } else {
-    // Invalid JSON boolean token.
-    return NULL;
   }
   // Check the extracted value.
   if (value == NULL) {
@@ -304,7 +300,7 @@ static struct json *decode_number(struct string_tokenizer *tokenizer) {
  * is left to the caller.
  *
  * @param struct string_tokenizer *tokenizer
- *   The string tokenizer instance.
+ *   The string tokenizer instance, on the '[' of the array.
  * @param size_t level
  *   The number of arrays and objects around the elements, with this array.
  *
@@ -312,14 +308,8 @@ static struct json *decode_number(struct string_tokenizer *tokenizer) {
  *   Returns the decoded JSON object instance; otherwise, NULL.
  */
 static struct json *decode_array(struct string_tokenizer *tokenizer, size_t level) {
-  // Get the current token in the tokenizer.
-  char token = st_current_token(tokenizer);
-  // Check the start of the array.
-  if (token != '[') {
-    // Not an array.
-    return NULL;
-  }
   // Loop through the comma separated array elements.
+  char token = '\0';
   struct json *head = NULL, *current = NULL, *prev = NULL;
   do {
     // Get the next valid token.
@@ -453,7 +443,7 @@ static struct json *decode_object_member(struct string_tokenizer *tokenizer, siz
  * object is left to the caller.
  *
  * @param struct string_tokenizer *tokenizer
- *   The string tokenizer instance.
+ *   The string tokenizer instance, on the '{' of the object.
  * @param size_t level
  *   The number of arrays and objects around the members, with this object.
  *
@@ -461,14 +451,8 @@ static struct json *decode_object_member(struct string_tokenizer *tokenizer, siz
  *   Returns the decoded JSON object instance; otherwise, NULL.
  */
 static struct json *decode_object(struct string_tokenizer *tokenizer, size_t level) {
-  // Get the current token in the tokenizer.
-  char token = st_current_token(tokenizer);
-  // Check the start of the object.
-  if (token != '{') {
-    // Not an object.
-    return NULL;
-  }
-  // Loop through the comma separated array elements.
+  // Loop through the comma separated members.
+  char token = '\0';
   struct json *head = NULL, *prev = NULL;
   do {
     // Move to the next valid token.
