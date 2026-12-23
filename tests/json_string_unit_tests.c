@@ -485,20 +485,19 @@ static void fill_random_string(uint64_t *state, const size_t piece_count, char *
   const size_t special_count = sizeof(special_pieces) / sizeof(special_pieces[0]);
   size_t length = 0;
   for (size_t i = 0; i < piece_count; ++i) {
-    // A single character stands in a text of its own.
-    char character[] = {'\0', '\0'};
-    const char *piece = character;
     const size_t kind = draw_below(state, 3);
     if (kind == 0) {
-      character[0] = (char)(1 + draw_below(state, FIRST_PRINTABLE - 1));
+      string[length] = (char)(1 + draw_below(state, FIRST_PRINTABLE - 1));
+      length++;
     } else if (kind == 1) {
-      piece = special_pieces[draw_below(state, special_count)];
+      const char *piece = special_pieces[draw_below(state, special_count)];
+      const size_t piece_length = strlen(piece);
+      memcpy(&string[length], piece, piece_length);
+      length += piece_length;
     } else {
-      character[0] = (char)(FIRST_PRINTABLE + draw_below(state, 95));
+      string[length] = (char)(FIRST_PRINTABLE + draw_below(state, 95));
+      length++;
     }
-    const size_t piece_length = strlen(piece);
-    memcpy(&string[length], piece, piece_length);
-    length += piece_length;
   }
   string[length] = '\0';
 }
