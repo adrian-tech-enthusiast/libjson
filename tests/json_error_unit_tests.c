@@ -131,6 +131,8 @@ static int check_structure(void) {
   const struct refused_text texts[] = {
     {"", "1", "line 1, column 1: a value is expected here"},
     {" \n\t ", " \n\t 1", "line 2, column 3: a value is expected here"},
+    // A byte order mark in UTF-8 is no white space.
+    {"\xEF\xBB\xBF[1]", "[1]", "line 1, column 1: a value is expected here"},
     {"[1,]", "[1,2]", "line 1, column 4: a value is expected here"},
     {"[1,\n tru]", "[1,\n true]", "line 2, column 2: a value is expected here"},
     {"{\"a\":}", "{\"a\":1}", "line 1, column 6: a value is expected here"},
