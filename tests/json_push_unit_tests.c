@@ -87,6 +87,85 @@ static int check_wrong_containers(void) {
 }
 
 /**
+ * Hands a list of one item, and no items of the same list, to a container.
+ */
+struct list_case {
+  /**
+   * The container's JSON text.
+   *
+   * @var const char *text.
+   */
+  const char *text;
+
+  /**
+   * The number of items to add: the list holds one.
+   *
+   * @var int size.
+   */
+  int size;
+
+  /**
+   * What json_push_multiple() must return.
+   *
+   * @var int expected_status.
+   */
+  int expected_status;
+
+  /**
+   * The container's text afterwards.
+   *
+   * @var const char *expected_text.
+   */
+  const char *expected_text;
+
+  /**
+   * What the case shows.
+   *
+   * @var const char *description.
+   */
+  const char *description;
+};
+
+/**
+ * Adds one item, no item and a number of items below 0 to each type of node.
+ *
+ * @return int
+ *   The number of failures.
+ */
+static int check_list_sizes(void) {
+  const struct list_case cases[] = {
+    {"[1]", 1, 0, "[1,7]", "an array takes one item"},
+    {"[1]", 0, 0, "[1]", "an array takes no items"},
+    {"[1]", -1, 0, "[1]", "a size below 0 adds nothing to an array"},
+    {"{}", 0, 0, "{}", "an object takes no items"},
+    {"{}", -1, 0, "{}", "a size below 0 adds nothing to an object"},
+    {"\"ab\"", 1, 1, "\"ab\"", "a string refuses one item"},
+    {"\"ab\"", 0, 1, "\"ab\"", "a string refuses a list of no items"},
+    {"\"ab\"", -1, 1, "\"ab\"", "a string refuses a size below 0"},
+    {"1.5", 1, 1, "1.5", "a number refuses one item"},
+    {"1.5", 0, 1, "1.5", "a number refuses a list of no items"},
+    {"true", 1, 1, "true", "a boolean refuses one item"},
+    {"true", 0, 1, "true", "a boolean refuses a list of no items"},
+    {"null", 1, 1, "null", "a null refuses one item"},
+    {"null", 0, 1, "null", "a null refuses a list of no items"}
+  };
+  int failure_count = 0;
+  for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
+    struct json *container = json_decode(cases[i].text);
+    struct json *items[] = {json_number(7)};
+    const int status = json_push_multiple(container, items, cases[i].size);
+    const int is_right = encodes_to(container, cases[i].expected_text);
+    failure_count += unit_test_report("json_push_multiple()", status == cases[i].expected_status && is_right == 1, cases[i].description);
+    // Only an item that was added belongs to the container.
+    if (status == 1 || cases[i].size < 1) {
+      json_destroy(items[0]);
+    }
+    json_destroy(container);
+  }
+  return failure_count;
+}
+
+/**
  * Checks the links between three children.
  *
  * @return int
@@ -213,6 +292,7 @@ int run_json_push_unit_tests(void) {
   int (*checks[])(void) = {
     check_missing_nodes,
     check_wrong_containers,
+    check_list_sizes,
     check_links,
     check_decoded_array,
     check_child_with_sibling,
