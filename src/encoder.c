@@ -134,11 +134,13 @@ static int encode_null(struct json *json_object, struct string_tokenizer *tokeni
  *   The JSON object to encode.
  * @param struct string_tokenizer *tokenizer
  *   The string tokenizer instance.
+ * @param size_t level
+ *   The number of arrays and objects around the elements, with this array.
  *
  * @return int
  *   Returns 1 when the encoding succeeded; otherwise, 0.
  */
-static int encode_array(struct json *json_object, struct string_tokenizer *tokenizer) {
+static int encode_array(struct json *json_object, struct string_tokenizer *tokenizer, size_t level) {
   if (json_object->type != JSON_ARRAY) {
     return 0;
   }
@@ -152,7 +154,7 @@ static int encode_array(struct json *json_object, struct string_tokenizer *token
   struct json *current = json_object->value;
   while (current != NULL) {
     // Append the value.
-    if (json_encode_value(current, tokenizer) == 0) {
+    if (json_encode_value(current, tokenizer, level) == 0) {
       return 0;
     }
     // Append comma(if there is a next sibling).
@@ -177,11 +179,13 @@ static int encode_array(struct json *json_object, struct string_tokenizer *token
  *   The JSON object to encode.
  * @param struct string_tokenizer *tokenizer
  *   The string tokenizer instance.
+ * @param size_t level
+ *   The number of arrays and objects around the members, with this object.
  *
  * @return int
  *   Returns 1 when the encoding succeeded; otherwise, 0.
  */
-static int encode_object(struct json *json_object, struct string_tokenizer *tokenizer) {
+static int encode_object(struct json *json_object, struct string_tokenizer *tokenizer, size_t level) {
   // Ensure the input JSON object is of type JSON_OBJECT.
   if (json_object->type != JSON_OBJECT) {
     return 0;
@@ -228,7 +232,7 @@ static int encode_object(struct json *json_object, struct string_tokenizer *toke
       return 0;
     }
     // Append the encoded value.
-    if (json_encode_value(current->value, tokenizer) == 0) {
+    if (json_encode_value(current->value, tokenizer, level) == 0) {
       return 0;
     }
     // Append a comma ',' if there is a next sibling element.
@@ -247,18 +251,24 @@ static int encode_object(struct json *json_object, struct string_tokenizer *toke
 }
 
 /** {@inheritdoc} */
-int json_encode_value(struct json *json_object, struct string_tokenizer *tokenizer) {
+int json_encode_value(struct json *json_object, struct string_tokenizer *tokenizer, size_t level) {
   if (json_object == NULL || tokenizer == NULL) {
+    return 0;
+  }
+  // One level more than the limit is refused: json_decode() couldn't read the
+  // text again, and the calls inside each other could use up the stack.
+  int is_container = (json_object->type == JSON_OBJECT || json_object->type == JSON_ARRAY);
+  if (is_container == 1 && level >= JSON_MAX_DEPTH) {
     return 0;
   }
   // Encodes the object based on the different types of JSON values.
   // Check for object token.
   if (json_object->type == JSON_OBJECT) {
-    return encode_object(json_object, tokenizer);
+    return encode_object(json_object, tokenizer, level + 1);
   }
   // Check for array token.
   if (json_object->type == JSON_ARRAY) {
-    return encode_array(json_object, tokenizer);
+    return encode_array(json_object, tokenizer, level + 1);
   }
   // Check for string double-quote token.
   if (json_object->type == JSON_STRING) {
