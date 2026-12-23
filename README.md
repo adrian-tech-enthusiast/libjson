@@ -65,9 +65,14 @@ int main(void) {
   if (employee == NULL) {
     return EXIT_FAILURE;
   }
-  json_push(employee, json_object_string("name", "John"));
-  json_push(employee, json_object_number("age", 30));
-  json_push(employee, json_object_string("city", "New York"));
+  // json_push() refuses a node that could not be made, and returns 1.
+  int refused_count = json_push(employee, json_object_string("name", "John"));
+  refused_count += json_push(employee, json_object_number("age", 30));
+  refused_count += json_push(employee, json_object_string("city", "New York"));
+  if (refused_count != 0) {
+    json_destroy(employee);
+    return EXIT_FAILURE;
+  }
 
   // The text is the caller's to free.
   char *text = json_encode(employee);
@@ -117,7 +122,8 @@ Each function is described in [`include/json.h`](include/json.h):
 | `json_push()`, `json_push_multiple()` | put nodes into an object or an array |
 | `json_find_node()`, `json_find_node_by_index()` | find a node by its path or its place |
 | `json_get_object()`, `json_get_array()`, `json_get_number()`, `json_get_number_string()` | find a node of one type by its path |
-| `json_value_to_double()`, `json_number_value_to_int()`, `json_number_string_value_to_long_double()` | convert a node's value to a number |
+| `json_node_to_double()`, `json_node_to_int()`, `json_node_to_long_double()` | read a node's number, or refuse the node |
+| `json_value_to_double()`, `json_number_value_to_int()`, `json_number_string_value_to_long_double()` | convert a value to a number without checking its type |
 | `json_destroy()`, `json_destroy_multiple()` | free a tree with all its nodes |
 
 ## Contributing

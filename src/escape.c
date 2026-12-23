@@ -5,17 +5,10 @@
 
 /**
  * The letters that follow the backslash in a short escape, and the characters
- * that they stand for, in the same order. The slash is the last one, because it
- * is read as an escape and never written as one.
+ * that they stand for, in the same order.
  */
 static const char escape_letters[] = "\"\\bfnrt/";
 static const char escaped_characters[] = "\"\\\b\f\n\r\t/";
-
-/**
- * The number of short escapes that are read, and the number that are written.
- */
-#define READ_ESCAPE_COUNT 8
-#define WRITTEN_ESCAPE_COUNT 7
 
 /**
  * The number of hexadecimal digits after \u.
@@ -96,15 +89,13 @@ struct string_reader {
  *   The list that has the character.
  * @param const char *to
  *   The list with the translations, in the same order.
- * @param const size_t count
- *   The number of characters to look at.
  *
  * @return char
  *   The translation, or the NUL character when the list doesn't have the
  *   character.
  */
-static char translate_escape(const char character, const char *from, const char *to, const size_t count) {
-  for (size_t i = 0; i < count; ++i) {
+static char translate_escape(const char character, const char *from, const char *to) {
+  for (size_t i = 0; from[i] != '\0'; ++i) {
     if (from[i] == character) {
       return to[i];
     }
@@ -273,7 +264,7 @@ static int read_escape(struct string_reader *reader) {
   if (letter == 'u') {
     return read_unicode_escape(reader);
   }
-  const char character = translate_escape(letter, escape_letters, escaped_characters, READ_ESCAPE_COUNT);
+  const char character = translate_escape(letter, escape_letters, escaped_characters);
   if (character == '\0') {
     return 1;
   }
@@ -383,7 +374,7 @@ static size_t write_character(char *output, const char character) {
   }
   output[0] = '\\';
   // Use the short escape when there is one.
-  const char letter = translate_escape(character, escaped_characters, escape_letters, WRITTEN_ESCAPE_COUNT);
+  const char letter = translate_escape(character, escaped_characters, escape_letters);
   if (letter != '\0') {
     output[1] = letter;
     return 2;

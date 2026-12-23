@@ -149,20 +149,29 @@ struct json *json_object_number_string(const char *key, const double number) {
 }
 
 /** {@inheritdoc} */
-void json_push(struct json *container, struct json *child) {
+int json_push(struct json *container, struct json *child) {
+  if (container == NULL || child == NULL) {
+    return 1;
+  }
   if (container->value == NULL) {
     container->value = child;
-    return;
+    container->last_child = child;
+    return 0;
   }
-  // Set iterator.
-  struct json *iterator = (struct json *)container->value;
-  // Add the child to the sibling list.
-  while (iterator->next != NULL) {
-    iterator = iterator->next;
+  // A container that json_decode() made doesn't know its last child yet.
+  struct json *last = container->last_child;
+  if (last == NULL) {
+    last = (struct json *)container->value;
+  }
+  // The last child can have brought siblings of its own.
+  while (last->next != NULL) {
+    last = last->next;
   }
   // Add the child to the end of the sibling list.
-  iterator->next = child;
-  child->prev = iterator;
+  last->next = child;
+  child->prev = last;
+  container->last_child = child;
+  return 0;
 }
 
 /** {@inheritdoc} */
@@ -171,10 +180,9 @@ int json_push_multiple(struct json *container, struct json **items, int size) {
     return 1;
   }
   for (int i = 0; i < size; ++i) {
-    if (items[i] == NULL) {
+    if (json_push(container, items[i]) != 0) {
       return 1;
     }
-    json_push(container, items[i]);
   }
   return 0;
 }

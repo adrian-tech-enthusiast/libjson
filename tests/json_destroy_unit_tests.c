@@ -109,18 +109,22 @@ static struct json *build_user_property(void) {
     return NULL;
   }
   struct json *name_member = json_object_string("name", "John");
-  json_push(user, name_member);
+  int refused_count = json_push(user, name_member);
   struct json *age_member = json_object_number("age", 30);
-  json_push(user, age_member);
+  refused_count += json_push(user, age_member);
   // The "scores" key node names an array of two numbers.
   struct json *scores = json_object("scores", NULL);
   struct json *scores_array = json_array();
   struct json *number_1 = json_number(1);
-  json_push(scores_array, number_1);
+  refused_count += json_push(scores_array, number_1);
   struct json *number_2 = json_number(2);
-  json_push(scores_array, number_2);
-  json_push(scores, scores_array);
-  json_push(user, scores);
+  refused_count += json_push(scores_array, number_2);
+  refused_count += json_push(scores, scores_array);
+  refused_count += json_push(user, scores);
+  if (refused_count != 0) {
+    json_destroy(user);
+    return NULL;
+  }
   // The "user" property is built.
   return user;
 }
@@ -145,17 +149,21 @@ static struct json *build_matrix_property(void) {
   struct json *matrix_array = json_array();
   struct json *first_row = json_array();
   struct json *number_1 = json_number(1);
-  json_push(first_row, number_1);
+  int refused_count = json_push(first_row, number_1);
   struct json *number_2 = json_number(2);
-  json_push(first_row, number_2);
-  json_push(matrix_array, first_row);
+  refused_count += json_push(first_row, number_2);
+  refused_count += json_push(matrix_array, first_row);
   struct json *second_row = json_array();
   struct json *number_3 = json_number(3);
-  json_push(second_row, number_3);
+  refused_count += json_push(second_row, number_3);
   struct json *number_4 = json_number(4);
-  json_push(second_row, number_4);
-  json_push(matrix_array, second_row);
-  json_push(matrix, matrix_array);
+  refused_count += json_push(second_row, number_4);
+  refused_count += json_push(matrix_array, second_row);
+  refused_count += json_push(matrix, matrix_array);
+  if (refused_count != 0) {
+    json_destroy(matrix);
+    return NULL;
+  }
   // The "matrix" property is built.
   return matrix;
 }
@@ -199,7 +207,7 @@ static int check_destroy_built_nested_document(void) {
     json_destroy(document);
     return EXIT_FAILURE;
   }
-  json_push(document, user);
+  int refused_count = json_push(document, user);
 
   // Add the "matrix" property: a key node whose value is an array of two
   // arrays of numbers.
@@ -209,7 +217,12 @@ static int check_destroy_built_nested_document(void) {
     json_destroy(document);
     return EXIT_FAILURE;
   }
-  json_push(document, matrix);
+  refused_count += json_push(document, matrix);
+  if (refused_count != 0) {
+    fprintf(stderr, "Failed to add a node to its container.\n");
+    json_destroy(document);
+    return EXIT_FAILURE;
+  }
 
   // Check the document encodes to the expected nested text, so the check
   // fails if the document is not the nested tree it must destroy.
@@ -253,7 +266,7 @@ static int check_destroy_multiple_nested_documents(void) {
     return EXIT_FAILURE;
   }
   struct json *a_member = json_object_number("a", 1);
-  json_push(first, a_member);
+  int refused_count = json_push(first, a_member);
 
   // Build the second document: {"b":{"c":"text"}}, an object nested in
   // an object.
@@ -271,8 +284,14 @@ static int check_destroy_multiple_nested_documents(void) {
     return EXIT_FAILURE;
   }
   struct json *c_member = json_object_string("c", "text");
-  json_push(b, c_member);
-  json_push(second, b);
+  refused_count += json_push(b, c_member);
+  refused_count += json_push(second, b);
+  if (refused_count != 0) {
+    fprintf(stderr, "Failed to add a node to its container.\n");
+    json_destroy(second);
+    json_destroy(first);
+    return EXIT_FAILURE;
+  }
 
   // Destroy the array of documents, with a NULL slot in the middle; the
   // call must free both subtrees and clear the array.

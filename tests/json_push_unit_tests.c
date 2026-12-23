@@ -70,7 +70,8 @@ static int check_missing_nodes(void) {
   status = json_push(NULL, number);
   failure_count += report(status == 1, "no container is refused");
   status = json_push(array, number);
-  failure_count += report(status == 0, "a child is accepted");
+  const int is_known = (array != NULL && array->last_child == number);
+  failure_count += report(status == 0 && is_known == 1, "the first child is accepted, and is the last one too");
   status = json_push(array, NULL);
   is_unchanged = encodes_to(array, "[1]");
   failure_count += report(status == 1 && is_unchanged == 1, "no child is refused by an array that has one");

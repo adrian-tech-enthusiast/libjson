@@ -19,6 +19,7 @@ struct json *json_create(enum json_type type, void *value) {
   json_object->type = type;
   json_object->key = NULL;
   json_object->value = value;
+  json_object->last_child = NULL;
   // Return the JSON object.
   return json_object;
 }
