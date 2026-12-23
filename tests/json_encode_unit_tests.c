@@ -52,7 +52,11 @@ static struct json *create_single_number_object(const double number) {
     return NULL;
   }
   // The object takes ownership of the member.
-  json_push(object, member);
+  int refused_count = json_push(object, member);
+  if (refused_count != 0) {
+    json_destroy(object);
+    return NULL;
+  }
   // The object is ready.
   return object;
 }
@@ -80,11 +84,16 @@ static int run_json_encode_object_under_a_key(void) {
 
   // Add properties to the employee object.
   struct json *name_member = json_object_string("name", "John");
-  json_push(employee, name_member);
+  int refused_count = json_push(employee, name_member);
   struct json *age_member = json_object_number("age", 30);
-  json_push(employee, age_member);
+  refused_count += json_push(employee, age_member);
   struct json *city_member = json_object_string("city", "New York");
-  json_push(employee, city_member);
+  refused_count += json_push(employee, city_member);
+  if (refused_count != 0) {
+    fprintf(stderr, "Failed to add a node to its container.\n");
+    json_destroy(employee);
+    return EXIT_FAILURE;
+  }
 
   // Encode the employee JSON object.
   char expected_json_string[] = "{\"employee\":{\"name\":\"John\",\"age\":30,\"city\":\"New York\"}}";
@@ -156,7 +165,12 @@ static int run_json_encode_empty_object_member(void) {
   }
   // Add properties to the empty_property object.
   struct json *empty_object = json_empty_object();
-  json_push(empty_property, empty_object);
+  int refused_count = json_push(empty_property, empty_object);
+  if (refused_count != 0) {
+    fprintf(stderr, "Failed to add a node to its container.\n");
+    json_destroy(empty_property);
+    return EXIT_FAILURE;
+  }
   // Encode the employee JSON object.
   char expected[] = "{\"empty_property\":{}}";
   char *encoded = json_encode(empty_property);
@@ -195,27 +209,32 @@ static int run_json_encode_nested_arrays(void) {
   }
   struct json *row_1 = json_array();
   struct json *number_1 = json_number(1);
-  json_push(row_1, number_1);
+  int refused_count = json_push(row_1, number_1);
   struct json *number_2 = json_number(2);
-  json_push(row_1, number_2);
+  refused_count += json_push(row_1, number_2);
   struct json *number_3 = json_number(3);
-  json_push(row_1, number_3);
+  refused_count += json_push(row_1, number_3);
   struct json *number_4 = json_number(4);
-  json_push(row_1, number_4);
+  refused_count += json_push(row_1, number_4);
 
   struct json *row_2 = json_array();
   struct json *number_5 = json_number(5);
-  json_push(row_2, number_5);
+  refused_count += json_push(row_2, number_5);
   struct json *number_6 = json_number(6);
-  json_push(row_2, number_6);
+  refused_count += json_push(row_2, number_6);
   struct json *number_7 = json_number(7);
-  json_push(row_2, number_7);
+  refused_count += json_push(row_2, number_7);
   struct json *number_8 = json_number(8);
-  json_push(row_2, number_8);
+  refused_count += json_push(row_2, number_8);
 
   // Add properties to the empty_property object.
-  json_push(container, row_1);
-  json_push(container, row_2);
+  refused_count += json_push(container, row_1);
+  refused_count += json_push(container, row_2);
+  if (refused_count != 0) {
+    fprintf(stderr, "Failed to add a node to its container.\n");
+    json_destroy(container);
+    return EXIT_FAILURE;
+  }
   // Encode the employee JSON object.
   char expected[] = "[[1,2,3,4],[5,6,7,8]]";
   char *encoded = json_encode(container);
@@ -256,11 +275,16 @@ static int run_json_encode_object_members(void) {
 
   // Add properties to the jobject object.
   struct json *name_member = json_object_string("name", "John");
-  json_push(jobject, name_member);
+  int refused_count = json_push(jobject, name_member);
   struct json *age_member = json_object_number("age", 30);
-  json_push(jobject, age_member);
+  refused_count += json_push(jobject, age_member);
   struct json *city_member = json_object_string("city", "New York");
-  json_push(jobject, city_member);
+  refused_count += json_push(jobject, city_member);
+  if (refused_count != 0) {
+    fprintf(stderr, "Failed to add a node to its container.\n");
+    json_destroy(jobject);
+    return EXIT_FAILURE;
+  }
 
   // Encode the jobject JSON object.
   char expected_json_string[] = "{\"name\":\"John\",\"age\":30,\"city\":\"New York\"}";
@@ -479,7 +503,12 @@ static int run_json_encode_boolean_of_two(void) {
     return EXIT_FAILURE;
   }
   // The container takes ownership of the boolean.
-  json_push(container, boolean);
+  int refused_count = json_push(container, boolean);
+  if (refused_count != 0) {
+    fprintf(stderr, "Failed to add a node to its container.\n");
+    json_destroy(container);
+    return EXIT_FAILURE;
+  }
   // Encode the array.
   char expected[] = "[true]";
   char *encoded = json_encode(container);
@@ -558,8 +587,13 @@ static int run_json_encode_both_booleans(void) {
     return EXIT_FAILURE;
   }
   // The container takes ownership of the two booleans.
-  json_push(container, true_boolean);
-  json_push(container, false_boolean);
+  int refused_count = json_push(container, true_boolean);
+  refused_count += json_push(container, false_boolean);
+  if (refused_count != 0) {
+    fprintf(stderr, "Failed to add a node to its container.\n");
+    json_destroy(container);
+    return EXIT_FAILURE;
+  }
   // Encode the array.
   char expected[] = "[true,false]";
   char *encoded = json_encode(container);
@@ -601,7 +635,12 @@ static int run_json_encode_empty_array_member(void) {
     return EXIT_FAILURE;
   }
   // The object takes ownership of the empty array.
-  json_push(object, empty_array);
+  int refused_count = json_push(object, empty_array);
+  if (refused_count != 0) {
+    fprintf(stderr, "Failed to add a node to its container.\n");
+    json_destroy(object);
+    return EXIT_FAILURE;
+  }
   // Encode the object.
   char expected[] = "{\"a\":[]}";
   char *encoded = json_encode(object);
@@ -721,8 +760,13 @@ static int run_json_encode_non_finite_array_element(void) {
     return EXIT_FAILURE;
   }
   // The container takes ownership of the two members.
-  json_push(container, finite_number);
-  json_push(container, nan_number);
+  int refused_count = json_push(container, finite_number);
+  refused_count += json_push(container, nan_number);
+  if (refused_count != 0) {
+    fprintf(stderr, "Failed to add a node to its container.\n");
+    json_destroy(container);
+    return EXIT_FAILURE;
+  }
   // Encode the array: the NaN member must fail the encode.
   char *encoded = json_encode(container);
   if (encoded != NULL) {
@@ -770,7 +814,12 @@ static int run_json_encode_rejects_valueless_member_row(const enum json_type val
     return EXIT_FAILURE;
   }
   // The member takes ownership of the value.
-  json_push(object, value);
+  int refused_count = json_push(object, value);
+  if (refused_count != 0) {
+    fprintf(stderr, "Failed to add a node to its container.\n");
+    json_destroy(object);
+    return EXIT_FAILURE;
+  }
   // Encode the object: the member's value has none, so the encode must fail.
   char *encoded = json_encode(object);
   if (encoded != NULL) {
@@ -853,8 +902,13 @@ static int run_json_encode_array_element_without_value(void) {
     return EXIT_FAILURE;
   }
   // The container takes ownership of the two members.
-  json_push(container, finite_number);
-  json_push(container, valueless_number);
+  int refused_count = json_push(container, finite_number);
+  refused_count += json_push(container, valueless_number);
+  if (refused_count != 0) {
+    fprintf(stderr, "Failed to add a node to its container.\n");
+    json_destroy(container);
+    return EXIT_FAILURE;
+  }
   // Encode the array: the member without a value must fail the encode.
   char *encoded = json_encode(container);
   if (encoded != NULL) {
@@ -902,8 +956,13 @@ static int run_json_encode_members_with_values(void) {
     return EXIT_FAILURE;
   }
   // The object takes ownership of the two members.
-  json_push(object, string_member);
-  json_push(object, number_member);
+  int refused_count = json_push(object, string_member);
+  refused_count += json_push(object, number_member);
+  if (refused_count != 0) {
+    fprintf(stderr, "Failed to add a node to its container.\n");
+    json_destroy(object);
+    return EXIT_FAILURE;
+  }
   // Encode the object.
   char expected[] = "{\"s\":\"a\",\"n\":1.5}";
   char *encoded = json_encode(object);
@@ -1021,8 +1080,13 @@ static int run_json_encode_empty_object_before_number(void) {
     return EXIT_FAILURE;
   }
   // The container takes ownership of the two elements.
-  json_push(container, empty_object);
-  json_push(container, number);
+  int refused_count = json_push(container, empty_object);
+  refused_count += json_push(container, number);
+  if (refused_count != 0) {
+    fprintf(stderr, "Failed to add a node to its container.\n");
+    json_destroy(container);
+    return EXIT_FAILURE;
+  }
   // Encode the array.
   char expected[] = "[{},1]";
   char *encoded = json_encode(container);
@@ -1074,8 +1138,13 @@ static int run_json_encode_first_member_without_value(void) {
     return EXIT_FAILURE;
   }
   // The object takes ownership of the two members.
-  json_push(object, member_without_value);
-  json_push(object, number_member);
+  int refused_count = json_push(object, member_without_value);
+  refused_count += json_push(object, number_member);
+  if (refused_count != 0) {
+    fprintf(stderr, "Failed to add a node to its container.\n");
+    json_destroy(object);
+    return EXIT_FAILURE;
+  }
   // Encode the object: the member without a value must fail the encode.
   char *encoded = json_encode(object);
   if (encoded != NULL) {
@@ -1124,8 +1193,13 @@ static int run_json_encode_last_member_without_value(void) {
     return EXIT_FAILURE;
   }
   // The object takes ownership of the two members.
-  json_push(object, number_member);
-  json_push(object, member_without_value);
+  int refused_count = json_push(object, number_member);
+  refused_count += json_push(object, member_without_value);
+  if (refused_count != 0) {
+    fprintf(stderr, "Failed to add a node to its container.\n");
+    json_destroy(object);
+    return EXIT_FAILURE;
+  }
   // Encode the object: the member without a value must fail the encode.
   char *encoded = json_encode(object);
   if (encoded != NULL) {
@@ -1175,8 +1249,13 @@ static int run_json_encode_member_without_key(void) {
     return EXIT_FAILURE;
   }
   // The object takes ownership of the two nodes.
-  json_push(object, number_member);
-  json_push(object, number_without_key);
+  int refused_count = json_push(object, number_member);
+  refused_count += json_push(object, number_without_key);
+  if (refused_count != 0) {
+    fprintf(stderr, "Failed to add a node to its container.\n");
+    json_destroy(object);
+    return EXIT_FAILURE;
+  }
   // Encode the object: the node without a key must fail the encode.
   char *encoded = json_encode(object);
   if (encoded != NULL) {

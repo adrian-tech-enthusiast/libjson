@@ -42,9 +42,14 @@ static int check_save_to_file(void) {
   }
   // Add properties to the object.
   struct json *name_member = json_object_string("name", "John");
-  json_push(object, name_member);
+  int refused_count = json_push(object, name_member);
   struct json *age_member = json_object_number("age", 30);
-  json_push(object, age_member);
+  refused_count += json_push(object, age_member);
+  if (refused_count != 0) {
+    fprintf(stderr, "Failed to add a node to its container.\n");
+    json_destroy(object);
+    return EXIT_FAILURE;
+  }
 
   // The file must hold the object's JSON encoding.
   char expected[] = "{\"name\":\"John\",\"age\":30}";
@@ -101,9 +106,14 @@ static int check_save_failure(void) {
   }
   // Add properties to the object.
   struct json *name_member = json_object_string("name", "John");
-  json_push(object, name_member);
+  int refused_count = json_push(object, name_member);
   struct json *age_member = json_object_number("age", 30);
-  json_push(object, age_member);
+  refused_count += json_push(object, age_member);
+  if (refused_count != 0) {
+    fprintf(stderr, "Failed to add a node to its container.\n");
+    json_destroy(object);
+    return EXIT_FAILURE;
+  }
 
   // Save to the missing directory; the write must fail.
   if (json_save(object, missing_dir_file_path) != WRITE_FAILURE) {
@@ -147,7 +157,12 @@ static int check_save_of_an_unencodable_object(void) {
     json_destroy(object);
     return EXIT_FAILURE;
   }
-  json_push(object, member);
+  int refused_count = json_push(object, member);
+  if (refused_count != 0) {
+    fprintf(stderr, "Failed to add a node to its container.\n");
+    json_destroy(object);
+    return EXIT_FAILURE;
+  }
 
   // Save the object; the save must fail, because the encode refuses the NaN.
   if (json_save(object, unencodable_file_path) != WRITE_FAILURE) {

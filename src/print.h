@@ -4,15 +4,7 @@
 #include "../include/json.h"
 
 /**
- * Prints a JSON string.
- *
- * @param const char *json_string
- *   The json string to print.
- */
-void json_string_print(const char *json_string);
-
-/**
- * Prints a JSON object.
+ * Prints a JSON object as one line, without spaces between its values.
  *
  * @param struct json *object
  *   The JSON object to print.

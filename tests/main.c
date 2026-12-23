@@ -9,7 +9,9 @@
 #include "json_encode_unit_tests.h"
 #include "json_iterator_unit_tests.h"
 #include "json_limits_unit_tests.h"
+#include "json_node_number_unit_tests.h"
 #include "json_open_unit_tests.h"
+#include "json_push_unit_tests.h"
 #include "json_round_trip_unit_tests.h"
 #include "json_save_unit_tests.h"
 #include "json_string_unit_tests.h"
@@ -48,6 +50,31 @@ static int run_allocation_unit_tests(void) {
 }
 
 #endif // JSON_TEST_MALLOC_WRAPPER
+
+/**
+ * Runs the tests that link nodes with json_push() and read their numbers.
+ *
+ * @return int
+ *   EXIT_SUCCESS if all tests pass, otherwise EXIT_FAILURE.
+ */
+static int run_node_unit_tests(void) {
+  printf("\n------------------------------ Unit Test: json_push() ------------------------------\n");
+  if (run_json_push_unit_tests() == EXIT_FAILURE) {
+    // Unit tests failed.
+    return EXIT_FAILURE;
+  }
+  printf("\n------------------------------ Unit Test: the numbers of nodes ------------------------------\n");
+  if (run_json_node_number_unit_tests() == EXIT_FAILURE) {
+    // Unit tests failed.
+    return EXIT_FAILURE;
+  }
+  printf("\n------------------------------ Unit Test: json value conversions ------------------------------\n");
+  if (run_json_value_unit_tests() == EXIT_FAILURE) {
+    // Unit tests failed.
+    return EXIT_FAILURE;
+  }
+  return EXIT_SUCCESS;
+}
 
 /**
  * Main Unit Testing controller function.
@@ -101,8 +128,7 @@ int main(void) {
     // Unit tests failed.
     return EXIT_FAILURE;
   }
-  printf("\n------------------------------ Unit Test: json value conversions ------------------------------\n");
-  if (run_json_value_unit_tests() == EXIT_FAILURE) {
+  if (run_node_unit_tests() == EXIT_FAILURE) {
     // Unit tests failed.
     return EXIT_FAILURE;
   }

@@ -1,3 +1,6 @@
+#include <errno.h>
+#include <limits.h>
+#include <math.h>
 #include <stdlib.h>
 #include <string.h>
 #include <strutils.h>
@@ -140,21 +143,91 @@ struct json *json_find_node_by_index(struct json *object, const int index) {
   return node;
 }
 
+/**
+ * Converts a number to an int without its decimals, or refuses it.
+ *
+ * @param const double number
+ *   The number.
+ * @param int *value_out
+ *   Receives the int, on success only.
+ *
+ * @return int
+ *   0 on success. 1 when no int holds the number, or it is NaN.
+ */
+static int convert_to_int(const double number, int *value_out) {
+  // C leaves open what a cast gives outside of these limits. NaN is on neither
+  // side of a limit, so it is refused too.
+  const int is_inside = (number > (double)INT_MIN - 1.0 && number < (double)INT_MAX + 1.0);
+  if (is_inside == 0) {
+    return 1;
+  }
+  *value_out = (int)number;
+  return 0;
+}
+
 /** {@inheritdoc} */
 double json_value_to_double(void *value) {
-  double *value_d = (double *)value;
-  return *value_d;
+  if (value == NULL) {
+    return NAN;
+  }
+  return *(const double *)value;
 }
 
 /** {@inheritdoc} */
 int json_number_value_to_int(void *value) {
-  double value_d = json_value_to_double(value);
-  return (int)value_d;
+  const double number = json_value_to_double(value);
+  // The result stays 0 when no int holds the number.
+  int result = 0;
+  (void)convert_to_int(number, &result);
+  return result;
 }
 
 /** {@inheritdoc} */
 long double json_number_string_value_to_long_double(void *value) {
+  if (value == NULL) {
+    errno = EINVAL;
+    return 0;
+  }
   return st_stold(value);
+}
+
+/** {@inheritdoc} */
+int json_node_to_double(const struct json *node, double *value_out) {
+  if (node == NULL || value_out == NULL) {
+    return 1;
+  }
+  if (node->type != JSON_NUMBER || node->value == NULL) {
+    return 1;
+  }
+  *value_out = *(const double *)node->value;
+  return 0;
+}
+
+/** {@inheritdoc} */
+int json_node_to_int(const struct json *node, int *value_out) {
+  double number = 0.0;
+  if (value_out == NULL || json_node_to_double(node, &number) != 0) {
+    return 1;
+  }
+  return convert_to_int(number, value_out);
+}
+
+/** {@inheritdoc} */
+int json_node_to_long_double(const struct json *node, long double *value_out) {
+  if (node == NULL || value_out == NULL) {
+    return 1;
+  }
+  if (node->type != JSON_STRING || node->value == NULL) {
+    return 1;
+  }
+  // st_stold() says only with errno whether the string is a number.
+  errno = 0;
+  const long double number = st_stold(node->value);
+  if (errno != 0) {
+    return 1;
+  }
+  *value_out = number;
+  return 0;
 }
 
 /** {@inheritdoc} */

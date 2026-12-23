@@ -327,8 +327,10 @@ static struct json *build_nested_tree(int is_object, size_t levels) {
       json_destroy(inner);
       return NULL;
     }
-    if (is_object == 0) {
-      json_push(outer, inner);
+    if (is_object == 0 && json_push(outer, inner) != 0) {
+      json_destroy(inner);
+      json_destroy(outer);
+      return NULL;
     }
     inner = outer;
   }

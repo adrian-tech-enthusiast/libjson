@@ -283,11 +283,11 @@ static int check_built_and_decoded_find_same_nodes(void) {
     return EXIT_FAILURE;
   }
   struct json *name_member = json_object_string("name", "John");
-  json_push(employee, name_member);
+  int refused_count = json_push(employee, name_member);
   struct json *age_member = json_object_number("age", 30);
-  json_push(employee, age_member);
+  refused_count += json_push(employee, age_member);
   struct json *city_member = json_object_string("city", "New York");
-  json_push(employee, city_member);
+  refused_count += json_push(employee, city_member);
   // Build the document: {"employee": <the built employee object>}. The built
   // document owns the employee object, its member's value, so destroying it
   // destroys the employee object too.
@@ -298,7 +298,12 @@ static int check_built_and_decoded_find_same_nodes(void) {
     return EXIT_FAILURE;
   }
   struct json *employee_member = json_object("employee", employee);
-  json_push(built, employee_member);
+  refused_count += json_push(built, employee_member);
+  if (refused_count != 0) {
+    fprintf(stderr, "Failed to add a node to its container.\n");
+    json_destroy(built);
+    return EXIT_FAILURE;
+  }
 
   // Decode the same document from text.
   struct json *decoded = json_decode("{\"employee\":{\"name\":\"John\",\"age\":30,\"city\":\"New York\"}}");
@@ -704,11 +709,15 @@ static struct json *build_employee_object(void) {
   }
   // Add properties to the employee object.
   struct json *name_member = json_object_string("name", "John");
-  json_push(employee, name_member);
+  int refused_count = json_push(employee, name_member);
   struct json *age_member = json_object_number("age", 30);
-  json_push(employee, age_member);
+  refused_count += json_push(employee, age_member);
   struct json *city_member = json_object_string("city", "New York");
-  json_push(employee, city_member);
+  refused_count += json_push(employee, city_member);
+  if (refused_count != 0) {
+    json_destroy(employee);
+    return NULL;
+  }
   // The employee object is built.
   return employee;
 }

@@ -311,8 +311,8 @@ static struct json *build_random_node(const size_t remaining_depth) {
  * Builds a random array node.
  *
  * The array holds 0 to max_children elements, each one level down, so the
- * empty array appears too. A failed element build fails the whole array,
- * and the caller destroys what it built.
+ * empty array appears too. At depth 0 it is always empty. A failed element
+ * build fails the whole array, and the caller destroys what it built.
  *
  * @param const size_t remaining_depth
  *   The depth the elements build at.
@@ -326,6 +326,10 @@ static struct json *build_random_array(const size_t remaining_depth) {
   if (array == NULL) {
     return NULL;
   }
+  // No element fits below the last level.
+  if (remaining_depth == 0) {
+    return array;
+  }
   // The element count: 0 to the greatest count.
   const size_t children = prng_below(max_children + 1);
   // Loop through the elements.
@@ -338,7 +342,11 @@ static struct json *build_random_array(const size_t remaining_depth) {
       return NULL;
     }
     // Link the element; the container takes ownership of it.
-    json_push(array, child);
+    if (json_push(array, child) != 0) {
+      json_destroy(child);
+      json_destroy(array);
+      return NULL;
+    }
   }
   return array;
 }
@@ -398,7 +406,11 @@ static struct json *build_random_object(const size_t remaining_depth) {
       return NULL;
     }
     // Link the member; the container takes ownership of it.
-    json_push(object, member);
+    if (json_push(object, member) != 0) {
+      json_destroy(member);
+      json_destroy(object);
+      return NULL;
+    }
   }
   return object;
 }

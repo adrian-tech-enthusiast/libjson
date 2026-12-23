@@ -66,6 +66,17 @@ struct json {
    * @var void *value.
    */
   void *value;
+
+  /**
+   * The last child of an array or an object, or NULL when it isn't known.
+   *
+   * json_push() sets it, so that it finds the end without a walk along all
+   * children. A program that changes the chain of the children by hand sets it
+   * to NULL afterwards.
+   *
+   * @var struct json *last_child.
+   */
+  struct json *last_child;
 };
 
 /**
@@ -98,7 +109,8 @@ struct json *json_create(enum json_type type, void *value);
  * section 7): \n becomes a line break, and \uXXXX becomes UTF-8. A string that
  * never closes, an escape that JSON doesn't have, half of a surrogate pair and a
  * control character that isn't escaped fail the decode. So does \u0000, because
- * a C text can't hold it.
+ * a C text can't hold it. The bytes above 127 are kept as they are: the function
+ * doesn't check that they are UTF-8.
  *
  * @param const char *json_string
  *   The json string being decoded.
@@ -222,27 +234,30 @@ struct json *json_find_node_by_index(struct json *object, const int index);
 /**
  * Converts a JSON value to a double.
  *
- * This function assumes that the JSON value is stored as a double. It performs
- * a type cast to retrieve the double value.
+ * This function can't see whether the value is a double. json_node_to_double()
+ * checks it.
  *
  * @param void *value
- *   Pointer to the JSON value, which should be stored as a double.
+ *   Pointer to the JSON value, which must be stored as a double.
  *
  * @return double
- *   The double value extracted from the JSON value.
+ *   The double value extracted from the JSON value, or NaN when the pointer is
+ *   NULL.
  */
 double json_value_to_double(void *value);
 
 /**
  * Converts a JSON number value to an integer.
  *
- * This function converts the JSON number (stored as a double) to an integer.
+ * This function can't see whether the value is a double, and its 0 can be a
+ * number or a refusal. json_node_to_int() tells both apart.
  *
  * @param void *value
- *   Pointer to the JSON value, which should be a number stored as a double.
+ *   Pointer to the JSON value, which must be a number stored as a double.
  *
  * @return int
- *   The integer value obtained by casting the double value.
+ *   The number without its decimals, or 0 when the pointer is NULL, the number is
+ *   NaN, or no int holds it.
  */
 int json_number_value_to_int(void *value);
 
@@ -250,14 +265,64 @@ int json_number_value_to_int(void *value);
  * Converts a JSON number string value to a long double.
  *
  * This function converts the numeric string in the JSON value to a long double.
+ * It can't see whether the value is a string. json_node_to_long_double() checks
+ * it.
  *
  * @param void *value
- *   Pointer to the JSON value, which should be a numeric string.
+ *   Pointer to the JSON value, which must be a numeric string.
  *
  * @return long double
- *   The long double value parsed from the numeric string.
+ *   The long double value parsed from the numeric string. When the pointer is
+ *   NULL or the string isn't one number, 0 with the reason in errno.
  */
 long double json_number_string_value_to_long_double(void *value);
+
+/**
+ * Reads the number of a node, or refuses the node.
+ *
+ * @param const struct json *node
+ *   The node, such as json_find_node() returns it.
+ * @param double *value_out
+ *   Receives the number, on success only.
+ *
+ * @return int
+ *   0 on success. 1 when a pointer is NULL, or the node isn't a JSON_NUMBER with
+ *   a value.
+ */
+int json_node_to_double(const struct json *node, double *value_out);
+
+/**
+ * Reads the number of a node as an int, or refuses the node.
+ *
+ * The decimals are cut off: 2.75 gives 2, and -2.75 gives -2.
+ *
+ * @param const struct json *node
+ *   The node, such as json_find_node() returns it.
+ * @param int *value_out
+ *   Receives the number, on success only.
+ *
+ * @return int
+ *   0 on success. 1 when a pointer is NULL, the node isn't a JSON_NUMBER with a
+ *   value, the number is NaN, or no int holds it.
+ */
+int json_node_to_int(const struct json *node, int *value_out);
+
+/**
+ * Reads the number in the string of a node, or refuses the node.
+ *
+ * It is for the strings that json_number_string() and
+ * json_object_number_string() write.
+ *
+ * @param const struct json *node
+ *   The node, such as json_find_node() returns it.
+ * @param long double *value_out
+ *   Receives the number, on success only.
+ *
+ * @return int
+ *   0 on success. 1 when a pointer is NULL, the node isn't a JSON_STRING with a
+ *   value, or the string isn't one number.
+ */
+int json_node_to_long_double(const struct json *node, long double *value_out);
 
 /**
  * Retrieves an array from a JSON object based on the specified path.
@@ -453,14 +518,21 @@ struct json *json_object_number_string(const char *key, const double number);
 struct json *json_array(void);
 
 /**
- * Add the given child JSON element to the container JSON.
+ * Add the given child JSON element to the end of the container JSON.
+ *
+ * On success the child belongs to the container, and json_destroy() frees it with
+ * the container. A refused child stays the caller's.
  *
  * @param struct json *container
- *   The container JSON instance.
+ *   The container JSON instance: an array or an object.
  * @param struct json *child
  *   The child JSON instance.
+ *
+ * @return int
+ *   0 on success, or 1 when a pointer is NULL or the container is neither an
+ *   array nor an object. Nothing is changed then.
  */
-void json_push(struct json *container, struct json *child);
+int json_push(struct json *container, struct json *child);
 
 /**
  * Adds multiple JSON items to a container JSON object.
