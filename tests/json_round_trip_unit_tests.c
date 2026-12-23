@@ -336,7 +336,7 @@ static struct json *build_random_array(const size_t remaining_depth) {
   // Loop through the elements.
   for (size_t i = 0; i < children; ++i) {
     // Build the element one level down.
-    struct json *child = build_random_node(remaining_depth - 1);
+    struct json *child = build_random_node(remaining_depth);
     if (child == NULL) {
       // The failed element build fails the array.
       json_destroy(array);
@@ -384,7 +384,7 @@ static struct json *build_random_object(const size_t remaining_depth) {
     struct json *member = NULL;
     if (remaining_depth > 0 && prng_below(3) == 0) {
       // The value: a nested container one level down.
-      struct json *value = build_random_node(remaining_depth - 1);
+      struct json *value = build_random_node(remaining_depth);
       if (value == NULL) {
         // The failed value build fails the object.
         json_destroy(object);
