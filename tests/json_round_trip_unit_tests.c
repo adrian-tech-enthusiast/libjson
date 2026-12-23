@@ -2,15 +2,17 @@
 #include <stdlib.h>
 #include <string.h>
 #include <allocator.h>
+#include <prng.h>
+#include <test.h>
 #include "../include/json.h"
 #include "json_round_trip_unit_tests.h"
 
 /**
- * The xorshift64 state: the golden-ratio constant, the standard nonzero seed
- * for the xorshift generators. A fixed seed makes every run build the same
- * documents and inputs, so a failure reproduces exactly.
+ * The generator of the random numbers, and its start. It draws the same documents
+ * and inputs in every run, so a failure comes back.
  */
-static unsigned long long prng_state = 0x9E3779B97F4A7C15ULL;
+static struct prng generator;
+#define RANDOM_SEED 1
 
 /**
  * The document string alphabet: printable ASCII 0x20 to 0x7E, with the quote
@@ -100,41 +102,6 @@ enum round_trip_buffer_size {
 };
 
 /**
- * Draws the next value of the xorshift64 generator.
- *
- * The generator is Marsaglia's xorshift64 with the shift triple 13, 7, 17.
- * The state is never zero, so the stream never degenerates to zero.
- *
- * @return unsigned long long
- *   Returns the next value of the stream.
- */
-static unsigned long long prng_next(void) {
-  // The first shift step.
-  prng_state ^= prng_state << 13;
-  // The second shift step.
-  prng_state ^= prng_state >> 7;
-  // The third shift step.
-  prng_state ^= prng_state << 17;
-  // The new state's value.
-  return prng_state;
-}
-
-/**
- * Draws a value in the range 0 to limit - 1.
- *
- * @param const size_t limit
- *   The range's upper bound, greater than zero.
- *
- * @return size_t
- *   Returns the drawn value.
- */
-static size_t prng_below(const size_t limit) {
-  // The generator's next value, reduced into the range.
-  const unsigned long long value = prng_next();
-  return (size_t)(value % limit);
-}
-
-/**
  * Checks whether a character is a digit.
  *
  * @param const char character
@@ -161,13 +128,13 @@ static int is_digit(const char character) {
  */
 static void fill_document_string(char *text) {
   // The text's length: 0 to the greatest length.
-  const size_t length = prng_below(max_document_string_length + 1);
+  const size_t length = (size_t)prng_next_below(&generator, max_document_string_length + 1);
   // The alphabet's length, without the closing NUL.
   const size_t alphabet_length = sizeof(document_alphabet) - 1;
   // Loop through the characters.
   for (size_t i = 0; i < length; ++i) {
     // The next alphabet character.
-    const size_t position = prng_below(alphabet_length);
+    const size_t position = (size_t)prng_next_below(&generator, alphabet_length);
     text[i] = document_alphabet[position];
   }
   // End the text.
@@ -201,18 +168,18 @@ static struct json *build_random_string(void) {
  */
 static double build_random_number(void) {
   // Every third number comes from the pool.
-  if (prng_below(3) == 0) {
+  if (prng_next_below(&generator, 3) == 0) {
     // The pool's size.
     const size_t pool_count = sizeof(number_pool) / sizeof(number_pool[0]);
     // The drawn pool entry.
-    const size_t pool_position = prng_below(pool_count);
+    const size_t pool_position = (size_t)prng_next_below(&generator, pool_count);
     return number_pool[pool_position];
   }
   // Otherwise a random integer over a power of ten.
   // The numerator: 0 to 9999.
-  const size_t numerator = prng_below(10000);
+  const size_t numerator = (size_t)prng_next_below(&generator, 10000);
   // The exponent's power: 0 to 6.
-  const size_t exponent = prng_below(7);
+  const size_t exponent = (size_t)prng_next_below(&generator, 7);
   // The divisor as a double.
   const double divisor = (double)decimal_divisors[exponent];
   // The numerator as a double.
@@ -220,7 +187,7 @@ static double build_random_number(void) {
   // Divide by the power of ten.
   number = number / divisor;
   // Give the number a random sign.
-  if (prng_below(2) == 0) {
+  if (prng_next_below(&generator, 2) == 0) {
     number = -number;
   }
   return number;
@@ -234,7 +201,7 @@ static double build_random_number(void) {
  */
 static struct json *build_random_leaf(void) {
   // The leaf's kind: string, number, boolean, or null.
-  const size_t kind = prng_below(4);
+  const size_t kind = (size_t)prng_next_below(&generator, 4);
   if (kind == 0) {
     return build_random_string();
   }
@@ -245,7 +212,7 @@ static struct json *build_random_leaf(void) {
   }
   if (kind == 2) {
     // The boolean node carries one heap int.
-    const int flag = (int)prng_below(2);
+    const int flag = (int)prng_next_below(&generator, 2);
     return json_bool(flag);
   }
   return json_null();
@@ -298,7 +265,7 @@ static struct json *build_random_node(const size_t remaining_depth) {
     return build_random_leaf();
   }
   // The node's kind: an array, an object, or a leaf one level up.
-  const size_t kind = prng_below(6);
+  const size_t kind = (size_t)prng_next_below(&generator, 6);
   if (kind <= 1) {
     return build_random_array(remaining_depth - 1);
   }
@@ -332,7 +299,7 @@ static struct json *build_random_array(const size_t remaining_depth) {
     return array;
   }
   // The element count: 0 to the greatest count.
-  const size_t children = prng_below(max_children + 1);
+  const size_t children = (size_t)prng_next_below(&generator, max_children + 1);
   // Loop through the elements.
   for (size_t i = 0; i < children; ++i) {
     // Build the element one level down.
@@ -374,7 +341,7 @@ static struct json *build_random_object(const size_t remaining_depth) {
     return NULL;
   }
   // The member count: 0 to the greatest count.
-  const size_t members = prng_below(max_children + 1);
+  const size_t members = (size_t)prng_next_below(&generator, max_children + 1);
   // Loop through the members.
   for (size_t i = 0; i < members; ++i) {
     // The member's key: 'k' plus the index's digit.
@@ -382,7 +349,7 @@ static struct json *build_random_object(const size_t remaining_depth) {
     key[1] = (char)('0' + i);
     // The member: a nested container, a string, or a number.
     struct json *member = NULL;
-    if (remaining_depth > 0 && prng_below(3) == 0) {
+    if (remaining_depth > 0 && prng_next_below(&generator, 3) == 0) {
       // The value: a nested container one level down.
       struct json *value = build_random_node(remaining_depth);
       if (value == NULL) {
@@ -391,7 +358,7 @@ static struct json *build_random_object(const size_t remaining_depth) {
         return NULL;
       }
       member = json_object(key, value);
-    } else if (prng_below(2) == 0) {
+    } else if (prng_next_below(&generator, 2) == 0) {
       // The value: a string.
       char text[DOCUMENT_STRING_BUFFER];
       fill_document_string(text);
@@ -428,13 +395,13 @@ static struct json *build_random_object(const size_t remaining_depth) {
  */
 static void fill_random_input(char *input) {
   // The input's length: 0 to the greatest length.
-  const size_t length = prng_below(max_input_length + 1);
+  const size_t length = (size_t)prng_next_below(&generator, max_input_length + 1);
   // The printable ASCII range's size: 0x20 to 0x7E.
   const size_t printable_count = 95;
   // Loop through the characters.
   for (size_t i = 0; i < length; ++i) {
     // The character's offset into the range.
-    const size_t offset = prng_below(printable_count);
+    const size_t offset = (size_t)prng_next_below(&generator, printable_count);
     input[i] = (char)(0x20 + offset);
   }
   // End the input.
@@ -507,7 +474,7 @@ static int check_encoded_text_round_trips(const char *encoded, const size_t numb
  */
 static int check_trailing_character_is_refused(const char *encoded, const size_t number) {
   // The appended character: printable ASCII 0x21 to 0x7E, space excluded.
-  const char trailing = (char)(0x21 + prng_below(trailing_character_count));
+  const char trailing = (char)(0x21 + prng_next_below(&generator, trailing_character_count));
   // The document's text's length, never zero: every tree encodes to at
   // least one character.
   const size_t encoded_length = strlen(encoded);
@@ -567,8 +534,8 @@ static int check_trailing_character_is_refused(const char *encoded, const size_t
 static int check_whitespace_padding_decodes_to_the_same_text(const char *encoded, const size_t number) {
   // The whitespace character before the text and the one after it, drawn
   // from the four JSON whitespace characters (RFC 8259, section 2).
-  const char before = json_whitespace[prng_below(json_whitespace_count)];
-  const char after = json_whitespace[prng_below(json_whitespace_count)];
+  const char before = json_whitespace[prng_next_below(&generator, json_whitespace_count)];
+  const char after = json_whitespace[prng_next_below(&generator, json_whitespace_count)];
   // The document's text's length.
   const size_t encoded_length = strlen(encoded);
   // The padded text: the text's length, plus the two whitespace characters
@@ -707,18 +674,21 @@ static int check_round_trip_of_random_documents(void) {
  *
  * @param const char *input
  *   The random input text; a NUL-terminated printable-ASCII string.
+ * @param size_t *accepted_count
+ *   The number of inputs that were JSON. This one is added when it is.
  *
  * @return int
  *   EXIT_SUCCESS if the input is refused or its tree is stable, otherwise
  *   EXIT_FAILURE.
  */
-static int check_one_random_input(const char *input) {
+static int check_one_random_input(const char *input, size_t *accepted_count) {
   // Decode the input; the decode may refuse it.
   struct json *decoded = json_decode(input);
   if (decoded == NULL) {
     // The decode refused the input: nothing else to check.
     return EXIT_SUCCESS;
   }
+  *accepted_count += 1;
   // The decoded tree must encode.
   char *encoded = json_encode(decoded);
   if (encoded == NULL) {
@@ -773,12 +743,13 @@ static int check_one_random_input(const char *input) {
  *   EXIT_FAILURE.
  */
 static int check_random_inputs(void) {
+  size_t accepted_count = 0;
   // Loop through the inputs.
   for (size_t i = 0; i < input_count; ++i) {
     // The input text.
     char input[RANDOM_INPUT_BUFFER];
     fill_random_input(input);
-    if (check_one_random_input(input) == EXIT_FAILURE) {
+    if (check_one_random_input(input, &accepted_count) == EXIT_FAILURE) {
       return EXIT_FAILURE;
     }
   }
@@ -787,12 +758,50 @@ static int check_random_inputs(void) {
   return EXIT_SUCCESS;
 }
 
+/**
+ * Checks random documents in which one character is another one: each is refused
+ * or decodes to a stable tree.
+ *
+ * Hardly any input of random characters is JSON, and many of these are. Without
+ * inputs of both kinds, the check says nothing.
+ *
+ * @return int
+ *   EXIT_SUCCESS if every document is refused or stable, and both happened;
+ *   otherwise EXIT_FAILURE.
+ */
+static int check_changed_documents(void) {
+  size_t accepted_count = 0;
+  for (size_t i = 0; i < input_count; ++i) {
+    struct json *document = build_random_node(max_depth);
+    char *text = json_encode(document);
+    json_destroy(document);
+    if (text == NULL) {
+      return unit_test_report("json_encode()", 0, "a random document has a text");
+    }
+    // Any printable character takes the place of one in the text.
+    const size_t length = strlen(text);
+    const size_t place = (size_t)prng_next_below(&generator, length);
+    text[place] = (char)(0x20 + prng_next_below(&generator, 95));
+    const int status = check_one_random_input(text, &accepted_count);
+    allocator_free(text);
+    if (status == EXIT_FAILURE) {
+      return EXIT_FAILURE;
+    }
+  }
+  const int has_both = (accepted_count > 0 && accepted_count < input_count);
+  return unit_test_report("json_decode()", has_both, "documents with one other character are refused or stable");
+}
+
 /** {@inheritdoc} */
 int run_json_round_trip_unit_tests(void) {
+  prng_seed(&generator, RANDOM_SEED);
   if (check_round_trip_of_random_documents() == EXIT_FAILURE) {
     return EXIT_FAILURE;
   }
   if (check_random_inputs() == EXIT_FAILURE) {
+    return EXIT_FAILURE;
+  }
+  if (check_changed_documents() == EXIT_FAILURE) {
     return EXIT_FAILURE;
   }
   return EXIT_SUCCESS;

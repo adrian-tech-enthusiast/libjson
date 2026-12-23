@@ -3,6 +3,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <allocator.h>
+#include <test.h>
 #include "../include/json.h"
 #include "json_language_unit_tests.h"
 
@@ -31,23 +32,6 @@ struct number_text {
 };
 
 /**
- * Print the result of one check, with the language that the program has now.
- *
- * @param int is_right
- *   1 when the check passed, otherwise 0.
- * @param const char *name
- *   What the check is.
- *
- * @return int
- *   0 when the check passed, otherwise 1.
- */
-static int report(int is_right, const char *name) {
-  const char *language = setlocale(LC_ALL, NULL);
-  printf("[%s] %s: %s\n", (is_right == 1) ? "Passed" : "Failed", language, name);
-  return (is_right == 1) ? 0 : 1;
-}
-
-/**
  * Check that a tree gives a text.
  *
  * @param struct json *tree
@@ -73,10 +57,13 @@ static int is_encoded_as(struct json *tree, const char *expected) {
  *
  * In the last text, the comma stands between two numbers, and is no decimal sign.
  *
+ * @param const char *language
+ *   The language that the program has now.
+ *
  * @return int
  *   The number of failed checks.
  */
-static int check_texts(void) {
+static int check_texts(const char *language) {
   const struct number_text texts[] = {
     {"[1.5,2.25]", 1.5},
     {"[-0.125,{\"a\":2.5}]", -0.125},
@@ -92,8 +79,8 @@ static int check_texts(void) {
     const int is_same = is_encoded_as(tree, texts[i].text);
     json_destroy(tree);
     printf("  %s begins with %g\n", texts[i].text, first_number);
-    failures += report(status == 0 && first_number == texts[i].first_number, "the number is read with a point");
-    failures += report(is_same, "the text comes back");
+    failures += unit_test_report(language, status == 0 && first_number == texts[i].first_number, "the number is read with a point");
+    failures += unit_test_report(language, is_same, "the text comes back");
   }
   return failures;
 }
@@ -101,16 +88,19 @@ static int check_texts(void) {
 /**
  * Decode texts whose number can be read in part only.
  *
+ * @param const char *language
+ *   The language that the program has now.
+ *
  * @return int
  *   The number of failed checks.
  */
-static int check_refused_texts(void) {
+static int check_refused_texts(const char *language) {
   const char *texts[] = {"[1.2.3]", "[1.]", "[.5]", "[+1.5]", "[1.5e]", "[1.5e999]", "[1.5,,2]"};
   int failures = 0;
   for (size_t i = 0; i < sizeof(texts) / sizeof(texts[0]); i++) {
     struct json *tree = json_decode(texts[i]);
     printf("  %s\n", texts[i]);
-    failures += report(tree == NULL, "a number that isn't JSON is refused");
+    failures += unit_test_report(language, tree == NULL, "a number that isn't JSON is refused");
     json_destroy(tree);
   }
   return failures;
@@ -119,23 +109,26 @@ static int check_refused_texts(void) {
 /**
  * Write a number into a string, and read it back.
  *
+ * @param const char *language
+ *   The language that the program has now.
+ *
  * @return int
  *   The number of failed checks.
  */
-static int check_number_string(void) {
+static int check_number_string(const char *language) {
   struct json *node = json_number_string(-1.5);
   long double number = 0.0L;
   const int status = json_node_to_long_double(node, &number);
   // The string has more decimals, so only its first four characters are compared.
   const int has_point = (node != NULL && strncmp(node->value, "-1.5", 4) == 0);
   json_destroy(node);
-  int failures = report(has_point, "json_number_string() writes a point");
-  failures += report(status == 0 && number == -1.5L, "json_node_to_long_double() reads it back");
+  int failures = unit_test_report(language, has_point, "json_number_string() writes a point");
+  failures += unit_test_report(language, status == 0 && number == -1.5L, "json_node_to_long_double() reads it back");
 
   struct json *with_comma = json_string("1,5");
   const int refused = json_node_to_long_double(with_comma, &number);
   json_destroy(with_comma);
-  failures += report(refused == 1, "json_node_to_long_double() refuses a comma");
+  failures += unit_test_report(language, refused == 1, "json_node_to_long_double() refuses a comma");
   return failures;
 }
 
@@ -154,10 +147,10 @@ int run_json_language_unit_tests(void) {
     char sample[SAMPLE_SIZE];
     (void)snprintf(sample, sizeof(sample), "%.1f", 0.5);
     const int difference = strcmp(sample, halves[i]);
-    failures += report(difference == 0, "the language has the decimal sign that this test needs");
-    failures += check_texts();
-    failures += check_refused_texts();
-    failures += check_number_string();
+    failures += unit_test_report(languages[i], difference == 0, "the language has the decimal sign that this test needs");
+    failures += check_texts(languages[i]);
+    failures += check_refused_texts(languages[i]);
+    failures += check_number_string(languages[i]);
   }
   // Every program starts in this language, and the tests after this one need it.
   (void)setlocale(LC_ALL, "C");

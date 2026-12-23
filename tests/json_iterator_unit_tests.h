@@ -16,8 +16,8 @@
  * past the last element, index -1, and index 0 of an empty array return NULL.
  * It also checks that "employee..name" finds the same node as "employee.name",
  * empty segments being skipped. It also checks that an object built with
- * json_empty_object() and json_push — one node without a key whose value is
- * the chain of its members — and its decoded version find the same nodes for
+ * json_empty_object() and json_push (one node without a key whose value is
+ * the chain of its members) and its decoded version find the same nodes for
  * every path, that a built object finds its own members (the issue's
  * reproduction), and that json_find_node finds the members of a decoded
  * array's object elements, each element's member found in that element. It

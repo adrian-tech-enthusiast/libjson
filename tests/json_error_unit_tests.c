@@ -5,6 +5,7 @@
 #include <string.h>
 #include <allocator.h>
 #include <filehelper.h>
+#include <test.h>
 #include "../include/json.h"
 #include "json_error_unit_tests.h"
 
@@ -73,22 +74,6 @@ struct file_with_zero_byte {
 };
 
 /**
- * Prints the result of one check.
- *
- * @param int is_right
- *   1 when the check passed, otherwise 0.
- * @param const char *name
- *   What was checked.
- *
- * @return int
- *   The number of failures: 0 or 1.
- */
-static int report(int is_right, const char *name) {
-  printf("[%s] %s\n", (is_right == 1) ? "Passed" : "Failed", name);
-  return (is_right == 1) ? 0 : 1;
-}
-
-/**
  * Checks that an error gives the expected text.
  *
  * @param const struct json_error *error
@@ -129,7 +114,7 @@ static int check_refused_texts(const struct refused_text *texts, size_t text_cou
     const int is_reason_right = gives_text(&error, texts[i].expected);
     struct json *accepted = json_decode_with_error(texts[i].right_text, &error);
     const int is_right = (refused == NULL && is_reason_right == 1 && accepted != NULL);
-    failures += report(is_right, texts[i].expected);
+    failures += unit_test_report("json_decode_with_error()", is_right, texts[i].expected);
     json_destroy(refused);
     json_destroy(accepted);
   }
@@ -208,7 +193,7 @@ static int check_depth(void) {
   struct json *refused = json_decode_with_error(text, &error);
   const int is_right = gives_text(&error, "line 1, column 513: arrays and objects lie too deep inside each other");
   json_destroy(refused);
-  return report(refused == NULL && is_right == 1, "one level too many");
+  return unit_test_report("json_decode_with_error()", refused == NULL && is_right == 1, "one level too many");
 }
 
 /**
@@ -221,17 +206,17 @@ static int check_no_place(void) {
   struct json_error error = {.line = 7, .column = 7, .reason = "as before"};
   struct json *tree = json_decode_with_error("[1]", &error);
   int is_right = gives_text(&error, "line 7, column 7: as before");
-  int failures = report(tree != NULL && is_right == 1, "a text that is accepted leaves the error alone");
+  int failures = unit_test_report("json_decode_with_error()", tree != NULL && is_right == 1, "a text that is accepted leaves the error alone");
   json_destroy(tree);
 
   tree = json_decode_with_error(NULL, &error);
   is_right = gives_text(&error, "there is no text");
-  failures += report(tree == NULL && error.line == 0 && error.column == 0, "a missing text has no place");
-  failures += report(is_right, "a missing text has its reason");
+  failures += unit_test_report("json_decode_with_error()", tree == NULL && error.line == 0 && error.column == 0, "a missing text has no place");
+  failures += unit_test_report("json_decode_with_error()", is_right, "a missing text has its reason");
   json_destroy(tree);
 
   tree = json_decode_with_error("[1", NULL);
-  failures += report(tree == NULL, "a text is refused also when nobody wants the reason");
+  failures += unit_test_report("json_decode_with_error()", tree == NULL, "a text is refused also when nobody wants the reason");
   json_destroy(tree);
   return failures;
 }
@@ -247,19 +232,19 @@ static int check_files(void) {
   int status = file_put_contents(ERROR_FILE, "{\n  \"a\": 1,\n  \"b\" 2\n}\n");
   struct json *tree = json_open_with_error(ERROR_FILE, &error);
   int is_right = gives_text(&error, "line 3, column 7: a colon is expected here");
-  int failures = report(status == WRITE_SUCCESS && tree == NULL && is_right == 1, "a file with a mistake");
+  int failures = unit_test_report("json_open_with_error()", status == WRITE_SUCCESS && tree == NULL && is_right == 1, "a file with a mistake");
   json_destroy(tree);
 
   status = file_put_contents(ERROR_FILE, "{\n  \"a\": 1,\n  \"b\": 2\n}\n");
   tree = json_open_with_error(ERROR_FILE, &error);
-  failures += report(status == WRITE_SUCCESS && tree != NULL, "the file without the mistake");
+  failures += unit_test_report("json_open_with_error()", status == WRITE_SUCCESS && tree != NULL, "the file without the mistake");
   json_destroy(tree);
   (void)remove(ERROR_FILE);
 
   tree = json_open_with_error(MISSING_FILE, &error);
   const char *system_reason = strerror(ENOENT);
   is_right = gives_text(&error, system_reason);
-  failures += report(tree == NULL && is_right == 1, "a file that isn't there has the system's reason");
+  failures += unit_test_report("json_open_with_error()", tree == NULL && is_right == 1, "a file that isn't there has the system's reason");
   json_destroy(tree);
   return failures;
 }
@@ -322,8 +307,8 @@ static int check_zero_bytes(void) {
       right_bytes[k] = (files[i].bytes[k] == '\0') ? ' ' : files[i].bytes[k];
     }
     struct json *accepted = open_bytes(right_bytes, files[i].length, &error);
-    failures += report(refused == NULL && is_reason_right == 1, files[i].expected);
-    failures += report(accepted != NULL, "the same file with a space instead");
+    failures += unit_test_report("json_open_with_error()", refused == NULL && is_reason_right == 1, files[i].expected);
+    failures += unit_test_report("json_open_with_error()", accepted != NULL, "the same file with a space instead");
     json_destroy(refused);
     json_destroy(accepted);
   }
@@ -353,11 +338,11 @@ static int check_mistakes_beside_zero_bytes(void) {
     struct json_error error = {.line = 0, .column = 0, .reason = ""};
     struct json *tree = open_bytes(files[i].bytes, files[i].length, &error);
     const int is_reason_right = gives_text(&error, files[i].expected);
-    failures += report(tree == NULL && is_reason_right == 1, files[i].expected);
+    failures += unit_test_report("json_open_with_error()", tree == NULL && is_reason_right == 1, files[i].expected);
     json_destroy(tree);
   }
   struct json *tree = open_bytes("[1]\0", 4, NULL);
-  failures += report(tree == NULL, "a file with a zero byte is refused also when nobody wants the reason");
+  failures += unit_test_report("json_open_with_error()", tree == NULL, "a file with a zero byte is refused also when nobody wants the reason");
   json_destroy(tree);
   return failures;
 }
@@ -386,14 +371,14 @@ static int check_room(void) {
       is_right = 0;
     }
   }
-  int failures = report(is_right, "a text is cut off where the room ends");
+  int failures = unit_test_report("json_error_text()", is_right, "a text is cut off where the room ends");
   text[0] = '*';
   int status = json_error_text(&error, text, 0);
-  failures += report(status == 1 && text[0] == '*', "no room is refused");
+  failures += unit_test_report("json_error_text()", status == 1 && text[0] == '*', "no room is refused");
   status = json_error_text(NULL, text, sizeof(text));
-  failures += report(status == 1 && text[0] == '*', "a missing error is refused");
+  failures += unit_test_report("json_error_text()", status == 1 && text[0] == '*', "a missing error is refused");
   status = json_error_text(&error, NULL, sizeof(text));
-  failures += report(status == 1, "a missing place for the text is refused");
+  failures += unit_test_report("json_error_text()", status == 1, "a missing place for the text is refused");
   return failures;
 }
 
@@ -407,22 +392,22 @@ static int check_encoding(void) {
   struct json *number = json_number(NAN);
   errno = 0;
   char *text = json_encode(number);
-  int failures = report(text == NULL && errno == EINVAL, "json_encode() of a number that JSON doesn't have");
+  int failures = unit_test_report("json_encode()", text == NULL && errno == EINVAL, "a number that JSON doesn't have");
   allocator_free(text);
   errno = 0;
   int status = json_save(number, ERROR_FILE);
-  failures += report(status == 1 && errno == EINVAL, "json_save() of a number that JSON doesn't have");
+  failures += unit_test_report("json_save()", status == 1 && errno == EINVAL, "a number that JSON doesn't have");
   json_destroy(number);
 
   number = json_number(1.0);
   errno = 0;
   status = json_save(number, MISSING_FOLDER_FILE);
-  failures += report(status == 1 && errno == ENOENT, "json_save() into a folder that isn't there");
+  failures += unit_test_report("json_save()", status == 1 && errno == ENOENT, "into a folder that isn't there");
   errno = 0;
   status = json_save(number, NULL);
-  failures += report(status == 1 && errno == EINVAL, "json_save() without a path");
+  failures += unit_test_report("json_save()", status == 1 && errno == EINVAL, "without a path");
   status = json_save(number, ERROR_FILE);
-  failures += report(status == 0, "json_save() of a number");
+  failures += unit_test_report("json_save()", status == 0, "a number");
   (void)remove(ERROR_FILE);
   json_destroy(number);
   return failures;
