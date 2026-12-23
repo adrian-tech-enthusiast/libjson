@@ -686,14 +686,21 @@ struct json *json_array(void);
  * On success the child belongs to the container, and json_destroy() frees it with
  * the container. A refused child stays the caller's.
  *
+ * A member that goes into an array gets an object of its own there, because the
+ * elements of an array have no keys: "x" with 1 becomes [{"x":1}]. A member that
+ * leads to other members, such as json_decode() gives for an object, goes into one
+ * object with all of them. The child's address stays the same, so more can go into
+ * it afterwards.
+ *
  * @param struct json *container
  *   The container JSON instance: an array or an object.
  * @param struct json *child
  *   The child JSON instance.
  *
  * @return int
- *   0 on success, or 1 when a pointer is NULL or the container is neither an
- *   array nor an object. Nothing is changed then.
+ *   0 on success. 1 when a pointer is NULL, the container is neither an array nor
+ *   an object, or the memory for a member's object is missing. Nothing is changed
+ *   then.
  */
 int json_push(struct json *container, struct json *child);
 
@@ -701,6 +708,7 @@ int json_push(struct json *container, struct json *child);
  * Adds multiple JSON items to a container JSON object.
  *
  * This function adds an array of JSON objects as children to a specified container JSON object.
+ * It does for each item what json_push() does.
  *
  * @param struct json *container
  *   The container JSON object to which the items will be added.
@@ -710,7 +718,9 @@ int json_push(struct json *container, struct json *child);
  *   The number of JSON objects in the array.
  *
  * @return int
- *   Returns 0 if all items were successfully added; otherwise, returns 1 if any addition failed.
+ *   0 when all items were added. 1 when a pointer or one of the items is NULL, the
+ *   container is neither an array nor an object, or the memory is missing. Nothing is
+ *   changed then, and all items stay the caller's.
  */
 int json_push_multiple(struct json *container, struct json **items, int size);
 
