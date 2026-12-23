@@ -1,5 +1,3 @@
-#include <errno.h>
-#include <math.h>
 #include <stddef.h>
 #include "decoder.h"
 #include "escape.h"
@@ -254,18 +252,11 @@ static struct json *decode_number(struct string_tokenizer *tokenizer) {
     free(numbers);
     return NULL;
   }
-  // Convert the run to a double. The check above leaves the run as exactly
-  // one JSON number, so strtod() reads the whole run and needs no end
-  // pointer. Clear errno first: the call sets it only on a range error, and
-  // a stale ERANGE would reject a valid value.
-  errno = 0;
-  double converted = strtod(numbers, NULL);
-  // The number must fit a double: an overflow sets ERANGE and returns
-  // HUGE_VAL or -HUGE_VAL. JSON numbers decode to finite doubles, as #44
-  // requires on the way out; a value that underflows toward 0 stays
-  // accepted, as the conversion returns it.
-  if (errno == ERANGE && (converted == HUGE_VAL || converted == -HUGE_VAL)) {
-    // An overflow: free the run and fail the decode.
+  // Convert the run to a double. libstr takes the point as the decimal sign in
+  // every language, and refuses a number that is too large for a double. One that
+  // is too small becomes the nearest double, or 0.
+  double converted = 0.0;
+  if (st_parse_double(numbers, &converted) != 0) {
     free(numbers);
     return NULL;
   }

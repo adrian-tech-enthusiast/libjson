@@ -24,7 +24,7 @@ You need a C compiler, such as `gcc` or `clang`. These libraries come first:
 
 | Library | Version | What it does here |
 |---|---|---|
-| [libstr](https://github.com/adrian-tech-enthusiast/libstr#installation) | [3.0.0](https://github.com/adrian-tech-enthusiast/libstr/releases/tag/v3.0.0) or later | reads and builds texts |
+| [libstr](https://github.com/adrian-tech-enthusiast/libstr#installation) | [3.1.0](https://github.com/adrian-tech-enthusiast/libstr/releases/tag/v3.1.0) or later | reads and builds texts |
 | [libfile](https://github.com/adrian-tech-enthusiast/libfile#installation) | [1.0.2](https://github.com/adrian-tech-enthusiast/libfile/releases/tag/v1.0.2) or later | reads and writes files |
 
 ## Installation

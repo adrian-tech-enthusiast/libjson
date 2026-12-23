@@ -31,24 +31,6 @@ static const char escaped_characters[] = "\"\\\b\f\n\r\t/";
 #define FIRST_PAIRED_CHARACTER 0x10000
 
 /**
- * The characters from which UTF-8 needs two bytes, and three. From
- * FIRST_PAIRED_CHARACTER on it needs four.
- */
-#define FIRST_TWO_BYTE_CHARACTER 0x80
-#define FIRST_THREE_BYTE_CHARACTER 0x800
-
-/**
- * The marks of UTF-8 on the first of two, three and four bytes, and on each byte
- * that follows. A byte that follows holds FOLLOWING_BITS bits of the character.
- */
-#define TWO_BYTE_MARK 0xC0
-#define THREE_BYTE_MARK 0xE0
-#define FOUR_BYTE_MARK 0xF0
-#define FOLLOWING_MARK 0x80
-#define FOLLOWING_BITS 6
-#define FOLLOWING_MASK 0x3F
-
-/**
  * The size of the part of a string that is written at once.
  */
 #define PART_SIZE 256
@@ -104,28 +86,6 @@ static char translate_escape(const char character, const char *from, const char 
 }
 
 /**
- * Reads the value of one hexadecimal digit.
- *
- * @param const char digit
- *   The digit, in capitals or not.
- *
- * @return int
- *   The value from 0 to 15, or -1 when the character is no such digit.
- */
-static int hexadecimal_digit_value(const char digit) {
-  if (digit >= '0' && digit <= '9') {
-    return digit - '0';
-  }
-  if (digit >= 'a' && digit <= 'f') {
-    return digit - 'a' + 10;
-  }
-  if (digit >= 'A' && digit <= 'F') {
-    return digit - 'A' + 10;
-  }
-  return -1;
-}
-
-/**
  * Reads the four hexadecimal digits after \u.
  *
  * @param struct string_reader *reader
@@ -140,7 +100,7 @@ static int read_unit(struct string_reader *reader, uint32_t *unit_out) {
   uint32_t unit = 0;
   for (size_t i = 0; i < UNIT_DIGIT_COUNT; ++i) {
     // The closing quote is no digit, so the loop can't leave the string.
-    const int value = hexadecimal_digit_value(*reader->text);
+    const int value = st_hexadecimal_value(*reader->text);
     if (value < 0) {
       return 1;
     }
@@ -149,40 +109,6 @@ static int read_unit(struct string_reader *reader, uint32_t *unit_out) {
   }
   *unit_out = unit;
   return 0;
-}
-
-/**
- * Appends one character to the output, as UTF-8.
- *
- * @param struct string_reader *reader
- *   The reader. Its output moves past the character.
- * @param const uint32_t character
- *   The number of the character in Unicode, up to 0x10FFFF.
- */
-static void append_character(struct string_reader *reader, const uint32_t character) {
-  // Below the first limit, the character is its own byte.
-  uint32_t mark = 0;
-  uint32_t following_bytes = 0;
-  if (character >= FIRST_PAIRED_CHARACTER) {
-    mark = FOUR_BYTE_MARK;
-    following_bytes = 3;
-  } else if (character >= FIRST_THREE_BYTE_CHARACTER) {
-    mark = THREE_BYTE_MARK;
-    following_bytes = 2;
-  } else if (character >= FIRST_TWO_BYTE_CHARACTER) {
-    mark = TWO_BYTE_MARK;
-    following_bytes = 1;
-  }
-  // The first byte holds the highest bits, after its mark.
-  *reader->output = (char)(mark | (character >> (following_bytes * FOLLOWING_BITS)));
-  reader->output++;
-  // Each byte that follows holds the next bits.
-  while (following_bytes > 0) {
-    following_bytes--;
-    const uint32_t bits = (character >> (following_bytes * FOLLOWING_BITS)) & FOLLOWING_MASK;
-    *reader->output = (char)(FOLLOWING_MARK | bits);
-    reader->output++;
-  }
 }
 
 /**
@@ -234,17 +160,18 @@ static int read_unicode_escape(struct string_reader *reader) {
   if (character == 0) {
     return 1;
   }
-  // A second half can't come first.
-  if (character >= SECOND_HALF_START && character < SECOND_HALF_END) {
-    return 1;
-  }
   // A first half needs its second one.
   if (character >= FIRST_HALF_START && character < SECOND_HALF_START) {
     if (read_second_half(reader, character, &character) != 0) {
       return 1;
     }
   }
-  append_character(reader, character);
+  // libstr writes no half of a pair, so a second half that comes first is refused.
+  const size_t byte_count = st_write_utf8(character, reader->output);
+  if (byte_count == 0) {
+    return 1;
+  }
+  reader->output += byte_count;
   return 0;
 }
 

@@ -112,6 +112,9 @@ struct json *json_create(enum json_type type, void *value);
  * a C text can't hold it. The bytes above 127 are kept as they are: the function
  * doesn't check that they are UTF-8.
  *
+ * The decimal sign of a number is a point, whatever language the program has set.
+ * A number that is too large for a double fails the decode.
+ *
  * @param const char *json_string
  *   The json string being decoded.
  *
@@ -130,7 +133,8 @@ struct json *json_decode(const char *json_string);
  *
  * In a string or a key, a quote, a backslash and each control character are
  * written as an escape. All other characters stay as they are, so a text in
- * UTF-8 gives JSON in UTF-8.
+ * UTF-8 gives JSON in UTF-8. The decimal sign of a number is a point, whatever
+ * language the program has set.
  *
  * @param struct json *object
  *   The JSON object being encoded.
@@ -337,7 +341,7 @@ int json_node_to_long_double(const struct json *node, long double *value_out);
  *
  * @return struct json*
  *   Pointer to the JSON array if found and of type JSON_ARRAY, otherwise NULL.
- *   An empty array gives NULL too.
+ *   An empty array gives NULL too; json_find_node() gives it.
  */
 struct json *json_get_array(struct json *json_object, const char *path);
 
@@ -355,7 +359,7 @@ struct json *json_get_array(struct json *json_object, const char *path);
  *
  * @return struct json*
  *   Pointer to the JSON object if found and of type JSON_OBJECT, otherwise NULL.
- *   An empty object gives NULL too.
+ *   An empty object gives NULL too; json_find_node() gives it.
  */
 struct json *json_get_object(struct json *json_object, const char *path);
 

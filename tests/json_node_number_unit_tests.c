@@ -3,6 +3,7 @@
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 #include "../include/json.h"
 #include "json_node_number_unit_tests.h"
 
@@ -120,7 +121,11 @@ static int check_wrong_nodes(void) {
  *   The number of failures.
  */
 static int check_exchanged_types(void) {
-  struct json *number = json_number(1);
+  // The bytes of this number are the text "1234567" with its closing NUL, so only
+  // the type of its node says that it is no string.
+  double text_like_number = 0.0;
+  memcpy(&text_like_number, "1234567", sizeof(text_like_number));
+  struct json *number = json_number(text_like_number);
   struct json *text = json_string("1");
   struct json *words = json_string("1 or 2");
   double double_value = UNTOUCHED;
