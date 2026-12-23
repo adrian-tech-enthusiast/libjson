@@ -285,6 +285,75 @@ static int check_json_object_number_allocation_failures(void) {
   return EXIT_SUCCESS;
 }
 
+/**
+ * Builds the number string that the check below fails.
+ *
+ * @return struct json*
+ *   The node; otherwise NULL.
+ */
+static struct json *build_number_string(void) {
+  return json_number_string(3.5);
+}
+
+/**
+ * Builds the member with a number string that the check below fails.
+ *
+ * @return struct json*
+ *   The node; otherwise NULL.
+ */
+static struct json *build_object_number_string(void) {
+  return json_object_number_string("key", 3.5);
+}
+
+/**
+ * Check that a builder of a number string returns NULL when one of its
+ * allocations fails.
+ *
+ * The check compares the text of one successful call, then fails each of its
+ * allocations in turn and requires NULL back. The memory checks that run the
+ * tests find a string that isn't freed.
+ *
+ * @param struct json *(*build)(void)
+ *   The builder.
+ * @param const char *beginning
+ *   The beginning of the JSON text of what it builds: up to the zeros that
+ *   follow the number.
+ *
+ * @return int
+ *   EXIT_SUCCESS if the text is right and every failing allocation returns
+ *   NULL, otherwise EXIT_FAILURE.
+ */
+static int check_number_string_allocation_failures(struct json *(*build)(void), const char *beginning) {
+  malloc_wrapper_reset();
+  struct json *node = build();
+  const int allocation_count = malloc_wrapper_call_count();
+  char *text = json_encode(node);
+  json_destroy(node);
+  int is_right = 0;
+  if (text != NULL) {
+    const size_t beginning_length = strlen(beginning);
+    is_right = (strncmp(text, beginning, beginning_length) == 0);
+  }
+  free(text);
+  for (int call_to_fail = 1; call_to_fail <= allocation_count; ++call_to_fail) {
+    malloc_wrapper_reset();
+    malloc_wrapper_fail_call_number(call_to_fail);
+    struct json *failed_node = build();
+    if (failed_node != NULL) {
+      is_right = 0;
+    }
+    json_destroy(failed_node);
+  }
+  // Nothing fails any more from here on.
+  malloc_wrapper_reset();
+  if (is_right == 0) {
+    fprintf(stderr, "Error: the builder of %s gave another text, or a node although an allocation failed.\n", beginning);
+    return EXIT_FAILURE;
+  }
+  printf("The builder of %s returned NULL for each of its %d allocations failing in turn.\n", beginning, allocation_count);
+  return EXIT_SUCCESS;
+}
+
 /** {@inheritdoc} */
 int run_json_builder_allocation_unit_tests(void) {
   if (check_json_number_allocation_failures() == EXIT_FAILURE) {
@@ -300,6 +369,12 @@ int run_json_builder_allocation_unit_tests(void) {
     return EXIT_FAILURE;
   }
   if (check_json_object_number_allocation_failures() == EXIT_FAILURE) {
+    return EXIT_FAILURE;
+  }
+  if (check_number_string_allocation_failures(build_number_string, "\"3.50") == EXIT_FAILURE) {
+    return EXIT_FAILURE;
+  }
+  if (check_number_string_allocation_failures(build_object_number_string, "{\"key\":\"3.50") == EXIT_FAILURE) {
     return EXIT_FAILURE;
   }
   return EXIT_SUCCESS;

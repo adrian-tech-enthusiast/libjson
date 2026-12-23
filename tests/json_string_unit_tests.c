@@ -226,11 +226,13 @@ static int check_wrong_escapes_are_refused(void) {
     "\\x41", "\\'", "\\0", "\\N", "\\ ", "\\a", "\\v", "\\U0041", "a\\\xc3\xa9",
     // Fewer than four hexadecimal digits.
     "\\u", "\\u1", "\\u12", "\\u123", "\\uZZZZ", "\\u00g0", "\\u000G", "\\u 041", "\\u+041", "\\u-041", "\\u0x41",
+    // The characters right before the digits, the capital and the small letters.
+    "\\u000/", "\\u000:", "\\u000@", "\\u000`",
     // The character that ends a C text.
     "\\u0000", "a\\u0000b",
     // The first half of a pair without its second one.
     "\\ud800", "\\udbff", "\\ud800a", "\\ud800\\n", "\\ud800\\u0041", "\\ud800\\ud800", "\\ud800\\ue000", "\\ud800\\udbff",
-    "\\ud800\\udc0", "\\ud800u\\dc00",
+    "\\ud800\\udc0", "\\ud800u\\dc00", "\\ud800xudc00", "\\ud800\\ndc00",
     // The second half without its first one.
     "\\udc00", "\\udfff", "\\udc00\\ud800"
   };
