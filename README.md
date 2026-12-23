@@ -9,6 +9,8 @@ as text.
   `json_save()` for a file.
 - **Building:** one function for each type of value, and `json_push()` to put one node into another.
 - **Searching:** find a node by its path, such as `employee.name`, or by its place in an array.
+- **Strings as JSON defines them:** an escape such as `\n` or `\u00e9` becomes its character when a
+  text is read, and a character that needs an escape gets one when it is written.
 - **Wrong input is refused:** a text that isn't valid JSON gives NULL.
 
 ## Requirements
