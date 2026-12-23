@@ -511,9 +511,8 @@ static int check_json_push_multiple_success(void) {
  * Check that json_push_multiple reports the failures it must refuse.
  *
  * A NULL container, NULL items, and a NULL item in the array must all
- * return 1, the return the header documents for any failed addition. With a
- * NULL item, the items before it are added and the call takes them; the
- * item at and after the NULL slot is never taken, so the test frees it.
+ * return 1, the return the header documents for any failed addition. The call
+ * takes none of the items then, so the test frees all of them.
  *
  * @return int
  *   EXIT_SUCCESS if every refusal returns 1, otherwise EXIT_FAILURE.
@@ -547,17 +546,15 @@ static int check_json_push_multiple_failures(void) {
     return EXIT_FAILURE;
   }
   struct json *items[] = {first_item, NULL, last_item};
-  if (json_push_multiple(object, items, 3) != 1) {
-    fprintf(stderr, "Error: json_push_multiple did not refuse a NULL item.\n");
-    json_destroy(first_item);
-    json_destroy(last_item);
-    json_destroy(object);
+  const int status = json_push_multiple(object, items, 3);
+  const size_t member_count = json_count(object);
+  json_destroy(first_item);
+  json_destroy(last_item);
+  json_destroy(object);
+  if (status != 1 || member_count != 0) {
+    fprintf(stderr, "Error: json_push_multiple did not refuse a NULL item, or took one of the others.\n");
     return EXIT_FAILURE;
   }
-  // The call never took the last item: the test frees it.
-  json_destroy(last_item);
-  // The object owns the first item now: destroying it frees it.
-  json_destroy(object);
   // Print results.
   printf("json_push_multiple refused a NULL container, NULL items and a NULL item.\n");
   return EXIT_SUCCESS;

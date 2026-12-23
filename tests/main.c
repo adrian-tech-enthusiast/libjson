@@ -2,6 +2,7 @@
 #include <stdlib.h>
 #include <allocator.h>
 #include <allocator_counter.h>
+#include "json_array_member_unit_tests.h"
 #include "json_builder_unit_tests.h"
 #include "json_count_unit_tests.h"
 #include "json_decode_unit_tests.h"
@@ -54,6 +55,7 @@ static const struct test_group test_groups[] = {
   {"json_destroy()", run_json_destroy_unit_tests},
   {"json builders", run_json_builder_unit_tests},
   {"json_push()", run_json_push_unit_tests},
+  {"members in arrays", run_json_array_member_unit_tests},
   {"json_count()", run_json_count_unit_tests},
   {"the numbers of nodes", run_json_node_number_unit_tests},
   {"numbers in every language", run_json_language_unit_tests},
