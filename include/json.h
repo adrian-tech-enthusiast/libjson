@@ -529,7 +529,8 @@ struct json *json_array(void);
  *   The child JSON instance.
  *
  * @return int
- *   0 on success, or 1 when a pointer is NULL.
+ *   0 on success, or 1 when a pointer is NULL or the container is neither an
+ *   array nor an object. Nothing is changed then.
  */
 int json_push(struct json *container, struct json *child);
 

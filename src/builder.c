@@ -153,6 +153,10 @@ int json_push(struct json *container, struct json *child) {
   if (container == NULL || child == NULL) {
     return 1;
   }
+  // The value of every other type is no list of nodes, or isn't there at all.
+  if (container->type != JSON_ARRAY && container->type != JSON_OBJECT) {
+    return 1;
+  }
   if (container->value == NULL) {
     container->value = child;
     container->last_child = child;
