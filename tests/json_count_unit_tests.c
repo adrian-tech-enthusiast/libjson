@@ -93,7 +93,10 @@ static int check_growing_container(struct json *container, const char *name) {
   int failures = 0;
   for (size_t expected = 0; expected <= 3; expected++) {
     const size_t count = json_count(container);
-    failures += unit_test_report("json_count()", count == expected, name);
+    char case_name[64];
+    const int length = snprintf(case_name, sizeof(case_name), "%s, with %zu entries", name, expected);
+    failures += (length < 0 || (size_t)length >= sizeof(case_name)) ? 1 : 0;
+    failures += unit_test_value(case_name, (double)count, (double)expected, 0.0);
     // An object takes a member, and an array takes a value.
     struct json *entry = (container->type == JSON_OBJECT) ? json_object_number("a", 1.0) : json_null();
     if (json_push(container, entry) != 0) {

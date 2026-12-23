@@ -168,7 +168,7 @@ static int needs_object(const struct json *container, const struct json *child) 
  * Creates the objects for the members among the items, or refuses the items.
  *
  * @param const struct json *container
- *   The container that the items go into.
+ *   The array or the object that the items go into.
  * @param struct json **items
  *   The items.
  * @param int size
@@ -178,14 +178,13 @@ static int needs_object(const struct json *container, const struct json *child) 
  *   when no item needs one.
  *
  * @return int
- *   0 on success. 1 when an item is NULL, the container is neither an array nor an
- *   object, or the memory is missing; nothing is left then.
+ *   0 on success. 1 when an item is NULL or the memory is missing; nothing is left
+ *   then.
  */
 static int create_objects(const struct json *container, struct json **items, int size, struct json **objects_out) {
-  const int is_container = (container->type == JSON_ARRAY || container->type == JSON_OBJECT);
   struct json *objects = NULL;
   for (int i = 0; i < size; ++i) {
-    int is_refused = (is_container == 0 || items[i] == NULL);
+    int is_refused = (items[i] == NULL);
     if (is_refused == 0 && needs_object(container, items[i]) == 1) {
       struct json *object = json_empty_object();
       if (object != NULL) {
@@ -241,6 +240,10 @@ int json_push_multiple(struct json *container, struct json **items, int size) {
   if (container == NULL || items == NULL) {
     return 1;
   }
+  // Only these two types hold children, also when there are none to add.
+  if (container->type != JSON_ARRAY && container->type != JSON_OBJECT) {
+    return 1;
+  }
   // Everything that can fail comes before the first change.
   struct json *objects = NULL;
   if (create_objects(container, items, size, &objects) != 0) {
@@ -248,9 +251,9 @@ int json_push_multiple(struct json *container, struct json **items, int size) {
   }
   for (int i = 0; i < size; ++i) {
     struct json *child = items[i];
-    if (needs_object(container, child) == 1) {
-      // Take the next object out of the list, and put the member into it.
-      struct json *object = objects;
+    // A member takes the next object out of the list, and goes into it.
+    struct json *object = (needs_object(container, child) == 1) ? objects : NULL;
+    if (object != NULL) {
       objects = object->next;
       object->next = NULL;
       object->value = child;

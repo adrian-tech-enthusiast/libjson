@@ -719,12 +719,13 @@ int json_push(struct json *container, struct json *child);
  * @param struct json **items
  *   An array of pointers to JSON objects to be added.
  * @param int size
- *   The number of JSON objects in the array.
+ *   The number of JSON objects in the array. With 0 or less there are none, and an
+ *   array or an object stays as it is.
  *
  * @return int
- *   0 when all items were added. 1 when a pointer or one of the items is NULL, the
- *   container is neither an array nor an object, or the memory is missing. Nothing is
- *   changed then, and all items stay the caller's.
+ *   0 when all items were added, also when there are none. 1 when a pointer or one of
+ *   the items is NULL, the container is neither an array nor an object, or the memory
+ *   is missing. Nothing is changed then, and all items stay the caller's.
  */
 int json_push_multiple(struct json *container, struct json **items, int size);
 
