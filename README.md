@@ -11,7 +11,8 @@ as text.
 - **Searching:** find a node by its path, such as `employee.name`, or by its place in an array.
 - **Strings as JSON defines them:** an escape such as `\n` or `\u00e9` becomes its character when a
   text is read, and a character that needs an escape gets one when it is written.
-- **Wrong input is refused:** a text that isn't valid JSON gives NULL.
+- **Wrong input is refused:** a text that isn't valid JSON gives NULL. So does one where arrays and
+  objects lie inside each other more than 512 levels deep (`JSON_MAX_DEPTH`).
 
 ## Requirements
 

@@ -2,6 +2,12 @@
 #define JSON_H
 
 /**
+ * How deep arrays and objects may lie inside each other in a JSON text. Each [
+ * and each { on the way to a value is one level, also an empty one: [[]] has two.
+ */
+#define JSON_MAX_DEPTH 512
+
+/**
  * Supported JSON Data Types.
  *
  * In JSON, values must be one of the following data types:
@@ -84,6 +90,10 @@ struct json *json_create(enum json_type type, void *value);
  * is NULL, instead of a tree that drops the text after the value; an input
  * that holds no value, empty or whitespace only, also returns NULL.
  *
+ * The same four characters may stand between two parts of the text, and no
+ * other: a control character or a letter there fails the decode. So does a text
+ * that is nested deeper than JSON_MAX_DEPTH levels.
+ *
  * The strings and the keys of the tree hold their real characters (RFC 8259,
  * section 7): \n becomes a line break, and \uXXXX becomes UTF-8. A string that
  * never closes, an escape that JSON doesn't have, half of a surrogate pair and a
@@ -103,7 +113,8 @@ struct json *json_decode(const char *json_string);
  *
  * JSON has no NaN or infinity (RFC 8259, section 6): a tree holding a NaN or
  * an infinite number fails to encode, and the return is NULL, instead of text
- * json_decode cannot read back.
+ * json_decode cannot read back. The same is true of a tree that is nested
+ * deeper than JSON_MAX_DEPTH levels.
  *
  * In a string or a key, a quote, a backslash and each control character are
  * written as an escape. All other characters stay as they are, so a text in
@@ -121,9 +132,9 @@ char *json_encode(struct json *object);
  * Free the memory associated to a JSON object.
  *
  * Frees the node, its following siblings in the chain, and everything
- * below them: a container's children are freed with it. The siblings are
- * freed with a loop, so a chain of any length, an array of a million
- * elements for example, is freed without overflowing the stack.
+ * below them: a container's children are freed with it. One loop frees all of
+ * them, so an array of any length and a tree of any depth are freed without
+ * overflowing the stack.
  *
  * A child pushed with json_push() belongs to its container from then on:
  * destroying the container frees the child, so the caller must not

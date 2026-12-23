@@ -5,6 +5,79 @@
 #include "escape.h"
 
 /**
+ * Decodes the JSON value at the position of the tokenizer.
+ *
+ * The position ends on the last character of the value.
+ *
+ * @param struct string_tokenizer *tokenizer
+ *   The string tokenizer instance.
+ * @param size_t level
+ *   The number of arrays and objects around the value: 0 for the text's own one.
+ *
+ * @return struct json*
+ *   Returns the decoded JSON object instance; otherwise, NULL.
+ */
+static struct json *decode_value(struct string_tokenizer *tokenizer, size_t level);
+
+/**
+ * Checks whether a character is JSON whitespace.
+ *
+ * JSON whitespace is space, tab, line feed and carriage return (RFC 8259,
+ * section 2), the characters a JSON text may carry around each of its parts.
+ *
+ * @param const char character
+ *   The character to check.
+ *
+ * @return int
+ *   Returns 1 if the character is JSON whitespace, otherwise 0.
+ */
+static int is_json_whitespace(const char character) {
+  if (character == ' ' || character == '\t' || character == '\n' || character == '\r') {
+    return 1;
+  }
+  return 0;
+}
+
+/**
+ * Moves the tokenizer past a run of JSON whitespace.
+ *
+ * st_next_token() would skip every other control character too, and JSON allows
+ * none of them here.
+ *
+ * @param struct string_tokenizer *tokenizer
+ *   The tokenizer moved past the run of whitespace.
+ *
+ * @return char
+ *   The first character after the run; the closing NUL at the end of the string.
+ */
+static char skip_json_whitespace(struct string_tokenizer *tokenizer) {
+  char token = st_current_token(tokenizer);
+  while (is_json_whitespace(token) != 0) {
+    tokenizer->position++;
+    token = st_current_token(tokenizer);
+  }
+  return token;
+}
+
+/**
+ * Moves the tokenizer to the next part of the JSON text.
+ *
+ * @param struct string_tokenizer *tokenizer
+ *   The tokenizer, on the last character of a part.
+ *
+ * @return char
+ *   The first character of the next part; the closing NUL at the end of the
+ *   string.
+ */
+static char next_part(struct string_tokenizer *tokenizer) {
+  // The position never goes past the closing NUL.
+  if (tokenizer->position < tokenizer->length) {
+    tokenizer->position++;
+  }
+  return skip_json_whitespace(tokenizer);
+}
+
+/**
  * Decodes a JSON string value.
  *
  * @param struct string_tokenizer *tokenizer
@@ -232,11 +305,13 @@ static struct json *decode_number(struct string_tokenizer *tokenizer) {
  *
  * @param struct string_tokenizer *tokenizer
  *   The string tokenizer instance.
+ * @param size_t level
+ *   The number of arrays and objects around the elements, with this array.
  *
  * @return struct json*
  *   Returns the decoded JSON object instance; otherwise, NULL.
  */
-static struct json *decode_array(struct string_tokenizer *tokenizer) {
+static struct json *decode_array(struct string_tokenizer *tokenizer, size_t level) {
   // Get the current token in the tokenizer.
   char token = st_current_token(tokenizer);
   // Check the start of the array.
@@ -248,8 +323,7 @@ static struct json *decode_array(struct string_tokenizer *tokenizer) {
   struct json *head = NULL, *current = NULL, *prev = NULL;
   do {
     // Get the next valid token.
-    st_next_token(tokenizer);
-    token = st_current_token(tokenizer);
+    token = next_part(tokenizer);
     // An empty array closes right after '[': the decode returns the array
     // without elements that json_array() builds. Only the first pass can
     // close here, while head is still NULL and no element is linked yet; a
@@ -259,7 +333,7 @@ static struct json *decode_array(struct string_tokenizer *tokenizer) {
       return json_array();
     }
     // Decodes the array value.
-    current = json_decode_value(tokenizer);
+    current = decode_value(tokenizer, level);
     if (current == NULL) {
       // The failed step frees everything allocated so far: the elements
       // decoded before this one must not leak on the failure path.
@@ -283,8 +357,7 @@ static struct json *decode_array(struct string_tokenizer *tokenizer) {
       current = object_element;
     }
     // Get the next valid token.
-    st_next_token(tokenizer);
-    token = st_current_token(tokenizer);
+    token = next_part(tokenizer);
     // Updates the position of the current element in the linked list.
     if (head == NULL) {
       head = current;
@@ -317,18 +390,20 @@ static struct json *decode_array(struct string_tokenizer *tokenizer) {
  * Decodes one member of a JSON object.
  *
  * The member is one key node: the key string between double quotes, the
- * colon, and the value decoded by json_decode_value(). The helper returns the
+ * colon, and the value decoded by decode_value(). The helper returns the
  * member node with its key and value set, or NULL when the key, the colon
  * or the value fails to decode; the failed step frees the member's own key
  * and value, and the caller frees the members decoded before this one.
  *
  * @param struct string_tokenizer *tokenizer
  *   The string tokenizer instance, positioned at the start of the member.
+ * @param size_t level
+ *   The number of arrays and objects around the value, with this member's object.
  *
  * @return struct json*
  *   Returns the decoded member node; otherwise, NULL.
  */
-static struct json *decode_object_member(struct string_tokenizer *tokenizer) {
+static struct json *decode_object_member(struct string_tokenizer *tokenizer, size_t level) {
   // Extract the object key.
   char *key = json_read_string(tokenizer);
   if (key == NULL) {
@@ -336,8 +411,7 @@ static struct json *decode_object_member(struct string_tokenizer *tokenizer) {
     return NULL;
   }
   // Check for the colon (:) character.
-  st_next_token(tokenizer);
-  char token = st_current_token(tokenizer);
+  char token = next_part(tokenizer);
   if (token != ':') {
     // The failed step frees everything allocated so far: the key of this
     // member must not leak on the failure path.
@@ -345,9 +419,9 @@ static struct json *decode_object_member(struct string_tokenizer *tokenizer) {
     return NULL;
   }
   // Get the next valid token.
-  st_next_token(tokenizer);
+  (void)next_part(tokenizer);
   // Decodes the object value.
-  struct json *value = json_decode_value(tokenizer);
+  struct json *value = decode_value(tokenizer, level);
   if (value == NULL) {
     // The failed step frees everything allocated so far: the key of this
     // member must not leak on the failure path.
@@ -380,11 +454,13 @@ static struct json *decode_object_member(struct string_tokenizer *tokenizer) {
  *
  * @param struct string_tokenizer *tokenizer
  *   The string tokenizer instance.
+ * @param size_t level
+ *   The number of arrays and objects around the members, with this object.
  *
  * @return struct json*
  *   Returns the decoded JSON object instance; otherwise, NULL.
  */
-static struct json *decode_object(struct string_tokenizer *tokenizer) {
+static struct json *decode_object(struct string_tokenizer *tokenizer, size_t level) {
   // Get the current token in the tokenizer.
   char token = st_current_token(tokenizer);
   // Check the start of the object.
@@ -396,8 +472,7 @@ static struct json *decode_object(struct string_tokenizer *tokenizer) {
   struct json *head = NULL, *prev = NULL;
   do {
     // Move to the next valid token.
-    st_next_token(tokenizer);
-    token = st_current_token(tokenizer);
+    token = next_part(tokenizer);
     // An empty object closes right after '{': the decode returns the object
     // without members that json_empty_object() builds. Only the first pass
     // can close here, while head is still NULL and no member is linked yet;
@@ -407,7 +482,7 @@ static struct json *decode_object(struct string_tokenizer *tokenizer) {
       return json_empty_object();
     }
     // Decodes one member: its key node, or NULL when the member fails.
-    struct json *current = decode_object_member(tokenizer);
+    struct json *current = decode_object_member(tokenizer, level);
     if (current == NULL) {
       // The failed step frees everything allocated so far: the members
       // decoded before this one must not leak on the failure path.
@@ -415,8 +490,7 @@ static struct json *decode_object(struct string_tokenizer *tokenizer) {
       return NULL;
     }
     // Get the next valid token.
-    st_next_token(tokenizer);
-    token = st_current_token(tokenizer);
+    token = next_part(tokenizer);
     // Updates the position of the current element in the linked list.
     if (head == NULL) {
       head = current;
@@ -437,17 +511,22 @@ static struct json *decode_object(struct string_tokenizer *tokenizer) {
 }
 
 /** {@inheritdoc} */
-struct json *json_decode_value(struct string_tokenizer *tokenizer) {
+static struct json *decode_value(struct string_tokenizer *tokenizer, size_t level) {
   // Get the current token in the tokenizer.
   const char token = st_current_token(tokenizer);
+  // One level more than the limit is refused, so the calls inside each other
+  // can't use up the stack.
+  if ((token == '{' || token == '[') && level >= JSON_MAX_DEPTH) {
+    return NULL;
+  }
   // Decodes the token based on the different types of JSON values.
   // Check for object token.
   if (token == '{') {
-    return decode_object(tokenizer);
+    return decode_object(tokenizer, level + 1);
   }
   // Check for array token.
   if (token == '[') {
-    return decode_array(tokenizer);
+    return decode_array(tokenizer, level + 1);
   }
   // Check for string double-quote token.
   if (token == '\"') {
@@ -468,4 +547,22 @@ struct json *json_decode_value(struct string_tokenizer *tokenizer) {
   }
   // Invalid JSON token.
   return NULL;
+}
+
+/** {@inheritdoc} */
+struct json *json_decode_text(struct string_tokenizer *tokenizer) {
+  // Only white space may stand before the value.
+  (void)skip_json_whitespace(tokenizer);
+  struct json *json_object = decode_value(tokenizer, 0);
+  if (json_object == NULL) {
+    return NULL;
+  }
+  // And only white space after it: anything else means that the text holds more
+  // than the one value, or that it is damaged.
+  char token = next_part(tokenizer);
+  if (token != '\0') {
+    json_destroy(json_object);
+    return NULL;
+  }
+  return json_object;
 }

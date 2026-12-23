@@ -5,14 +5,14 @@
 #include "../include/json.h"
 
 /**
- * Decodes the JSON value at the position of the tokenizer.
+ * Decodes a whole JSON text: one value, with white space around it or none.
  *
  * @param struct string_tokenizer *tokenizer
- *   The string tokenizer instance.
+ *   The string tokenizer instance, at the start of the text.
  *
  * @return struct json*
  *   Returns the decoded JSON object instance; otherwise, NULL.
  */
-struct json *json_decode_value(struct string_tokenizer *tokenizer);
+struct json *json_decode_text(struct string_tokenizer *tokenizer);
 
 #endif // DECODER_H
