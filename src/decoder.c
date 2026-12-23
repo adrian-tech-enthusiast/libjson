@@ -270,6 +270,8 @@ static struct json *decode_number(struct json_decoder *decoder) {
     json_object = json_number(value);
   } else if (is_too_large(numbers) == 1) {
     decoder->reason = "the number is too large for a double";
+  } else {
+    // The memory is missing. The decoder has no reason of its own for that.
   }
   allocator_free(numbers);
   // A refusal belongs to the start of the number.
