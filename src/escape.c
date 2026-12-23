@@ -12,7 +12,7 @@ _Static_assert(CHAR_BIT == 8, "libjson needs bytes of 8 bits: it writes its text
 
 /**
  * The letters that follow the backslash in a short escape, and the characters
- * that they stand for, in the same order.
+ * that they stand for, in the same order (RFC 8259, section 7).
  */
 static const char escape_letters[] = "\"\\bfnrt/";
 static const char escaped_characters[] = "\"\\\b\f\n\r\t/";
@@ -23,7 +23,8 @@ static const char escaped_characters[] = "\"\\\b\f\n\r\t/";
 #define UNIT_DIGIT_COUNT 4
 
 /**
- * The ranges of the two halves of a surrogate pair. The first half begins at
+ * The ranges of the two halves of a surrogate pair, which a character above U+FFFF
+ * needs (RFC 8259, section 7). The first half begins at
  * FIRST_HALF_START, and the second one ends before SECOND_HALF_END.
  */
 #define FIRST_HALF_START 0xD800
@@ -192,7 +193,8 @@ static int read_unicode_escape(struct string_reader *reader) {
   if (read_unit(reader, &character) != 0) {
     return 1;
   }
-  // The NUL character would end the C text too early.
+  // The NUL character would end the C text too early. RFC 8259 lets a parser limit
+  // the characters of a string (section 9).
   if (character == 0) {
     return refuse_escape(reader, "a C text can't hold \\u0000");
   }
@@ -202,7 +204,8 @@ static int read_unicode_escape(struct string_reader *reader) {
       return 1;
     }
   }
-  // libstr writes no half of a pair, so a second half that comes first is refused.
+  // libstr writes UTF-8 (RFC 3629, section 3), and no half of a pair. So a second
+  // half that comes first is refused.
   const size_t byte_count = st_write_utf8(character, reader->output);
   if (byte_count == 0) {
     return refuse_escape(reader, missing_half);

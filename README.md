@@ -4,8 +4,8 @@
 |---|---|
 | ![C11](.github/language.svg) | [![coverage](.github/coverage.svg)](https://github.com/adrian-tech-enthusiast/libjson/actions/workflows/unit-tests.yml) |
 
-A C library that reads JSON into a tree of nodes, builds and searches that tree, and writes it back
-as text.
+A C library that reads JSON ([RFC 8259](https://www.rfc-editor.org/rfc/rfc8259)) into a tree of
+nodes, builds and searches that tree, and writes it back as text.
 
 ## Features
 
@@ -20,6 +20,25 @@ as text.
   (`JSON_MAX_DEPTH`).
 - **No surprises for your program:** the library prints nothing, and its memory comes from
   liballocator, so your program decides about both.
+
+## Standards and papers
+
+| Source | What the library takes from it | Where |
+|---|---|---|
+| [RFC 8259, The JavaScript Object Notation (JSON) Data Interchange Format](https://www.rfc-editor.org/rfc/rfc8259) (IETF, 2017, STD 90) | the whole grammar: white space and values (sections 2 and 3), objects and arrays (4 and 5), numbers (6), strings (7) | `json_decode()`, `json_encode()` |
+| [ECMA-404, The JSON data interchange syntax](https://ecma-international.org/publications-and-standards/standards/ecma-404/) (3rd edition, 2026) | the same grammar, from the other standards body: sections 4 to 9 | the same functions |
+| [RFC 3629, UTF-8, a transformation format of ISO 10646](https://www.rfc-editor.org/rfc/rfc3629) (IETF, 2003, STD 63), section 3 | the bytes of a character that a text gives as `\uXXXX` | `json_decode()` |
+
+RFC 8259 leaves some things open, or allows a limit (section 9). This is what the library does:
+
+- **Depth:** arrays and objects lie inside each other at most 512 levels deep.
+- **Numbers:** each one becomes a `double`. One that is too large for it, such as `1e400`, is refused,
+  and one that is too small becomes 0 or the nearest number that a `double` has.
+- **Strings:** `\u0000` is refused, because a C text can't hold it. So is half of a surrogate pair. The
+  library doesn't check that the other bytes of a string are UTF-8.
+- **A name that stands twice in one object:** both members stay in the tree and are written again.
+  `json_find_node()` gives the first one.
+- **A byte order mark** at the start of a text is refused.
 
 ## Requirements
 

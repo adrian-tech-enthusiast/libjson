@@ -2,6 +2,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <allocator.h>
+#include <test.h>
 #include "../include/json.h"
 #include "json_decode_unit_tests.h"
 
@@ -938,6 +939,31 @@ static int check_whitespace_around_the_value_is_accepted(void) {
   return EXIT_SUCCESS;
 }
 
+/**
+ * Checks what becomes of a name that stands twice in one object.
+ *
+ * RFC 8259 leaves it open (section 4). Here both members stay in the tree, so they
+ * are written again, and a search gives the first one.
+ *
+ * @return int
+ *   EXIT_SUCCESS when the members are as described, otherwise EXIT_FAILURE.
+ */
+static int check_a_name_that_stands_twice(void) {
+  const char *document = "{\"a\":1,\"b\":2,\"a\":3}";
+  struct json *decoded = json_decode(document);
+  const struct json *found = json_find_node(decoded, "a", '.');
+  double value = 0.0;
+  const int number_status = json_node_to_double(found, &value);
+  char *encoded = json_encode(decoded);
+  const int is_same_text = (encoded != NULL && strcmp(encoded, document) == 0);
+
+  int failures = unit_test_report("a name that stands twice", number_status == 0 && value == 1.0, "a search gives the first member");
+  failures += unit_test_report("a name that stands twice", is_same_text, "both members are written again");
+  allocator_free(encoded);
+  json_destroy(decoded);
+  return (failures == 0) ? EXIT_SUCCESS : EXIT_FAILURE;
+}
+
 /** {@inheritdoc} */
 int run_json_decode_unit_tests(void) {
   // JSON string to be decoded.
@@ -1018,5 +1044,6 @@ int run_json_decode_unit_tests(void) {
     return EXIT_FAILURE;
   }
 
-  return EXIT_SUCCESS;
+  // Check that an object keeps both members with the same name.
+  return check_a_name_that_stands_twice();
 }
