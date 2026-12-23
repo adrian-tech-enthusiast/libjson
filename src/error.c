@@ -1,27 +1,5 @@
 #include <stdio.h>
-#include <string.h>
 #include "error.h"
-
-/**
- * Copies a text as far as there is room for it.
- *
- * @param const char *text
- *   The text.
- * @param char *copy
- *   Receives the text or its beginning, always with a closing NUL.
- * @param size_t size
- *   The number of bytes at copy, at least 1.
- *
- * @return int
- *   0 when the whole text is copied, or 1 when its end is missing.
- */
-static int copy_text(const char *text, char *copy, size_t size) {
-  const size_t length = strlen(text);
-  const size_t copied_length = (length < size) ? length : size - 1;
-  memcpy(copy, text, copied_length);
-  copy[copied_length] = '\0';
-  return (copied_length == length) ? 0 : 1;
-}
 
 /** {@inheritdoc} */
 void json_set_error(struct json_error *error, const char *reason, size_t line, size_t column) {
@@ -31,20 +9,34 @@ void json_set_error(struct json_error *error, const char *reason, size_t line, s
   error->line = line;
   error->column = column;
   // A reason that is too long loses its end.
-  (void)copy_text(reason, error->reason, sizeof(error->reason));
+  (void)snprintf(error->reason, sizeof(error->reason), "%s", reason);
+}
+
+/** {@inheritdoc} */
+void json_set_error_in_text(struct json_error *error, const char *reason, const char *text, size_t position) {
+  size_t line = 1;
+  size_t line_start = 0;
+  for (size_t i = 0; i < position; ++i) {
+    if (text[i] == '\n') {
+      line++;
+      line_start = i + 1;
+    }
+  }
+  json_set_error(error, reason, line, position - line_start + 1);
 }
 
 /** {@inheritdoc} */
 int json_error_text(const struct json_error *error, char *text, size_t size) {
-  if (error == NULL || text == NULL || size == 0) {
+  if (error == NULL || text == NULL) {
     return 1;
   }
+  // snprintf() writes as much as there is room for, nothing when the size is 0, and
+  // gives the length of the whole text.
+  int length = 0;
   if (error->line == 0) {
-    return copy_text(error->reason, text, size);
+    length = snprintf(text, size, "%s", error->reason);
+  } else {
+    length = snprintf(text, size, "line %zu, column %zu: %s", error->line, error->column, error->reason);
   }
-  // The whole text always fits here: two numbers of 20 digits, the words between
-  // them, and the reason.
-  char whole_text[JSON_ERROR_TEXT_SIZE];
-  (void)snprintf(whole_text, sizeof(whole_text), "line %zu, column %zu: %s", error->line, error->column, error->reason);
-  return copy_text(whole_text, text, size);
+  return ((size_t)length < size) ? 0 : 1;
 }

@@ -342,6 +342,7 @@ static int check_mistakes_beside_zero_bytes(void) {
     {"[1]\0garbage", 11, "line 1, column 4: JSON has no zero byte"},
     {"[1 2]\0", 6, "line 1, column 4: a comma or ] is expected here"},
     {"[1,]\0", 5, "line 1, column 4: a value is expected here"},
+    {"[1 2]\n   \0", 10, "line 1, column 4: a comma or ] is expected here"},
     {"[tr\0ue]", 7, "line 1, column 2: a value is expected here"},
     {"[1.\0005]", 6, "line 1, column 2: this is no JSON number"},
     {"[\"a\tb\0\"]", 8, "line 1, column 4: a control character in a string needs an escape"},
