@@ -2,6 +2,7 @@
 #include <stdlib.h>
 #include <allocator.h>
 #include <allocator_counter.h>
+#include "allocation_unit_tests.h"
 #include "json_array_member_unit_tests.h"
 #include "json_builder_unit_tests.h"
 #include "json_count_unit_tests.h"
@@ -95,5 +96,6 @@ int main(void) {
       return EXIT_FAILURE;
     }
   }
-  return EXIT_SUCCESS;
+  printf("\n------------------------------ Unit Test: missing memory ------------------------------\n");
+  return run_allocation_unit_tests(&counter);
 }
