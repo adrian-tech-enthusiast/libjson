@@ -64,8 +64,7 @@ static int check_decoded_texts(void) {
     }
     // A text that couldn't be read would give 0 too.
     if (node == NULL) {
-      printf("  The node could not be found.\n");
-      failures++;
+      failures += unit_test_report("json_find_node()", 0, cases[i].text);
     }
     const size_t count = json_count(node);
     failures += unit_test_report("json_count()", count == cases[i].expected, cases[i].text);
@@ -87,8 +86,7 @@ static int check_decoded_texts(void) {
  */
 static int check_growing_container(struct json *container, const char *name) {
   if (container == NULL) {
-    printf("[Failed] %s could not be made.\n", name);
-    return 1;
+    return unit_test_report(name, 0, "there is a container");
   }
   int failures = 0;
   for (size_t expected = 0; expected <= 3; expected++) {

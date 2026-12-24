@@ -2,6 +2,7 @@
 #include <stdlib.h>
 #include <allocator.h>
 #include <allocator_counter.h>
+#include <test.h>
 #include "allocation_unit_tests.h"
 #include "json_array_member_unit_tests.h"
 #include "json_builder_unit_tests.h"
@@ -66,6 +67,11 @@ static const struct test_group test_groups[] = {
 };
 
 /**
+ * Room for the name of a check: its text, and two numbers of up to 20 digits.
+ */
+#define MAIN_NAME_SIZE 80
+
+/**
  * Runs all tests, and checks after each group that no block is left.
  *
  * @return int
@@ -76,23 +82,21 @@ int main(void) {
   // uses memory.
   static struct allocator_counter counter;
   if (allocator_counter_start(&counter, NULL) != 0) {
-    printf("FAIL: the counter could not be started\n");
-    return EXIT_FAILURE;
+    return unit_test_report("allocator_counter_start()", 0, "the counter could not be started");
   }
   const struct allocator counting_allocator = allocator_counter_functions(&counter);
   if (allocator_set(&counting_allocator) != 0) {
-    printf("FAIL: the counter could not be set as the allocator\n");
-    return EXIT_FAILURE;
+    return unit_test_report("allocator_set()", 0, "the counter could not be set as the allocator");
   }
 
   for (size_t i = 0; i < sizeof(test_groups) / sizeof(test_groups[0]); i++) {
     printf("\n------------------------------ Unit Test: %s ------------------------------\n", test_groups[i].name);
     const int status = test_groups[i].run();
     const size_t block_count = allocator_counter_blocks(&counter);
-    if (block_count != 0) {
-      printf("FAIL: %zu blocks are left\n", block_count);
-    }
-    if (status != EXIT_SUCCESS || block_count != 0) {
+    char name[MAIN_NAME_SIZE];
+    snprintf(name, sizeof(name), "%zu blocks are left after test group %zu", block_count, i + 1);
+    const int left = unit_test_report("allocator_counter_blocks()", block_count == 0, name);
+    if ((status != EXIT_SUCCESS) || (left != 0)) {
       return EXIT_FAILURE;
     }
   }
