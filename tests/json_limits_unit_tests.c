@@ -3,8 +3,14 @@
 #include <stdlib.h>
 #include <string.h>
 #include <allocator.h>
+#include <test.h>
 #include "../include/json.h"
 #include "json_limits_unit_tests.h"
+
+/**
+ * Room for the name of a check: its text, and a JSON text or two.
+ */
+#define NAME_SIZE 512
 
 /**
  * The room for a text that is put together from its parts.
@@ -129,7 +135,7 @@ static int check_byte_at_place(const struct divided_text *divided, size_t place,
     if (tree == NULL) {
       return 0;
     }
-    printf("[Failed] The byte %d before part %zu of %s was taken.\n", byte, place, divided->compact_text);
+    printf("  The byte %d before part %zu of %s was taken.\n", byte, place, divided->compact_text);
     json_destroy(tree);
     return 1;
   }
@@ -140,7 +146,7 @@ static int check_byte_at_place(const struct divided_text *divided, size_t place,
   int is_same = (encoded != NULL && strcmp(encoded, divided->compact_text) == 0);
   allocator_free(encoded);
   if (is_same == 0) {
-    printf("[Failed] The byte %d before part %zu of %s wasn't skipped.\n", byte, place, divided->compact_text);
+    printf("  The byte %d before part %zu of %s wasn't skipped.\n", byte, place, divided->compact_text);
     return 1;
   }
   return 0;
@@ -156,22 +162,21 @@ static int check_byte_at_place(const struct divided_text *divided, size_t place,
  *   The number of failures.
  */
 static int check_every_byte(const struct divided_text *divided) {
-  int failures = 0;
-  int checks = 0;
+  int wrong_count = 0;
+  int count = 0;
   for (size_t place = 0; place <= divided->part_count; place++) {
     for (int byte = 1; byte <= UCHAR_MAX; byte++) {
       int is_visible = (byte >= FIRST_VISIBLE_CHARACTER && byte <= LAST_VISIBLE_CHARACTER);
       if (is_visible == 1 && divided->has_numbers == 1) {
         continue;
       }
-      failures += check_byte_at_place(divided, place, byte);
-      checks++;
+      wrong_count += check_byte_at_place(divided, place, byte);
+      count++;
     }
   }
-  if (failures == 0) {
-    printf("[Passed] %d bytes between the parts of %s.\n", checks, divided->compact_text);
-  }
-  return failures;
+  char name[NAME_SIZE];
+  snprintf(name, sizeof(name), "%d bytes between the parts of %s", count, divided->compact_text);
+  return unit_test_report("json_decode()", wrong_count == 0, name);
 }
 
 /**
@@ -248,8 +253,7 @@ static char *nested_text(const char *opening, const char *middle, const char *cl
 static int check_nested_text(const char *opening, const char *middle, const char *closing, size_t count, int is_accepted) {
   char *text = nested_text(opening, middle, closing, count);
   if (text == NULL) {
-    printf("[Failed] No memory for the nested text.\n");
-    return 1;
+    return unit_test_report("allocator_allocate()", 0, "there is no memory for the nested text");
   }
   struct json *tree = json_decode(text);
   int is_right = (tree == NULL);
@@ -261,12 +265,9 @@ static int check_nested_text(const char *opening, const char *middle, const char
   }
   json_destroy(tree);
   allocator_free(text);
-  if (is_right == 0) {
-    printf("[Failed] %zu times '%s' around '%s' (accepted: %d).\n", count, opening, middle, is_accepted);
-    return 1;
-  }
-  printf("[Passed] %zu times '%s' around '%s' (accepted: %d).\n", count, opening, middle, is_accepted);
-  return 0;
+  char name[NAME_SIZE];
+  snprintf(name, sizeof(name), "%zu times '%s' around '%s' is %s", count, opening, middle, (is_accepted == 1) ? "read and written" : "refused");
+  return unit_test_report("json_decode()", is_right, name);
 }
 
 /**
@@ -350,18 +351,14 @@ static int check_depth_of_trees(void) {
   for (int is_object = 0; is_object <= 1; is_object++) {
     struct json *deepest = build_nested_tree(is_object, JSON_MAX_DEPTH);
     struct json *too_deep = build_nested_tree(is_object, JSON_MAX_DEPTH + 1);
-    if (deepest == NULL || too_deep == NULL) {
-      printf("[Failed] No memory for the nested trees.\n");
-      failures++;
-    }
     char *deepest_text = json_encode(deepest);
     char *too_deep_text = json_encode(too_deep);
-    if (deepest_text == NULL || too_deep_text != NULL) {
-      printf("[Failed] json_encode() at the limit of the depth (objects: %d).\n", is_object);
-      failures++;
-    } else {
-      printf("[Passed] json_encode() at the limit of the depth (objects: %d).\n", is_object);
-    }
+    const char *kind = (is_object == 1) ? "objects" : "arrays";
+    char name[NAME_SIZE];
+    snprintf(name, sizeof(name), "%d levels of %s are written", JSON_MAX_DEPTH, kind);
+    failures += unit_test_report("json_encode()", deepest_text != NULL, name);
+    snprintf(name, sizeof(name), "one more level of %s is refused", kind);
+    failures += unit_test_report("json_encode()", too_deep != NULL && too_deep_text == NULL, name);
     allocator_free(deepest_text);
     allocator_free(too_deep_text);
     json_destroy(deepest);
@@ -381,16 +378,16 @@ static int check_depth_of_trees(void) {
  *   The number of failures.
  */
 static int check_very_deep_trees(void) {
+  int failures = 0;
   for (int is_object = 0; is_object <= 1; is_object++) {
     struct json *tree = build_nested_tree(is_object, VERY_DEEP_LEVELS);
-    if (tree == NULL) {
-      printf("[Failed] No memory for the very deep tree.\n");
-      return 1;
-    }
+    const int is_built = (tree != NULL);
     json_destroy(tree);
-    printf("[Passed] json_destroy() of %d levels (objects: %d).\n", VERY_DEEP_LEVELS, is_object);
+    char name[NAME_SIZE];
+    snprintf(name, sizeof(name), "it frees %d levels of %s", VERY_DEEP_LEVELS, (is_object == 1) ? "objects" : "arrays");
+    failures += unit_test_report("json_destroy()", is_built, name);
   }
-  return 0;
+  return failures;
 }
 
 /** {@inheritdoc} */
@@ -400,8 +397,5 @@ int run_json_limits_unit_tests(void) {
   failures += check_very_deep_text();
   failures += check_depth_of_trees();
   failures += check_very_deep_trees();
-  if (failures > 0) {
-    return EXIT_FAILURE;
-  }
-  return EXIT_SUCCESS;
+  return (failures == 0) ? EXIT_SUCCESS : EXIT_FAILURE;
 }

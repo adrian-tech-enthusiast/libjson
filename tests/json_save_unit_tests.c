@@ -4,6 +4,7 @@
 #include <math.h>
 #include <allocator.h>
 #include <filehelper.h>
+#include <test.h>
 #include "../include/json.h"
 #include "json_save_unit_tests.h"
 
@@ -27,67 +28,47 @@ static const char *missing_dir_file_path = "build/json_save_unit_tests_missing_d
 static const char *unencodable_file_path = "build/json_save_unit_tests_unencodable.json";
 
 /**
- * Check json_save's success path: the object is saved to the file, and
- * the file holds the object's JSON encoding.
+ * Builds the object {"name":"John","age":30}.
  *
- * @return int
- *   EXIT_SUCCESS if the save succeeds and the file holds the encoding,
- *   otherwise EXIT_FAILURE.
+ * @return struct json*
+ *   The object, which the caller destroys, or NULL when the memory is missing.
  */
-static int check_save_to_file(void) {
-  // Build the object to save: {"name":"John","age":30}.
+static struct json *build_person(void) {
   struct json *object = json_empty_object();
-  if (object == NULL) {
-    fprintf(stderr, "Failed to create JSON object.\n");
-    return EXIT_FAILURE;
-  }
-  // Add properties to the object.
   struct json *name_member = json_object_string("name", "John");
   int refused_count = json_push(object, name_member);
   struct json *age_member = json_object_number("age", 30);
   refused_count += json_push(object, age_member);
   if (refused_count != 0) {
-    fprintf(stderr, "Failed to add a node to its container.\n");
     json_destroy(object);
-    return EXIT_FAILURE;
+    return NULL;
   }
+  return object;
+}
+
+/**
+ * Check json_save's success path: the object is saved to the file, and
+ * the file holds the object's JSON encoding.
+ *
+ * @return int
+ *   The number of failed checks.
+ */
+static int check_save_to_file(void) {
+  struct json *object = build_person();
+  // Save the object; the write must succeed.
+  const int status = json_save(object, save_file_path);
+  int failures = unit_test_report("json_save()", object != NULL && status == 0, "an object is saved");
+  json_destroy(object);
 
   // The file must hold the object's JSON encoding.
-  char expected[] = "{\"name\":\"John\",\"age\":30}";
-
-  // Save the object; the write must succeed.
-  if (json_save(object, save_file_path) != 0) {
-    fprintf(stderr, "Failed to save the JSON object to '%s'.\n", save_file_path);
-    json_destroy(object);
-    return EXIT_FAILURE;
-  }
-
-  // Read the file back.
   char *saved = file_get_contents(save_file_path);
-  if (saved == NULL) {
-    fprintf(stderr, "Failed to read back the saved file '%s'.\n", save_file_path);
-    json_destroy(object);
-    return EXIT_FAILURE;
-  }
-
-  // Compare the file content with the expected encoding.
-  if (strcmp(saved, expected) != 0) {
-    fprintf(stderr, "The saved JSON '%s' does not match expected '%s'.\n", saved, expected);
-    allocator_free(saved);
-    json_destroy(object);
-    return EXIT_FAILURE;
-  }
+  const int is_right = (saved != NULL && strcmp(saved, "{\"name\":\"John\",\"age\":30}") == 0);
+  failures += unit_test_report("json_save()", is_right, "the file holds the text of the object");
+  allocator_free(saved);
 
   // Remove the test file; it is an output of the test run.
   remove(save_file_path);
-
-  // Clean up allocated memory.
-  allocator_free(saved);
-  json_destroy(object);
-
-  // Print results.
-  printf("Saved the JSON object to '%s' and read the encoding back.\n", save_file_path);
-  return EXIT_SUCCESS;
+  return failures;
 }
 
 /**
@@ -95,40 +76,15 @@ static int check_save_to_file(void) {
  * that does not exist reports the write failure.
  *
  * @return int
- *   EXIT_SUCCESS if json_save reports the failure, otherwise
- *   EXIT_FAILURE.
+ *   The number of failed checks.
  */
 static int check_save_failure(void) {
-  // Build the object to save: {"name":"John","age":30}.
-  struct json *object = json_empty_object();
-  if (object == NULL) {
-    fprintf(stderr, "Failed to create JSON object.\n");
-    return EXIT_FAILURE;
-  }
-  // Add properties to the object.
-  struct json *name_member = json_object_string("name", "John");
-  int refused_count = json_push(object, name_member);
-  struct json *age_member = json_object_number("age", 30);
-  refused_count += json_push(object, age_member);
-  if (refused_count != 0) {
-    fprintf(stderr, "Failed to add a node to its container.\n");
-    json_destroy(object);
-    return EXIT_FAILURE;
-  }
-
+  struct json *object = build_person();
   // Save to the missing directory; the write must fail.
-  if (json_save(object, missing_dir_file_path) != 1) {
-    fprintf(stderr, "Saving to '%s' did not report a write failure.\n", missing_dir_file_path);
-    json_destroy(object);
-    return EXIT_FAILURE;
-  }
-
-  // Clean up allocated memory.
+  const int status = json_save(object, missing_dir_file_path);
+  const int is_refused = (object != NULL && status == 1);
   json_destroy(object);
-
-  // Print results.
-  printf("Saving to a missing directory reported the write failure.\n");
-  return EXIT_SUCCESS;
+  return unit_test_report("json_save()", is_refused, "a missing folder gives 1");
 }
 
 /**
@@ -141,65 +97,31 @@ static int check_save_failure(void) {
  * return and no file at the path.
  *
  * @return int
- *   EXIT_SUCCESS if json_save reports the failure and writes no file,
- *   otherwise EXIT_FAILURE.
+ *   The number of failed checks.
  */
 static int check_save_of_an_unencodable_object(void) {
   // Build the object to save: {"x": NAN}.
   struct json *object = json_empty_object();
-  if (object == NULL) {
-    fprintf(stderr, "Failed to create JSON object.\n");
-    return EXIT_FAILURE;
-  }
-  // Add the member whose number the encode refuses.
   struct json *member = json_object_number("x", NAN);
-  if (member == NULL) {
-    fprintf(stderr, "Failed to create the JSON member holding NaN.\n");
-    json_destroy(object);
-    return EXIT_FAILURE;
-  }
-  int refused_count = json_push(object, member);
-  if (refused_count != 0) {
-    fprintf(stderr, "Failed to add a node to its container.\n");
-    json_destroy(object);
-    return EXIT_FAILURE;
-  }
+  const int refused_count = json_push(object, member);
 
   // Save the object; the save must fail, because the encode refuses the NaN.
-  if (json_save(object, unencodable_file_path) != 1) {
-    fprintf(stderr, "Saving the object with a NaN member did not report a write failure.\n");
-    json_destroy(object);
-    return EXIT_FAILURE;
-  }
+  const int status = json_save(object, unencodable_file_path);
+  int failures = unit_test_report("json_save()", refused_count == 0 && status == 1, "an object with NaN gives 1");
+  json_destroy(object);
 
   // The failed save must not write the file: remove() succeeds when it
   // removes a file, and fails when there is no file to remove, so a success
   // here means the failed save wrote the file.
-  if (remove(unencodable_file_path) == 0) {
-    fprintf(stderr, "The failed save wrote the file '%s'.\n", unencodable_file_path);
-    remove(unencodable_file_path);
-    json_destroy(object);
-    return EXIT_FAILURE;
-  }
-
-  // Clean up allocated memory.
-  json_destroy(object);
-
-  // Print results.
-  printf("Saving the object with a NaN member reported the write failure and wrote no file.\n");
-  return EXIT_SUCCESS;
+  const int remove_status = remove(unencodable_file_path);
+  failures += unit_test_report("json_save()", remove_status != 0, "an object with NaN leaves no file");
+  return failures;
 }
 
 /** {@inheritdoc} */
 int run_json_save_unit_tests(void) {
-  if (check_save_to_file() == EXIT_FAILURE) {
-    return EXIT_FAILURE;
-  }
-  if (check_save_failure() == EXIT_FAILURE) {
-    return EXIT_FAILURE;
-  }
-  if (check_save_of_an_unencodable_object() == EXIT_FAILURE) {
-    return EXIT_FAILURE;
-  }
-  return EXIT_SUCCESS;
+  int failures = check_save_to_file();
+  failures += check_save_failure();
+  failures += check_save_of_an_unencodable_object();
+  return (failures == 0) ? EXIT_SUCCESS : EXIT_FAILURE;
 }

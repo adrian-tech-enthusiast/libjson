@@ -4,6 +4,7 @@
 #include <string.h>
 #include <allocator.h>
 #include <prng.h>
+#include <test.h>
 #include "../include/json.h"
 #include "json_string_unit_tests.h"
 
@@ -11,6 +12,13 @@
  * The room for a document or a string of these tests.
  */
 #define TEXT_SIZE 4096
+
+/**
+ * The room for a text whose bytes are shown in the name of a check, and for the
+ * name, which has up to three of them. A longer text is cut there.
+ */
+#define SHOWN_SIZE 128
+#define NAME_SIZE 512
 
 /**
  * The first character that may stand in a JSON string without an escape. All
@@ -67,23 +75,30 @@ struct string_row {
 };
 
 /**
- * Prints a text, with every byte that isn't printable ASCII as <hexadecimal>.
+ * Writes a text for the name of a check, with every byte that isn't printable
+ * ASCII as <hexadecimal>.
  *
  * @param const char *text
  *   The text, or NULL.
+ * @param char *shown
+ *   Where it goes, with room for SHOWN_SIZE characters.
  */
-static void print_bytes(const char *text) {
+static void show_bytes(const char *text, char *shown) {
   if (text == NULL) {
-    printf("NULL");
+    snprintf(shown, SHOWN_SIZE, "NULL");
     return;
   }
-  for (size_t i = 0; text[i] != '\0'; ++i) {
+  size_t length = 0;
+  shown[0] = '\0';
+  // A byte takes up to four characters, and the closing NUL one more.
+  for (size_t i = 0; text[i] != '\0' && length + 5 <= SHOWN_SIZE; ++i) {
     const unsigned char byte = (unsigned char)text[i];
     if (byte >= FIRST_PRINTABLE && byte < 127) {
-      printf("%c", text[i]);
+      snprintf(&shown[length], SHOWN_SIZE - length, "%c", byte);
     } else {
-      printf("<%02x>", byte);
+      snprintf(&shown[length], SHOWN_SIZE - length, "<%02x>", byte);
     }
+    length += strlen(&shown[length]);
   }
 }
 
@@ -100,7 +115,7 @@ static void print_bytes(const char *text) {
  *   The text to check, or NULL.
  *
  * @return int
- *   EXIT_SUCCESS if both texts are the same, otherwise EXIT_FAILURE.
+ *   The number of failed checks.
  */
 static int report_text(const char *name, const char *input, const char *expected, const char *result) {
   // Two missing texts are the same, and a missing one differs from any other.
@@ -110,16 +125,15 @@ static int report_text(const char *name, const char *input, const char *expected
   } else {
     same = (strcmp(expected, result) == 0);
   }
-  printf("%s: %s of ", (same != 0) ? "Test Passed" : "Test Failed", name);
-  print_bytes(input);
-  printf(" is ");
-  print_bytes(result);
-  if (same == 0) {
-    printf(", expected ");
-    print_bytes(expected);
-  }
-  printf("\n");
-  return (same != 0) ? EXIT_SUCCESS : EXIT_FAILURE;
+  char shown_input[SHOWN_SIZE];
+  char shown_expected[SHOWN_SIZE];
+  char shown_result[SHOWN_SIZE];
+  show_bytes(input, shown_input);
+  show_bytes(expected, shown_expected);
+  show_bytes(result, shown_result);
+  char check_name[NAME_SIZE];
+  snprintf(check_name, sizeof(check_name), "%s is %s (%s)", shown_input, shown_expected, shown_result);
+  return unit_test_report(name, same, check_name);
 }
 
 /**
@@ -131,35 +145,31 @@ static int report_text(const char *name, const char *input, const char *expected
  *   The expected characters, or NULL when the text must be refused.
  *
  * @return int
- *   EXIT_SUCCESS if both are as expected, otherwise EXIT_FAILURE.
+ *   The number of failed checks.
  */
 static int check_read_string(const char *text, const char *expected) {
-  int exit_status = EXIT_SUCCESS;
+  int failures = 0;
   char document[TEXT_SIZE];
   // Read the string as the whole document.
   snprintf(document, sizeof(document), "\"%s\"", text);
   struct json *value = json_decode(document);
   const char *characters = (value != NULL) ? (const char *)value->value : NULL;
-  if (report_text("the value", text, expected, characters) == EXIT_FAILURE) {
-    exit_status = EXIT_FAILURE;
-  }
+  failures += report_text("json_decode(): the value", text, expected, characters);
   json_destroy(value);
   // Read the same string as the key of a member.
   snprintf(document, sizeof(document), "{\"%s\":1}", text);
   struct json *member = json_decode(document);
   const char *key = (member != NULL) ? member->key : NULL;
-  if (report_text("the key", text, expected, key) == EXIT_FAILURE) {
-    exit_status = EXIT_FAILURE;
-  }
+  failures += report_text("json_decode(): the key", text, expected, key);
   json_destroy(member);
-  return exit_status;
+  return failures;
 }
 
 /**
  * Checks that every escape gives its character.
  *
  * @return int
- *   EXIT_SUCCESS if every row is as expected, otherwise EXIT_FAILURE.
+ *   The number of failed checks.
  */
 static int check_escapes_are_read(void) {
   const struct string_row rows[] = {
@@ -212,20 +222,18 @@ static int check_escapes_are_read(void) {
     {"\x7f", "\x7f"}
   };
   const size_t row_count = sizeof(rows) / sizeof(rows[0]);
-  int exit_status = EXIT_SUCCESS;
+  int failures = 0;
   for (size_t i = 0; i < row_count; ++i) {
-    if (check_read_string(rows[i].text, rows[i].characters) == EXIT_FAILURE) {
-      exit_status = EXIT_FAILURE;
-    }
+    failures += check_read_string(rows[i].text, rows[i].characters);
   }
-  return exit_status;
+  return failures;
 }
 
 /**
  * Checks that a string with a wrong escape is refused.
  *
  * @return int
- *   EXIT_SUCCESS if every string is refused, otherwise EXIT_FAILURE.
+ *   The number of failed checks.
  */
 static int check_wrong_escapes_are_refused(void) {
   const char *texts[] = {
@@ -244,13 +252,11 @@ static int check_wrong_escapes_are_refused(void) {
     "\\udc00", "\\udfff", "\\udc00\\ud800"
   };
   const size_t text_count = sizeof(texts) / sizeof(texts[0]);
-  int exit_status = EXIT_SUCCESS;
+  int failures = 0;
   for (size_t i = 0; i < text_count; ++i) {
-    if (check_read_string(texts[i], NULL) == EXIT_FAILURE) {
-      exit_status = EXIT_FAILURE;
-    }
+    failures += check_read_string(texts[i], NULL);
   }
-  return exit_status;
+  return failures;
 }
 
 /**
@@ -258,28 +264,24 @@ static int check_wrong_escapes_are_refused(void) {
  * right after a backslash.
  *
  * @return int
- *   EXIT_SUCCESS if every string is refused, otherwise EXIT_FAILURE.
+ *   The number of failed checks.
  */
 static int check_raw_control_characters_are_refused(void) {
-  int exit_status = EXIT_SUCCESS;
+  int failures = 0;
   for (char control = 1; control < FIRST_PRINTABLE; ++control) {
     const char plain[] = {'a', control, 'b', '\0'};
     const char after_backslash[] = {'a', '\\', control, 'b', '\0'};
-    if (check_read_string(plain, NULL) == EXIT_FAILURE) {
-      exit_status = EXIT_FAILURE;
-    }
-    if (check_read_string(after_backslash, NULL) == EXIT_FAILURE) {
-      exit_status = EXIT_FAILURE;
-    }
+    failures += check_read_string(plain, NULL);
+    failures += check_read_string(after_backslash, NULL);
   }
-  return exit_status;
+  return failures;
 }
 
 /**
  * Checks that a document whose string never closes is refused.
  *
  * @return int
- *   EXIT_SUCCESS if every document is refused, otherwise EXIT_FAILURE.
+ *   The number of failed checks.
  */
 static int check_open_strings_are_refused(void) {
   const char *documents[] = {
@@ -287,15 +289,13 @@ static int check_open_strings_are_refused(void) {
     "[\"a", "[\"a]", "{\"a", "{\"a\\\":1}", "{\"a\":\"b}", "{\"a\":\"b\\\"}"
   };
   const size_t document_count = sizeof(documents) / sizeof(documents[0]);
-  int exit_status = EXIT_SUCCESS;
+  int failures = 0;
   for (size_t i = 0; i < document_count; ++i) {
     struct json *decoded = json_decode(documents[i]);
-    if (report_text("the tree", documents[i], NULL, (decoded != NULL) ? "a tree" : NULL) == EXIT_FAILURE) {
-      exit_status = EXIT_FAILURE;
-    }
+    failures += report_text("json_decode(): the tree", documents[i], NULL, (decoded != NULL) ? "a tree" : NULL);
     json_destroy(decoded);
   }
-  return exit_status;
+  return failures;
 }
 
 /**
@@ -303,26 +303,22 @@ static int check_open_strings_are_refused(void) {
  * it.
  *
  * @return int
- *   EXIT_SUCCESS if both values are as expected, otherwise EXIT_FAILURE.
+ *   The number of failed checks.
  */
 static int check_strings_inside_a_document(void) {
   struct json *decoded = json_decode("{\"a\":\"\\\"}\",\"b\\n\":[\"],\\\\\",\"\\u00e9\"]}");
-  int exit_status = EXIT_SUCCESS;
+  int failures = 0;
   // The first member's value holds a quote and a closing brace.
   struct json *first = json_find_node(decoded, "a", '.');
   const char *characters = (first != NULL) ? (const char *)first->value : NULL;
-  if (report_text("a", "the document", "\"}", characters) == EXIT_FAILURE) {
-    exit_status = EXIT_FAILURE;
-  }
+  failures += report_text("json_find_node(): a", "the document", "\"}", characters);
   // The second member is found by its real key, with the line break.
   struct json *list = json_find_node(decoded, "b\n", '.');
   struct json *last = json_find_node_by_index(list, 1);
   characters = (last != NULL) ? (const char *)last->value : NULL;
-  if (report_text("the second element of b\\n", "the document", "\xc3\xa9", characters) == EXIT_FAILURE) {
-    exit_status = EXIT_FAILURE;
-  }
+  failures += report_text("json_find_node_by_index(): the second element of b\\n", "the document", "\xc3\xa9", characters);
   json_destroy(decoded);
-  return exit_status;
+  return failures;
 }
 
 /**
@@ -334,30 +330,26 @@ static int check_strings_inside_a_document(void) {
  *   The expected text between the two quotes.
  *
  * @return int
- *   EXIT_SUCCESS if both texts are as expected, otherwise EXIT_FAILURE.
+ *   The number of failed checks.
  */
 static int check_written_string(const char *characters, const char *expected) {
-  int exit_status = EXIT_SUCCESS;
+  int failures = 0;
   char expected_document[TEXT_SIZE];
   // Write the string as the whole document.
   snprintf(expected_document, sizeof(expected_document), "\"%s\"", expected);
   struct json *value = json_string(characters);
   char *document = json_encode(value);
-  if (report_text("the text", characters, expected_document, document) == EXIT_FAILURE) {
-    exit_status = EXIT_FAILURE;
-  }
+  failures += report_text("json_encode(): the text", characters, expected_document, document);
   allocator_free(document);
   json_destroy(value);
   // Write the same string as the key of a member.
   snprintf(expected_document, sizeof(expected_document), "{\"%s\":1}", expected);
   struct json *member = json_object_number(characters, 1);
   document = json_encode(member);
-  if (report_text("the text with the key", characters, expected_document, document) == EXIT_FAILURE) {
-    exit_status = EXIT_FAILURE;
-  }
+  failures += report_text("json_encode(): the text with the key", characters, expected_document, document);
   allocator_free(document);
   json_destroy(member);
-  return exit_status;
+  return failures;
 }
 
 /**
@@ -365,7 +357,7 @@ static int check_written_string(const char *characters, const char *expected) {
  * all others stay as they are.
  *
  * @return int
- *   EXIT_SUCCESS if every text is as expected, otherwise EXIT_FAILURE.
+ *   The number of failed checks.
  */
 static int check_escapes_are_written(void) {
   const struct string_row rows[] = {
@@ -387,13 +379,11 @@ static int check_escapes_are_written(void) {
     {"\xc3\xa9 \xe2\x82\xac \xf0\x9f\x98\x80", "\xc3\xa9 \xe2\x82\xac \xf0\x9f\x98\x80"}
   };
   const size_t row_count = sizeof(rows) / sizeof(rows[0]);
-  int exit_status = EXIT_SUCCESS;
+  int failures = 0;
   for (size_t i = 0; i < row_count; ++i) {
-    if (check_written_string(rows[i].characters, rows[i].text) == EXIT_FAILURE) {
-      exit_status = EXIT_FAILURE;
-    }
+    failures += check_written_string(rows[i].characters, rows[i].text);
   }
-  return exit_status;
+  return failures;
 }
 
 /**
@@ -401,11 +391,12 @@ static int check_escapes_are_written(void) {
  * escape at its end.
  *
  * @return int
- *   EXIT_SUCCESS if every text is as expected, otherwise EXIT_FAILURE.
+ *   The number of failed checks.
  */
 static int check_every_length_is_written(void) {
   char characters[TEXT_SIZE];
   char expected[TEXT_SIZE];
+  int wrong_count = 0;
   for (size_t length = 0; length <= LONGEST_WRITTEN_STRING; ++length) {
     // The string: the letter a, length times, and one control character.
     memset(characters, 'a', length);
@@ -418,14 +409,14 @@ static int check_every_length_is_written(void) {
     char *document = json_encode(value);
     json_destroy(value);
     if (document == NULL || strcmp(document, expected) != 0) {
-      printf("Test Failed: a string of %zu letters and one control character is written wrong.\n", length);
-      allocator_free(document);
-      return EXIT_FAILURE;
+      printf("  A string of %zu letters and one control character is written wrong.\n", length);
+      wrong_count++;
     }
     allocator_free(document);
   }
-  printf("Test Passed: strings of 0 to %d letters and one control character are written right.\n", LONGEST_WRITTEN_STRING);
-  return EXIT_SUCCESS;
+  char name[NAME_SIZE];
+  snprintf(name, sizeof(name), "strings of 0 to %d letters and one control character are written right", LONGEST_WRITTEN_STRING);
+  return unit_test_report("json_encode()", wrong_count == 0, name);
 }
 
 /**
@@ -433,26 +424,19 @@ static int check_every_length_is_written(void) {
  * json_open().
  *
  * @return int
- *   EXIT_SUCCESS if the string is the same, otherwise EXIT_FAILURE.
+ *   The number of failed checks.
  */
 static int check_saved_string(void) {
   const char *characters = "say \"hi\"\n\x01 C:\\ \xc3\xa9";
   struct json *value = json_string(characters);
-  if (value == NULL) {
-    printf("Test Failed: the string to save could not be created.\n");
-    return EXIT_FAILURE;
-  }
-  int saved = json_save(value, string_file_path);
+  const int status = json_save(value, string_file_path);
   json_destroy(value);
-  if (saved != 0) {
-    printf("Test Failed: json_save() did not save %s.\n", string_file_path);
-    return EXIT_FAILURE;
-  }
+  int failures = unit_test_report("json_save()", status == 0, "a string with escapes is saved");
   struct json *opened = json_open(string_file_path);
   const char *result = (opened != NULL) ? (const char *)opened->value : NULL;
-  int exit_status = report_text("the saved and opened value", characters, characters, result);
+  failures += report_text("json_open(): the saved value", characters, characters, result);
   json_destroy(opened);
-  return exit_status;
+  return failures;
 }
 
 /**
@@ -498,7 +482,7 @@ static void fill_random_string(struct prng *prng, const size_t piece_count, char
  *   The string.
  *
  * @return int
- *   EXIT_SUCCESS if both are the same, otherwise EXIT_FAILURE.
+ *   0 when both are the same, otherwise 1.
  */
 static int check_string_round_trip(const char *string) {
   struct json *member = json_object_string(string, string);
@@ -506,47 +490,44 @@ static int check_string_round_trip(const char *string) {
   json_destroy(member);
   struct json *decoded = json_decode(document);
   allocator_free(document);
-  if (decoded == NULL) {
-    printf("Test Failed: the text of a random string isn't read back: ");
-    print_bytes(string);
-    printf("\n");
-    return EXIT_FAILURE;
+  int is_same = 0;
+  if (decoded != NULL) {
+    const struct json *value = (const struct json *)decoded->value;
+    const int same_key = (strcmp(decoded->key, string) == 0);
+    const int same_value = (value->type == JSON_STRING && strcmp((const char *)value->value, string) == 0);
+    is_same = (same_key == 1 && same_value == 1);
   }
-  const struct json *value = (const struct json *)decoded->value;
-  const int same_key = (strcmp(decoded->key, string) == 0);
-  const int same_value = (value->type == JSON_STRING && strcmp((const char *)value->value, string) == 0);
   json_destroy(decoded);
-  if (same_key == 0 || same_value == 0) {
-    printf("Test Failed: a random string changed on its way: ");
-    print_bytes(string);
-    printf("\n");
-    return EXIT_FAILURE;
+  if (is_same == 1) {
+    return 0;
   }
-  return EXIT_SUCCESS;
+  char shown_string[SHOWN_SIZE];
+  show_bytes(string, shown_string);
+  return unit_test_report("json_decode(): a random string is the same", 0, shown_string);
 }
 
 /**
  * Checks that random strings are the same after they were written and read.
  *
  * @return int
- *   EXIT_SUCCESS if every string is the same, otherwise EXIT_FAILURE.
+ *   The number of failed checks.
  */
 static int check_random_strings(void) {
   struct prng prng;
   prng_seed(&prng, RANDOM_SEED);
   char string[TEXT_SIZE];
+  int wrong_count = 0;
   for (size_t i = 0; i < RANDOM_STRING_COUNT; ++i) {
     size_t piece_count = (size_t)prng_next_below(&prng, RANDOM_PIECE_COUNT + 1);
     if (i % LONG_STRING_STEP == 0) {
       piece_count *= LONG_STRING_FACTOR;
     }
     fill_random_string(&prng, piece_count, string);
-    if (check_string_round_trip(string) == EXIT_FAILURE) {
-      return EXIT_FAILURE;
-    }
+    wrong_count += check_string_round_trip(string);
   }
-  printf("Test Passed: %d random strings are the same after they were written and read.\n", RANDOM_STRING_COUNT);
-  return EXIT_SUCCESS;
+  char name[NAME_SIZE];
+  snprintf(name, sizeof(name), "%d random strings are the same after they were written and read", RANDOM_STRING_COUNT);
+  return unit_test_report("json_decode()", wrong_count == 0, name);
 }
 
 /** {@inheritdoc} */
@@ -564,11 +545,9 @@ int run_json_string_unit_tests(void) {
     check_random_strings
   };
   const size_t check_count = sizeof(checks) / sizeof(checks[0]);
-  int exit_status = EXIT_SUCCESS;
+  int failures = 0;
   for (size_t i = 0; i < check_count; ++i) {
-    if (checks[i]() == EXIT_FAILURE) {
-      exit_status = EXIT_FAILURE;
-    }
+    failures += checks[i]();
   }
-  return exit_status;
+  return (failures == 0) ? EXIT_SUCCESS : EXIT_FAILURE;
 }

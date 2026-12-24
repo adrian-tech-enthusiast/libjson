@@ -1,83 +1,97 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <test.h>
 #include "../include/json.h"
 #include "json_iterator_unit_tests.h"
 
 /**
- * Check the node json_find_node returns for a path whose node holds a string value.
+ * Room for the name of a check: its text, and a JSON text or two.
+ */
+#define NAME_SIZE 512
+
+/**
+ * Checks a node that was found and has to be a string.
  *
- * This function finds the node at the given path and checks that it is a
- * JSON string holding the expected value.
- *
- * @param struct json *object
- *   The JSON object to search.
- * @param const char *path
- *   The path to the desired JSON node, using '.' as a separator for nested nodes.
+ * @param const char *search
+ *   What was searched.
+ * @param const struct json *node
+ *   The node, or NULL when there is none.
  * @param const char *expected_value
- *   The expected string value of the node at the path.
+ *   The string.
  *
  * @return int
- *   EXIT_SUCCESS if the node is found and holds the expected value, otherwise EXIT_FAILURE.
+ *   The number of failed checks.
  */
-static int check_string_at_path(struct json *object, const char *path, const char *expected_value) {
-  // Find the node at the path.
-  struct json *node = json_find_node(object, path, '.');
-  if (node == NULL) {
-    fprintf(stderr, "Failed to find '%s' in the JSON object.\n", path);
-    return EXIT_FAILURE;
+static int check_found_string(const char *search, const struct json *node, const char *expected_value) {
+  const char *value = NULL;
+  if (node != NULL && node->type == JSON_STRING) {
+    value = (const char *)node->value;
   }
-  // Check that the node is a JSON string.
-  if (node->type != JSON_STRING || node->value == NULL) {
-    fprintf(stderr, "The node at '%s' is not a JSON string.\n", path);
-    return EXIT_FAILURE;
-  }
-  // Check the string value.
-  const char *value = (const char *)node->value;
-  if (strcmp(value, expected_value) != 0) {
-    fprintf(stderr, "The value '%s' at '%s' does not match expected value '%s'.\n", value, path, expected_value);
-    return EXIT_FAILURE;
-  }
-  printf("Found node at '%s': '%s'.\n", path, value);
-  return EXIT_SUCCESS;
+  const int is_right = (value != NULL && strcmp(value, expected_value) == 0);
+  char name[NAME_SIZE];
+  snprintf(name, sizeof(name), "it is the string '%s' ('%s')", expected_value, (value != NULL) ? value : "NULL");
+  return unit_test_report(search, is_right, name);
 }
 
 /**
- * Check the node json_find_node returns for a path whose node holds a number value.
+ * Checks a node that was found and has to be a number.
  *
- * This function finds the node at the given path and checks that it is a
- * JSON number holding the expected value.
- *
- * @param struct json *object
- *   The JSON object to search.
- * @param const char *path
- *   The path to the desired JSON node, using '.' as a separator for nested nodes.
- * @param double expected_value
- *   The expected number value of the node at the path.
+ * @param const char *search
+ *   What was searched.
+ * @param const struct json *node
+ *   The node, or NULL when there is none.
+ * @param const double expected_value
+ *   The number.
  *
  * @return int
- *   EXIT_SUCCESS if the node is found and holds the expected value, otherwise EXIT_FAILURE.
+ *   The number of failed checks.
  */
-static int check_number_at_path(struct json *object, const char *path, double expected_value) {
-  // Find the node at the path.
-  struct json *node = json_find_node(object, path, '.');
-  if (node == NULL) {
-    fprintf(stderr, "Failed to find '%s' in the JSON object.\n", path);
-    return EXIT_FAILURE;
+static int check_found_number(const char *search, const struct json *node, const double expected_value) {
+  if (node == NULL || node->type != JSON_NUMBER || node->value == NULL) {
+    return unit_test_report(search, 0, "it is a number");
   }
-  // Check that the node is a JSON number.
-  if (node->type != JSON_NUMBER || node->value == NULL) {
-    fprintf(stderr, "The node at '%s' is not a JSON number.\n", path);
-    return EXIT_FAILURE;
-  }
-  // Check the number value.
-  double value = *(double *)node->value;
-  if (value != expected_value) {
-    fprintf(stderr, "The value '%lf' at '%s' does not match expected value '%lf'.\n", value, path, expected_value);
-    return EXIT_FAILURE;
-  }
-  printf("Found node at '%s': %lf.\n", path, value);
-  return EXIT_SUCCESS;
+  return unit_test_value(search, *(const double *)node->value, expected_value, 0.0);
+}
+
+/**
+ * Checks the string that json_find_node() finds at a path.
+ *
+ * @param struct json *object
+ *   The object to search.
+ * @param const char *path
+ *   The path, with '.' between its keys.
+ * @param const char *expected_value
+ *   The string.
+ *
+ * @return int
+ *   The number of failed checks.
+ */
+static int check_string_at_path(struct json *object, const char *path, const char *expected_value) {
+  char search[NAME_SIZE];
+  snprintf(search, sizeof(search), "json_find_node(): %s", path);
+  const struct json *node = json_find_node(object, path, '.');
+  return check_found_string(search, node, expected_value);
+}
+
+/**
+ * Checks the number that json_find_node() finds at a path.
+ *
+ * @param struct json *object
+ *   The object to search.
+ * @param const char *path
+ *   The path, with '.' between its keys.
+ * @param const double expected_value
+ *   The number.
+ *
+ * @return int
+ *   The number of failed checks.
+ */
+static int check_number_at_path(struct json *object, const char *path, const double expected_value) {
+  char search[NAME_SIZE];
+  snprintf(search, sizeof(search), "json_find_node(): %s", path);
+  const struct json *node = json_find_node(object, path, '.');
+  return check_found_number(search, node, expected_value);
 }
 
 /**
@@ -92,58 +106,35 @@ static int check_number_at_path(struct json *object, const char *path, double ex
  * @param const char *path
  *   The path to search for, which may be NULL.
  * @param const char *description
- *   What the lookup is, for the error message; the path itself may be NULL, so
- *   it is not printed.
+ *   What the lookup is, for the name of the check; the path itself may be NULL,
+ *   so it is not printed.
  *
  * @return int
- *   EXIT_SUCCESS if the lookup returns NULL, otherwise EXIT_FAILURE.
+ *   The number of failed checks.
  */
 static int check_not_found_at_path(struct json *object, const char *path, const char *description) {
-  // Run the lookup; it must return NULL.
-  struct json *node = json_find_node(object, path, '.');
-  if (node != NULL) {
-    fprintf(stderr, "%s did not return NULL.\n", description);
-    return EXIT_FAILURE;
-  }
-  return EXIT_SUCCESS;
+  const struct json *node = json_find_node(object, path, '.');
+  return unit_test_report("json_find_node()", node == NULL, description);
 }
 
 /**
- * Check the element json_find_node_by_index returns for an array's index.
- *
- * This function finds the element at the given index and checks that it is
- * a JSON number holding the expected value.
+ * Checks the number that json_find_node_by_index() finds in an array.
  *
  * @param struct json *array
- *   The JSON array to search.
+ *   The array to search.
  * @param const int index
- *   The index of the desired element, counting from 0.
- * @param double expected_value
- *   The expected number value of the element at the index.
+ *   The index of the element, from 0.
+ * @param const double expected_value
+ *   The number.
  *
  * @return int
- *   EXIT_SUCCESS if the element is found and holds the expected value, otherwise EXIT_FAILURE.
+ *   The number of failed checks.
  */
-static int check_element_at_index(struct json *array, const int index, double expected_value) {
-  // Find the element at the index.
-  struct json *node = json_find_node_by_index(array, index);
-  if (node == NULL) {
-    fprintf(stderr, "Failed to find the element at index %d in the JSON array.\n", index);
-    return EXIT_FAILURE;
-  }
-  // Check that the element is a JSON number.
-  if (node->type != JSON_NUMBER || node->value == NULL) {
-    fprintf(stderr, "The element at index %d is not a JSON number.\n", index);
-    return EXIT_FAILURE;
-  }
-  // Check the number value.
-  double value = *(double *)node->value;
-  if (value != expected_value) {
-    fprintf(stderr, "The value '%lf' at index %d does not match expected value '%lf'.\n", value, index, expected_value);
-    return EXIT_FAILURE;
-  }
-  printf("Found element at index %d: %lf.\n", index, value);
-  return EXIT_SUCCESS;
+static int check_element_at_index(struct json *array, const int index, const double expected_value) {
+  char search[NAME_SIZE];
+  snprintf(search, sizeof(search), "json_find_node_by_index(): the element %d", index);
+  const struct json *node = json_find_node_by_index(array, index);
+  return check_found_number(search, node, expected_value);
 }
 
 /**
@@ -158,19 +149,14 @@ static int check_element_at_index(struct json *array, const int index, double ex
  * @param const int index
  *   The index to search for.
  * @param const char *description
- *   What the lookup is, for the error message.
+ *   What the lookup is, for the name of the check.
  *
  * @return int
- *   EXIT_SUCCESS if the lookup returns NULL, otherwise EXIT_FAILURE.
+ *   The number of failed checks.
  */
 static int check_not_found_at_index(struct json *object, const int index, const char *description) {
-  // Run the lookup; it must return NULL.
-  struct json *node = json_find_node_by_index(object, index);
-  if (node != NULL) {
-    fprintf(stderr, "%s did not return NULL.\n", description);
-    return EXIT_FAILURE;
-  }
-  return EXIT_SUCCESS;
+  const struct json *node = json_find_node_by_index(object, index);
+  return unit_test_report("json_find_node_by_index()", node == NULL, description);
 }
 
 /**
@@ -185,19 +171,13 @@ static int check_not_found_at_index(struct json *object, const int index, const 
  *   its members.
  *
  * @return int
- *   EXIT_SUCCESS if the document finds every node, otherwise EXIT_FAILURE.
+ *   The number of failed checks.
  */
 static int check_built_document_finds_its_nodes(struct json *built) {
-  if (check_string_at_path(built, "employee.name", "John") == EXIT_FAILURE) {
-    return EXIT_FAILURE;
-  }
-  if (check_number_at_path(built, "employee.age", 30.0) == EXIT_FAILURE) {
-    return EXIT_FAILURE;
-  }
-  if (check_string_at_path(built, "employee.city", "New York") == EXIT_FAILURE) {
-    return EXIT_FAILURE;
-  }
-  return EXIT_SUCCESS;
+  int failures = check_string_at_path(built, "employee.name", "John");
+  failures += check_number_at_path(built, "employee.age", 30.0);
+  failures += check_string_at_path(built, "employee.city", "New York");
+  return failures;
 }
 
 /**
@@ -212,19 +192,13 @@ static int check_built_document_finds_its_nodes(struct json *built) {
  *   The built employee object to search.
  *
  * @return int
- *   EXIT_SUCCESS if the object finds every member, otherwise EXIT_FAILURE.
+ *   The number of failed checks.
  */
 static int check_employee_object_finds_its_members(struct json *employee) {
-  if (check_string_at_path(employee, "name", "John") == EXIT_FAILURE) {
-    return EXIT_FAILURE;
-  }
-  if (check_number_at_path(employee, "age", 30.0) == EXIT_FAILURE) {
-    return EXIT_FAILURE;
-  }
-  if (check_string_at_path(employee, "city", "New York") == EXIT_FAILURE) {
-    return EXIT_FAILURE;
-  }
-  return EXIT_SUCCESS;
+  int failures = check_string_at_path(employee, "name", "John");
+  failures += check_number_at_path(employee, "age", 30.0);
+  failures += check_string_at_path(employee, "city", "New York");
+  return failures;
 }
 
 /**
@@ -238,19 +212,13 @@ static int check_employee_object_finds_its_members(struct json *employee) {
  *   The decoded document to search.
  *
  * @return int
- *   EXIT_SUCCESS if the document finds every node, otherwise EXIT_FAILURE.
+ *   The number of failed checks.
  */
 static int check_decoded_document_finds_its_nodes(struct json *decoded) {
-  if (check_string_at_path(decoded, "employee.name", "John") == EXIT_FAILURE) {
-    return EXIT_FAILURE;
-  }
-  if (check_number_at_path(decoded, "employee.age", 30.0) == EXIT_FAILURE) {
-    return EXIT_FAILURE;
-  }
-  if (check_string_at_path(decoded, "employee.city", "New York") == EXIT_FAILURE) {
-    return EXIT_FAILURE;
-  }
-  return EXIT_SUCCESS;
+  int failures = check_string_at_path(decoded, "employee.name", "John");
+  failures += check_number_at_path(decoded, "employee.age", 30.0);
+  failures += check_string_at_path(decoded, "employee.city", "New York");
+  return failures;
 }
 
 /**
@@ -265,8 +233,7 @@ static int check_decoded_document_finds_its_nodes(struct json *decoded) {
  * the decoded document.
  *
  * @return int
- *   EXIT_SUCCESS if both find the same nodes for every path,
- *   otherwise EXIT_FAILURE.
+ *   The number of failed checks.
  */
 static int check_built_and_decoded_find_same_nodes(void) {
   // Build the employee object used by the encode tests:
@@ -278,10 +245,6 @@ static int check_built_and_decoded_find_same_nodes(void) {
   // Every object is one node without a key (json_empty_object), and json_push
   // builds its members as the chain in the node's value.
   struct json *employee = json_empty_object();
-  if (employee == NULL) {
-    fprintf(stderr, "Failed to create the built employee object.\n");
-    return EXIT_FAILURE;
-  }
   struct json *name_member = json_object_string("name", "John");
   int refused_count = json_push(employee, name_member);
   struct json *age_member = json_object_number("age", 30);
@@ -292,55 +255,28 @@ static int check_built_and_decoded_find_same_nodes(void) {
   // document owns the employee object, its member's value, so destroying it
   // destroys the employee object too.
   struct json *built = json_empty_object();
-  if (built == NULL) {
-    fprintf(stderr, "Failed to create the built document.\n");
-    json_destroy(employee);
-    return EXIT_FAILURE;
-  }
   struct json *employee_member = json_object("employee", employee);
   refused_count += json_push(built, employee_member);
-  if (refused_count != 0) {
-    fprintf(stderr, "Failed to add a node to its container.\n");
-    json_destroy(built);
-    return EXIT_FAILURE;
-  }
+  int failures = unit_test_report("json_push()", refused_count == 0, "the document is built");
 
   // Decode the same document from text.
   struct json *decoded = json_decode("{\"employee\":{\"name\":\"John\",\"age\":30,\"city\":\"New York\"}}");
-  if (decoded == NULL) {
-    fprintf(stderr, "Failed to decode the built document's text.\n");
-    json_destroy(built);
-    return EXIT_FAILURE;
-  }
 
   // The built document finds the nodes of the decoded one: the same type and
   // the same value at each path through "employee".
-  if (check_built_document_finds_its_nodes(built) == EXIT_FAILURE) {
-    json_destroy(decoded);
-    json_destroy(built);
-    return EXIT_FAILURE;
-  }
+  failures += check_built_document_finds_its_nodes(built);
 
   // The built employee object, one node without a key, finds its own members:
   // the issue's reproduction, where the lookup returned NULL.
-  if (check_employee_object_finds_its_members(employee) == EXIT_FAILURE) {
-    json_destroy(decoded);
-    json_destroy(built);
-    return EXIT_FAILURE;
-  }
+  failures += check_employee_object_finds_its_members(employee);
 
   // The decoded document finds the same nodes for the same paths.
-  if (check_decoded_document_finds_its_nodes(decoded) == EXIT_FAILURE) {
-    json_destroy(decoded);
-    json_destroy(built);
-    return EXIT_FAILURE;
-  }
+  failures += check_decoded_document_finds_its_nodes(decoded);
 
   // Clean up allocated memory.
   json_destroy(decoded);
   json_destroy(built);
-
-  return EXIT_SUCCESS;
+  return failures;
 }
 
 /**
@@ -354,52 +290,23 @@ static int check_built_and_decoded_find_same_nodes(void) {
  * in it.
  *
  * @return int
- *   EXIT_SUCCESS if every element's member is found in that element,
- *   otherwise EXIT_FAILURE.
+ *   The number of failed checks.
  */
 static int check_object_element_members_are_found(void) {
   // Decode an array of two objects: the first holds "a", the second "b".
   struct json *decoded_array = json_decode("[{\"a\":\"x\"},{\"b\":2}]");
-  if (decoded_array == NULL) {
-    fprintf(stderr, "Failed to decode the JSON array of objects.\n");
-    return EXIT_FAILURE;
-  }
-
   // The first element, the node without a key whose value is the chain of
   // its members: the search must find "a" in it.
   struct json *first_element = json_find_node_by_index(decoded_array, 0);
-  if (first_element == NULL) {
-    fprintf(stderr, "Failed to find the first element of the JSON array.\n");
-    json_destroy(decoded_array);
-    return EXIT_FAILURE;
-  }
-  if (check_string_at_path(first_element, "a", "x") == EXIT_FAILURE) {
-    json_destroy(decoded_array);
-    return EXIT_FAILURE;
-  }
+  int failures = check_string_at_path(first_element, "a", "x");
   // "b" is the second element's member: the search must not find it in the
   // first element.
-  if (check_not_found_at_path(first_element, "b", "The lookup of 'b' in the first element") == EXIT_FAILURE) {
-    json_destroy(decoded_array);
-    return EXIT_FAILURE;
-  }
-
+  failures += check_not_found_at_path(first_element, "b", "'b' is not in the first element");
   // The second element finds its own member, with its value.
   struct json *second_element = json_find_node_by_index(decoded_array, 1);
-  if (second_element == NULL) {
-    fprintf(stderr, "Failed to find the second element of the JSON array.\n");
-    json_destroy(decoded_array);
-    return EXIT_FAILURE;
-  }
-  if (check_number_at_path(second_element, "b", 2.0) == EXIT_FAILURE) {
-    json_destroy(decoded_array);
-    return EXIT_FAILURE;
-  }
-
-  // Clean up allocated memory.
+  failures += check_number_at_path(second_element, "b", 2.0);
   json_destroy(decoded_array);
-
-  return EXIT_SUCCESS;
+  return failures;
 }
 
 /**
@@ -413,56 +320,21 @@ static int check_object_element_members_are_found(void) {
  * key, or for the negative index -1.
  *
  * @return int
- *   EXIT_SUCCESS if both members are found by their index and the other
- *   lookups find nothing, otherwise EXIT_FAILURE.
+ *   The number of failed checks.
  */
 static int check_object_member_by_index(void) {
   // Decode the object whose keys are the digits 0 and 1.
   struct json *decoded = json_decode("{\"0\":\"x\",\"1\":2}");
-  if (decoded == NULL) {
-    fprintf(stderr, "Failed to decode the JSON object with digit keys.\n");
-    return EXIT_FAILURE;
-  }
-  // The member at index 0 is the string "x".
-  struct json *first_member = json_find_node_by_index(decoded, 0);
-  if (first_member == NULL || first_member->type != JSON_STRING || first_member->value == NULL) {
-    fprintf(stderr, "Failed to find the string member at index 0.\n");
-    json_destroy(decoded);
-    return EXIT_FAILURE;
-  }
-  const char *first_value = (const char *)first_member->value;
-  if (strcmp(first_value, "x") != 0) {
-    fprintf(stderr, "The member at index 0 is '%s', not 'x'.\n", first_value);
-    json_destroy(decoded);
-    return EXIT_FAILURE;
-  }
-  // The member at index 1 is the number 2.
-  struct json *second_member = json_find_node_by_index(decoded, 1);
-  if (second_member == NULL || second_member->type != JSON_NUMBER || second_member->value == NULL) {
-    fprintf(stderr, "Failed to find the number member at index 1.\n");
-    json_destroy(decoded);
-    return EXIT_FAILURE;
-  }
-  double *second_value = (double *)second_member->value;
-  if (*second_value != 2.0) {
-    fprintf(stderr, "The member at index 1 is %lf, not 2.\n", *second_value);
-    json_destroy(decoded);
-    return EXIT_FAILURE;
-  }
-  // An index that is not a key finds nothing.
-  if (check_not_found_at_index(decoded, 2, "The lookup of index 2, which is not a key") == EXIT_FAILURE) {
-    json_destroy(decoded);
-    return EXIT_FAILURE;
-  }
-  // The negative index finds nothing either.
-  if (check_not_found_at_index(decoded, -1, "The lookup of the negative index -1") == EXIT_FAILURE) {
-    json_destroy(decoded);
-    return EXIT_FAILURE;
-  }
-  // Clean up allocated memory.
+  // The member at index 0 is the string "x", and the one at index 1 the number 2.
+  const struct json *first_member = json_find_node_by_index(decoded, 0);
+  int failures = check_found_string("json_find_node_by_index(): the member \"0\"", first_member, "x");
+  const struct json *second_member = json_find_node_by_index(decoded, 1);
+  failures += check_found_number("json_find_node_by_index(): the member \"1\"", second_member, 2.0);
+  // An index that is not a key finds nothing, and neither does a negative one.
+  failures += check_not_found_at_index(decoded, 2, "the index 2 is not a key");
+  failures += check_not_found_at_index(decoded, -1, "the index -1 is not a key");
   json_destroy(decoded);
-  printf("json_find_node_by_index found the object members by their index's digits.\n");
-  return EXIT_SUCCESS;
+  return failures;
 }
 
 /**
@@ -477,32 +349,20 @@ static int check_object_member_by_index(void) {
  *   The decoded object with one member of each type.
  *
  * @return int
- *   EXIT_SUCCESS if json_get_array finds only the array member, otherwise
- *   EXIT_FAILURE.
+ *   The number of failed checks.
  */
 static int check_json_get_array(struct json *decoded) {
   // The array member is found with its type.
-  struct json *array = json_get_array(decoded, "arr");
-  if (array == NULL || array->type != JSON_ARRAY) {
-    fprintf(stderr, "json_get_array did not find the array member.\n");
-    return EXIT_FAILURE;
-  }
-  // The number member is of another type: NULL.
-  if (json_get_array(decoded, "n") != NULL) {
-    fprintf(stderr, "json_get_array returned the number member.\n");
-    return EXIT_FAILURE;
-  }
-  // The missing path finds nothing.
-  if (json_get_array(decoded, "missing") != NULL) {
-    fprintf(stderr, "json_get_array returned a node for the missing path.\n");
-    return EXIT_FAILURE;
-  }
-  // The NULL object is refused.
-  if (json_get_array(NULL, "arr") != NULL) {
-    fprintf(stderr, "json_get_array did not refuse the NULL object.\n");
-    return EXIT_FAILURE;
-  }
-  return EXIT_SUCCESS;
+  const struct json *array = json_get_array(decoded, "arr");
+  int failures = unit_test_report("json_get_array()", array != NULL && array->type == JSON_ARRAY, "it finds the array");
+  // Nothing comes for a member of another type, a missing path and no object.
+  const struct json *number = json_get_array(decoded, "n");
+  failures += unit_test_report("json_get_array()", number == NULL, "a number gives NULL");
+  const struct json *missing = json_get_array(decoded, "missing");
+  failures += unit_test_report("json_get_array()", missing == NULL, "a missing path gives NULL");
+  const struct json *nothing = json_get_array(NULL, "arr");
+  failures += unit_test_report("json_get_array()", nothing == NULL, "no object gives NULL");
+  return failures;
 }
 
 /**
@@ -517,27 +377,18 @@ static int check_json_get_array(struct json *decoded) {
  *   The decoded object with one member of each type.
  *
  * @return int
- *   EXIT_SUCCESS if json_get_object finds only the object member, otherwise
- *   EXIT_FAILURE.
+ *   The number of failed checks.
  */
 static int check_json_get_object(struct json *decoded) {
   // The object member is found with its type.
-  struct json *object = json_get_object(decoded, "o");
-  if (object == NULL || object->type != JSON_OBJECT) {
-    fprintf(stderr, "json_get_object did not find the object member.\n");
-    return EXIT_FAILURE;
-  }
-  // The string member is of another type: NULL.
-  if (json_get_object(decoded, "s") != NULL) {
-    fprintf(stderr, "json_get_object returned the string member.\n");
-    return EXIT_FAILURE;
-  }
-  // The missing path finds nothing.
-  if (json_get_object(decoded, "missing") != NULL) {
-    fprintf(stderr, "json_get_object returned a node for the missing path.\n");
-    return EXIT_FAILURE;
-  }
-  return EXIT_SUCCESS;
+  const struct json *object = json_get_object(decoded, "o");
+  int failures = unit_test_report("json_get_object()", object != NULL && object->type == JSON_OBJECT, "it finds the object");
+  // Nothing comes for a member of another type and a missing path.
+  const struct json *string = json_get_object(decoded, "s");
+  failures += unit_test_report("json_get_object()", string == NULL, "a string gives NULL");
+  const struct json *missing = json_get_object(decoded, "missing");
+  failures += unit_test_report("json_get_object()", missing == NULL, "a missing path gives NULL");
+  return failures;
 }
 
 /**
@@ -552,38 +403,21 @@ static int check_json_get_object(struct json *decoded) {
  *   The decoded object with one member of each type.
  *
  * @return int
- *   EXIT_SUCCESS if json_get_number finds only the number member's value,
- *   otherwise EXIT_FAILURE.
+ *   The number of failed checks.
  */
 static int check_json_get_number(struct json *decoded) {
   // The number member's value is found.
-  void *number = json_get_number(decoded, "n");
-  if (number == NULL) {
-    fprintf(stderr, "json_get_number did not find the number member.\n");
-    return EXIT_FAILURE;
-  }
-  // The value is the number 5.
-  double *number_value = (double *)number;
-  if (*number_value != 5.0) {
-    fprintf(stderr, "The number member is %lf, not 5.\n", *number_value);
-    return EXIT_FAILURE;
-  }
-  // The string member is of another type: NULL.
-  if (json_get_number(decoded, "s") != NULL) {
-    fprintf(stderr, "json_get_number returned the string member.\n");
-    return EXIT_FAILURE;
-  }
-  // The missing path finds nothing.
-  if (json_get_number(decoded, "missing") != NULL) {
-    fprintf(stderr, "json_get_number returned a value for the missing path.\n");
-    return EXIT_FAILURE;
-  }
-  // The NULL object is refused.
-  if (json_get_number(NULL, "n") != NULL) {
-    fprintf(stderr, "json_get_number did not refuse the NULL object.\n");
-    return EXIT_FAILURE;
-  }
-  return EXIT_SUCCESS;
+  const double *number = json_get_number(decoded, "n");
+  const int is_right = (number != NULL && *number == 5.0);
+  int failures = unit_test_report("json_get_number()", is_right, "it finds the number 5");
+  // Nothing comes for a member of another type, a missing path and no object.
+  const void *string = json_get_number(decoded, "s");
+  failures += unit_test_report("json_get_number()", string == NULL, "a string gives NULL");
+  const void *missing = json_get_number(decoded, "missing");
+  failures += unit_test_report("json_get_number()", missing == NULL, "a missing path gives NULL");
+  const void *nothing = json_get_number(NULL, "n");
+  failures += unit_test_report("json_get_number()", nothing == NULL, "no object gives NULL");
+  return failures;
 }
 
 /**
@@ -599,38 +433,21 @@ static int check_json_get_number(struct json *decoded) {
  *   The decoded object with one member of each type.
  *
  * @return int
- *   EXIT_SUCCESS if json_get_number_string finds only the string member's
- *   value, otherwise EXIT_FAILURE.
+ *   The number of failed checks.
  */
 static int check_json_get_number_string(struct json *decoded) {
   // The string member's value is found.
-  void *text = json_get_number_string(decoded, "s");
-  if (text == NULL) {
-    fprintf(stderr, "json_get_number_string did not find the string member.\n");
-    return EXIT_FAILURE;
-  }
-  // The value is the text "text".
-  const char *text_value = (const char *)text;
-  if (strcmp(text_value, "text") != 0) {
-    fprintf(stderr, "The string member is '%s', not 'text'.\n", text_value);
-    return EXIT_FAILURE;
-  }
-  // The number member is of another type: NULL.
-  if (json_get_number_string(decoded, "n") != NULL) {
-    fprintf(stderr, "json_get_number_string returned the number member.\n");
-    return EXIT_FAILURE;
-  }
-  // The missing path finds nothing.
-  if (json_get_number_string(decoded, "missing") != NULL) {
-    fprintf(stderr, "json_get_number_string returned a value for the missing path.\n");
-    return EXIT_FAILURE;
-  }
-  // The NULL object is refused.
-  if (json_get_number_string(NULL, "s") != NULL) {
-    fprintf(stderr, "json_get_number_string did not refuse the NULL object.\n");
-    return EXIT_FAILURE;
-  }
-  return EXIT_SUCCESS;
+  const char *text = json_get_number_string(decoded, "s");
+  const int is_right = (text != NULL && strcmp(text, "text") == 0);
+  int failures = unit_test_report("json_get_number_string()", is_right, "it finds the string 'text'");
+  // Nothing comes for a member of another type, a missing path and no object.
+  const void *number = json_get_number_string(decoded, "n");
+  failures += unit_test_report("json_get_number_string()", number == NULL, "a number gives NULL");
+  const void *missing = json_get_number_string(decoded, "missing");
+  failures += unit_test_report("json_get_number_string()", missing == NULL, "a missing path gives NULL");
+  const void *nothing = json_get_number_string(NULL, "s");
+  failures += unit_test_report("json_get_number_string()", nothing == NULL, "no object gives NULL");
+  return failures;
 }
 
 /**
@@ -645,41 +462,19 @@ static int check_json_get_number_string(struct json *decoded) {
  * on a missing path, and on a NULL object.
  *
  * @return int
- *   EXIT_SUCCESS if every function finds only its documented type, otherwise
- *   EXIT_FAILURE.
+ *   The number of failed checks.
  */
 static int check_retrieval_functions(void) {
   // Decode the object with one member of each type:
   // {"s":"text","n":5,"o":{"a":1},"arr":[1,2]}.
   struct json *decoded = json_decode("{\"s\":\"text\",\"n\":5,\"o\":{\"a\":1},\"arr\":[1,2]}");
-  if (decoded == NULL) {
-    fprintf(stderr, "Failed to decode the JSON object with one member of each type.\n");
-    return EXIT_FAILURE;
-  }
-  // json_get_array finds the array member only.
-  if (check_json_get_array(decoded) == EXIT_FAILURE) {
-    json_destroy(decoded);
-    return EXIT_FAILURE;
-  }
-  // json_get_object finds the object member only.
-  if (check_json_get_object(decoded) == EXIT_FAILURE) {
-    json_destroy(decoded);
-    return EXIT_FAILURE;
-  }
-  // json_get_number finds the number member's value only.
-  if (check_json_get_number(decoded) == EXIT_FAILURE) {
-    json_destroy(decoded);
-    return EXIT_FAILURE;
-  }
-  // json_get_number_string finds the string member's value only.
-  if (check_json_get_number_string(decoded) == EXIT_FAILURE) {
-    json_destroy(decoded);
-    return EXIT_FAILURE;
-  }
-  // Clean up allocated memory.
+  // Each function finds only the member of its own type.
+  int failures = check_json_get_array(decoded);
+  failures += check_json_get_object(decoded);
+  failures += check_json_get_number(decoded);
+  failures += check_json_get_number_string(decoded);
   json_destroy(decoded);
-  printf("The retrieval functions found only the node type they document.\n");
-  return EXIT_SUCCESS;
+  return failures;
 }
 
 /**
@@ -734,29 +529,18 @@ static struct json *build_employee_object(void) {
  *   The built "employee" node to search.
  *
  * @return int
- *   EXIT_SUCCESS if every lookup gives the expected result, otherwise
- *   EXIT_FAILURE.
+ *   The number of failed checks.
  */
 static int check_employee_node_lookups(struct json *employee) {
   // Find the node at each path; the paths have two segments, and
   // json_find_node must split them on '.' only.
-  if (check_string_at_path(employee, "employee.name", "John") == EXIT_FAILURE) {
-    return EXIT_FAILURE;
-  }
-  if (check_number_at_path(employee, "employee.age", 30.0) == EXIT_FAILURE) {
-    return EXIT_FAILURE;
-  }
-  if (check_string_at_path(employee, "employee.city", "New York") == EXIT_FAILURE) {
-    return EXIT_FAILURE;
-  }
+  int failures = check_string_at_path(employee, "employee.name", "John");
+  failures += check_number_at_path(employee, "employee.age", 30.0);
+  failures += check_string_at_path(employee, "employee.city", "New York");
   // A NULL object and a NULL path return NULL instead of crashing.
-  if (check_not_found_at_path(NULL, "a", "The lookup in a NULL object") == EXIT_FAILURE) {
-    return EXIT_FAILURE;
-  }
-  if (check_not_found_at_path(employee, NULL, "The lookup of a NULL path") == EXIT_FAILURE) {
-    return EXIT_FAILURE;
-  }
-  return EXIT_SUCCESS;
+  failures += check_not_found_at_path(NULL, "a", "no object gives NULL");
+  failures += check_not_found_at_path(employee, NULL, "no path gives NULL");
+  return failures;
 }
 
 /**
@@ -768,35 +552,21 @@ static int check_employee_node_lookups(struct json *employee) {
  * destroys them.
  *
  * @return int
- *   EXIT_SUCCESS if both lookups find nothing, otherwise EXIT_FAILURE.
+ *   The number of failed checks.
  */
 static int check_lookups_that_find_nothing(void) {
   // An empty object has no members, so no path finds a node in it.
   struct json *empty_object = json_empty_object();
-  if (empty_object == NULL) {
-    fprintf(stderr, "Failed to create an empty JSON object.\n");
-    return EXIT_FAILURE;
-  }
-  if (check_not_found_at_path(empty_object, "a", "The lookup in an empty object") == EXIT_FAILURE) {
-    json_destroy(empty_object);
-    return EXIT_FAILURE;
-  }
+  int failures = check_not_found_at_path(empty_object, "a", "an empty object has no 'a'");
   json_destroy(empty_object);
 
   // A decoded object whose "items" key holds an array: a path segment cannot
   // reach an array's element, so the lookup returns NULL instead of reading a
   // node without a key.
   struct json *decoded = json_decode("{\"items\":[10]}");
-  if (decoded == NULL) {
-    fprintf(stderr, "Failed to decode the JSON object.\n");
-    return EXIT_FAILURE;
-  }
-  if (check_not_found_at_path(decoded, "items.0", "The lookup of 'items.0' through an array") == EXIT_FAILURE) {
-    json_destroy(decoded);
-    return EXIT_FAILURE;
-  }
+  failures += check_not_found_at_path(decoded, "items.0", "'items.0' reaches no element of an array");
   json_destroy(decoded);
-  return EXIT_SUCCESS;
+  return failures;
 }
 
 /**
@@ -808,64 +578,34 @@ static int check_lookups_that_find_nothing(void) {
  * negative index -1. The check owns the decoded object and destroys it.
  *
  * @return int
- *   EXIT_SUCCESS if the elements are found and the other indexes find
- *   nothing, otherwise EXIT_FAILURE.
+ *   The number of failed checks.
  */
 static int check_array_element_lookups(void) {
   // An array's element, reached by its index instead of a path: decode an
   // object whose "items" key holds [10,20], take the array with
   // json_get_array, and find its elements 0 and 1, with their values.
   struct json *decoded_with_array = json_decode("{\"items\":[10,20]}");
-  if (decoded_with_array == NULL) {
-    fprintf(stderr, "Failed to decode the JSON object with an array.\n");
-    return EXIT_FAILURE;
-  }
   struct json *items = json_get_array(decoded_with_array, "items");
-  if (items == NULL) {
-    fprintf(stderr, "Failed to find the array at 'items'.\n");
-    json_destroy(decoded_with_array);
-    return EXIT_FAILURE;
-  }
-  if (check_element_at_index(items, 0, 10.0) == EXIT_FAILURE) {
-    json_destroy(decoded_with_array);
-    return EXIT_FAILURE;
-  }
-  if (check_element_at_index(items, 1, 20.0) == EXIT_FAILURE) {
-    json_destroy(decoded_with_array);
-    return EXIT_FAILURE;
-  }
-  // An index past the last element finds nothing.
-  if (check_not_found_at_index(items, 2, "The lookup of index 2, past the last element") == EXIT_FAILURE) {
-    json_destroy(decoded_with_array);
-    return EXIT_FAILURE;
-  }
-  // A negative index finds nothing.
-  if (check_not_found_at_index(items, -1, "The lookup of the negative index -1") == EXIT_FAILURE) {
-    json_destroy(decoded_with_array);
-    return EXIT_FAILURE;
-  }
+  int failures = check_element_at_index(items, 0, 10.0);
+  failures += check_element_at_index(items, 1, 20.0);
+  // An index past the last element finds nothing, and neither does a negative one.
+  failures += check_not_found_at_index(items, 2, "the index 2 is past the last element");
+  failures += check_not_found_at_index(items, -1, "the index -1 is before the first element");
   json_destroy(decoded_with_array);
-  return EXIT_SUCCESS;
+  return failures;
 }
 
 /**
  * Check that index 0 of an empty array finds nothing.
  *
  * @return int
- *   EXIT_SUCCESS if the lookup finds nothing, otherwise EXIT_FAILURE.
+ *   The number of failed checks.
  */
 static int check_empty_array_index_lookup(void) {
   struct json *empty_array = json_array();
-  if (empty_array == NULL) {
-    fprintf(stderr, "Failed to create an empty JSON array.\n");
-    return EXIT_FAILURE;
-  }
-  if (check_not_found_at_index(empty_array, 0, "The lookup of index 0 in an empty array") == EXIT_FAILURE) {
-    json_destroy(empty_array);
-    return EXIT_FAILURE;
-  }
+  const int failures = check_not_found_at_index(empty_array, 0, "an empty array has no element 0");
   json_destroy(empty_array);
-  return EXIT_SUCCESS;
+  return failures;
 }
 
 /**
@@ -880,21 +620,16 @@ static int check_empty_array_index_lookup(void) {
  *   The built "employee" node to search.
  *
  * @return int
- *   EXIT_SUCCESS if both lookups give the expected result, otherwise
- *   EXIT_FAILURE.
+ *   The number of failed checks.
  */
 static int check_path_segment_rules(struct json *employee) {
   // Empty segments are skipped, so "employee..name" finds the same node as
   // "employee.name".
-  if (check_string_at_path(employee, "employee..name", "John") == EXIT_FAILURE) {
-    return EXIT_FAILURE;
-  }
+  int failures = check_string_at_path(employee, "employee..name", "John");
   // A segment that is a prefix of a key finds nothing: the key must have the
   // segment's length and characters.
-  if (check_not_found_at_path(employee, "employee.nam", "The lookup of a key prefix") == EXIT_FAILURE) {
-    return EXIT_FAILURE;
-  }
-  return EXIT_SUCCESS;
+  failures += check_not_found_at_path(employee, "employee.nam", "the beginning of a key finds nothing");
+  return failures;
 }
 
 /** {@inheritdoc} */
@@ -902,69 +637,27 @@ int run_json_iterator_unit_tests(void) {
   // Build the employee object the lookups search: a key node "employee"
   // whose children are the "name", "age" and "city" key nodes.
   struct json *employee = build_employee_object();
-  if (employee == NULL) {
-    fprintf(stderr, "Failed to create JSON object.\n");
-    return EXIT_FAILURE;
-  }
-
-  // The employee node's lookups: the two-segment paths, the NULL object and
-  // the NULL path.
-  if (check_employee_node_lookups(employee) == EXIT_FAILURE) {
-    json_destroy(employee);
-    return EXIT_FAILURE;
-  }
-
+  // The two-segment paths, the NULL object and the NULL path.
+  int failures = check_employee_node_lookups(employee);
   // The lookups that find no node: the empty object and the array.
-  if (check_lookups_that_find_nothing() == EXIT_FAILURE) {
-    json_destroy(employee);
-    return EXIT_FAILURE;
-  }
-
+  failures += check_lookups_that_find_nothing();
   // The array's elements, reached by their index instead of a path.
-  if (check_array_element_lookups() == EXIT_FAILURE) {
-    json_destroy(employee);
-    return EXIT_FAILURE;
-  }
-
+  failures += check_array_element_lookups();
   // Index 0 of an empty array finds nothing.
-  if (check_empty_array_index_lookup() == EXIT_FAILURE) {
-    json_destroy(employee);
-    return EXIT_FAILURE;
-  }
-
+  failures += check_empty_array_index_lookup();
   // The path segment rules: the empty segment and the key prefix.
-  if (check_path_segment_rules(employee) == EXIT_FAILURE) {
-    json_destroy(employee);
-    return EXIT_FAILURE;
-  }
+  failures += check_path_segment_rules(employee);
+  json_destroy(employee);
 
   // A built object, one node without a key whose value is the chain of its
   // members, and its decoded version find the same nodes for every path, and
   // the members of a decoded array's object elements are found (#38).
-  if (check_built_and_decoded_find_same_nodes() == EXIT_FAILURE) {
-    json_destroy(employee);
-    return EXIT_FAILURE;
-  }
-  if (check_object_element_members_are_found() == EXIT_FAILURE) {
-    json_destroy(employee);
-    return EXIT_FAILURE;
-  }
-
+  failures += check_built_and_decoded_find_same_nodes();
+  failures += check_object_element_members_are_found();
   // An object member is found by its index's digits, as the lookup's doc
   // says: on any node that is not an array, the index is a key (#16).
-  if (check_object_member_by_index() == EXIT_FAILURE) {
-    json_destroy(employee);
-    return EXIT_FAILURE;
-  }
-
+  failures += check_object_member_by_index();
   // The retrieval functions find only the node type they document (#16).
-  if (check_retrieval_functions() == EXIT_FAILURE) {
-    json_destroy(employee);
-    return EXIT_FAILURE;
-  }
-
-  // Clean up allocated memory.
-  json_destroy(employee);
-
-  return EXIT_SUCCESS;
+  failures += check_retrieval_functions();
+  return (failures == 0) ? EXIT_SUCCESS : EXIT_FAILURE;
 }

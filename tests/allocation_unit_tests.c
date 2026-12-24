@@ -5,8 +5,14 @@
 #include <stdlib.h>
 #include <string.h>
 #include <allocator.h>
+#include <test.h>
 #include "../include/json.h"
 #include "allocation_unit_tests.h"
+
+/**
+ * Room for the name of a check: its text, and a JSON text or two.
+ */
+#define NAME_SIZE 512
 
 /**
  * The file that json_save() writes and json_open() reads.
@@ -385,24 +391,24 @@ static enum job_result open_with_reason(struct json *tree) {
 }
 
 /**
- * Prints the result of a job.
+ * Reports how often a job asked for memory while there was enough.
  *
  * @param const char *name
  *   The job.
- * @param int is_right
- *   1 when it passed, otherwise 0.
+ * @param int is_done
+ *   1 when it gave its result, otherwise 0.
  * @param size_t call_count
  *   How often it asked for memory.
  * @param size_t expected_call_count
  *   How often it has to ask.
  *
  * @return int
- *   The number of failures: 0 or 1.
+ *   The number of failed checks.
  */
-static int report_job(const char *name, int is_right, size_t call_count, size_t expected_call_count) {
-  const int is_passed = (is_right == 1 && call_count == expected_call_count);
-  printf("[%s] %s: %zu calls for memory, expected %zu, and each failure is reported\n", (is_passed == 1) ? "Passed" : "Failed", name, call_count, expected_call_count);
-  return (is_passed == 1) ? 0 : 1;
+static int report_job(const char *name, int is_done, size_t call_count, size_t expected_call_count) {
+  char check_name[NAME_SIZE];
+  snprintf(check_name, sizeof(check_name), "it asks for memory %zu times (%zu), and gives its result", expected_call_count, call_count);
+  return unit_test_report(name, is_done == 1 && call_count == expected_call_count, check_name);
 }
 
 /**
@@ -415,19 +421,20 @@ static int report_job(const char *name, int is_right, size_t call_count, size_t 
  *   The counter behind the allocator. It has no block now.
  *
  * @return int
- *   The number of failures: 0 or 1.
+ *   The number of failed checks.
  */
 static int check_building(const struct building_job *job, struct allocator_counter *counter) {
   const size_t earlier_call_count = allocator_counter_calls(counter);
   struct json *tree = job->build();
   const size_t call_count = allocator_counter_calls(counter) - earlier_call_count;
   char *text = json_encode(tree);
-  int is_right = (text != NULL && strcmp(text, job->text) == 0);
+  const int is_right = (text != NULL && strcmp(text, job->text) == 0);
   if (is_right == 0) {
     printf("  The tree is %s, expected %s.\n", (text == NULL) ? "refused" : text, job->text);
   }
   allocator_free(text);
   json_destroy(tree);
+  int failures = report_job(job->name, is_right, call_count, job->call_count);
   for (size_t i = 1; i <= call_count; i++) {
     allocator_counter_fail_once(counter, i);
     struct json *tree_of_one = job->build();
@@ -435,14 +442,14 @@ static int check_building(const struct building_job *job, struct allocator_count
     struct json *tree_of_all = job->build();
     allocator_counter_fail_none(counter);
     const size_t block_count = allocator_counter_blocks(counter);
-    if (tree_of_one != NULL || tree_of_all != NULL || block_count != 0) {
-      printf("  Allocation %zu fails, and %zu blocks are left.\n", i, block_count);
-      is_right = 0;
-    }
+    const int is_reported = (tree_of_one == NULL && tree_of_all == NULL && block_count == 0);
+    char name[NAME_SIZE];
+    snprintf(name, sizeof(name), "it reports that request %zu fails (%zu blocks left)", i, block_count);
+    failures += unit_test_report(job->name, is_reported, name);
     json_destroy(tree_of_one);
     json_destroy(tree_of_all);
   }
-  return report_job(job->name, is_right, call_count, job->call_count);
+  return failures;
 }
 
 /**
@@ -457,14 +464,14 @@ static int check_building(const struct building_job *job, struct allocator_count
  *   The counter behind the allocator. It has the blocks of the tree now.
  *
  * @return int
- *   The number of failures: 0 or 1.
+ *   The number of failed checks.
  */
 static int check_using(const struct using_job *job, struct json *tree, struct allocator_counter *counter) {
   const size_t tree_block_count = allocator_counter_blocks(counter);
   const size_t earlier_call_count = allocator_counter_calls(counter);
   const enum job_result result = job->run(tree);
   const size_t call_count = allocator_counter_calls(counter) - earlier_call_count;
-  int is_right = (result == JOB_DONE);
+  int failures = report_job(job->name, result == JOB_DONE, call_count, job->call_count);
   for (size_t i = 1; i <= call_count; i++) {
     allocator_counter_fail_once(counter, i);
     const enum job_result result_of_one = job->run(tree);
@@ -472,12 +479,12 @@ static int check_using(const struct using_job *job, struct json *tree, struct al
     const enum job_result result_of_all = job->run(tree);
     allocator_counter_fail_none(counter);
     const size_t block_count = allocator_counter_blocks(counter);
-    if (result_of_one != JOB_REFUSED || result_of_all != JOB_REFUSED || block_count != tree_block_count) {
-      printf("  Allocation %zu fails: results %d and %d, and %zu blocks instead of %zu.\n", i, (int)result_of_one, (int)result_of_all, block_count, tree_block_count);
-      is_right = 0;
-    }
+    const int is_reported = (result_of_one == JOB_REFUSED && result_of_all == JOB_REFUSED && block_count == tree_block_count);
+    char name[NAME_SIZE];
+    snprintf(name, sizeof(name), "it reports that request %zu fails (%d and %d, %zu blocks instead of %zu)", i, (int)result_of_one, (int)result_of_all, block_count, tree_block_count);
+    failures += unit_test_report(job->name, is_reported, name);
   }
-  return report_job(job->name, is_right, call_count, job->call_count);
+  return failures;
 }
 
 /**
@@ -520,7 +527,7 @@ static int check_buildings(struct allocator_counter *counter) {
  *   The counter behind the allocator. It has no block now.
  *
  * @return int
- *   The number of failures: 0 or 1.
+ *   The number of failed checks.
  */
 static int check_comma_language(struct allocator_counter *counter) {
   if (setlocale(LC_ALL, "es_ES.utf8") == NULL) {
@@ -555,8 +562,7 @@ static int check_usings(struct allocator_counter *counter) {
   };
   struct json *tree = json_decode(MIXED_TEXT);
   if (tree == NULL) {
-    printf("[Failed] The text of the jobs can't be read.\n");
-    return 1;
+    return unit_test_report("json_decode()", 0, "the text of the jobs is read");
   }
   int failures = 0;
   for (size_t i = 0; i < sizeof(jobs) / sizeof(jobs[0]); i++) {
@@ -595,7 +601,7 @@ static struct json *build_shifted_tree(size_t length) {
  *   The counter behind the allocator. It has no block now.
  *
  * @return int
- *   The number of failures: 0 or 1.
+ *   The number of failed checks.
  */
 static int check_growth(struct allocator_counter *counter) {
   size_t refused_count = 0;
@@ -618,9 +624,9 @@ static int check_growth(struct allocator_counter *counter) {
     json_destroy(tree);
   }
   // Only the shortest texts fit into the first block.
-  const int is_right = (wrong_count == 0 && refused_count > GREATEST_FIRST_LENGTH / 2);
-  printf("[%s] json_encode() without memory to grow: %zu texts refused, %zu of them wrong\n", (is_right == 1) ? "Passed" : "Failed", refused_count, wrong_count);
-  return (is_right == 1) ? 0 : 1;
+  char name[NAME_SIZE];
+  snprintf(name, sizeof(name), "without memory to grow, more than half of the texts are refused (%zu), and none in a wrong way (%zu)", refused_count, wrong_count);
+  return unit_test_report("json_encode()", wrong_count == 0 && refused_count > GREATEST_FIRST_LENGTH / 2, name);
 }
 
 /** {@inheritdoc} */
