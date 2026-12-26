@@ -54,12 +54,12 @@ You need a C compiler, such as `gcc` or `clang`. These libraries come first:
 
 The newest version is on the
 [releases page](https://github.com/adrian-tech-enthusiast/libjson/releases). These commands install
-version 4.0.1:
+version 4.0.2:
 
 1. Download the library and its header:
 
    ```bash
-   VERSION=v4.0.1
+   VERSION=v4.0.2
    sudo curl -fL https://github.com/adrian-tech-enthusiast/libjson/releases/download/$VERSION/libjson.so -o /usr/local/lib/libjson.so
    sudo curl -fL https://raw.githubusercontent.com/adrian-tech-enthusiast/libjson/$VERSION/include/json.h -o /usr/local/include/json.h
    ```
