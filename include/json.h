@@ -413,14 +413,14 @@ size_t json_count(const struct json *container);
  * This function can't see whether the value is a double. json_node_to_double()
  * checks it.
  *
- * @param void *value
+ * @param const void *value
  *   Pointer to the JSON value, which must be stored as a double.
  *
  * @return double
  *   The double value extracted from the JSON value, or NaN when the pointer is
  *   NULL.
  */
-double json_value_to_double(void *value);
+double json_value_to_double(const void *value);
 
 /**
  * Converts a JSON number value to an integer.
@@ -428,14 +428,14 @@ double json_value_to_double(void *value);
  * This function can't see whether the value is a double, and its 0 can be a
  * number or a refusal. json_node_to_int() tells both apart.
  *
- * @param void *value
+ * @param const void *value
  *   Pointer to the JSON value, which must be a number stored as a double.
  *
  * @return int
  *   The number without its decimals, or 0 when the pointer is NULL, the number is
  *   NaN, or no int holds it.
  */
-int json_number_value_to_int(void *value);
+int json_number_value_to_int(const void *value);
 
 /**
  * Converts a JSON number string value to a long double.
@@ -444,14 +444,14 @@ int json_number_value_to_int(void *value);
  * It can't see whether the value is a string. json_node_to_long_double() checks
  * it.
  *
- * @param void *value
+ * @param const void *value
  *   Pointer to the JSON value, which must be a numeric string.
  *
  * @return long double
  *   The long double value parsed from the numeric string. When the pointer is
  *   NULL or the string isn't one number, 0 with the reason in errno.
  */
-long double json_number_string_value_to_long_double(void *value);
+long double json_number_string_value_to_long_double(const void *value);
 
 /**
  * Reads the number of a node, or refuses the node.
