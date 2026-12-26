@@ -678,6 +678,249 @@ static int check_members_of_a_nested_object(void) {
   return failures;
 }
 
+/**
+ * Copies a damaged copy into a text with a zero byte at its end.
+ *
+ * A damaged copy comes in a block of exactly its length, with no zero byte
+ * behind it, and json_decode() takes a C text. The copy is made with
+ * allocator_allocate(), so allocator_free() frees it.
+ *
+ * @param const char *text
+ *   The copy, or NULL when length is 0.
+ * @param size_t length
+ *   How many bytes the copy has.
+ *
+ * @return char*
+ *   The copy with a `\0` at its end. NULL when the memory is missing.
+ */
+static char *copy_with_end(const char *text, size_t length) {
+  // Room for the bytes and for the zero byte at the end.
+  char *copy = allocator_allocate(length + 1, sizeof(char));
+  if (copy == NULL) {
+    return NULL;
+  }
+  // The bytes come first; a copy of 0 bytes has no text to take them from.
+  if (length > 0 && text != NULL) {
+    memcpy(copy, text, length);
+  }
+  // End the text.
+  copy[length] = '\0';
+  return copy;
+}
+
+/**
+ * Tells whether a place lies inside a text or at its end.
+ *
+ * Lines and bytes in a line count from 1, as json_set_error_in_text()
+ * counts them. A line ends at a line feed; the bytes after the last one
+ * are a line too. The byte after the last one of a line is a place, so a
+ * column one past the line's length passes, and so does the end of the
+ * text.
+ *
+ * @param const char *text
+ *   The text the place is counted in.
+ * @param size_t length
+ *   How many bytes the text has.
+ * @param size_t line
+ *   The line of the place, from 1.
+ * @param size_t column
+ *   The byte in the line, from 1.
+ *
+ * @return int
+ *   1 when the place lies inside the text or at its end, otherwise 0.
+ */
+static int place_is_in_text(const char *text, size_t length, size_t line, size_t column) {
+  // A place counts from 1 in both parts.
+  if (line < 1 || column < 1) {
+    return 0;
+  }
+  // Walk to the start of the line, counting each line feed as a new line.
+  size_t line_start = 0;
+  size_t seen_line = 1;
+  for (size_t i = 0; i < length; ++i) {
+    if (text[i] != '\n') {
+      continue;
+    }
+    seen_line += 1;
+    if (seen_line == line) {
+      line_start = i + 1;
+      break;
+    }
+  }
+  // A line past the last one is no place.
+  if (seen_line < line) {
+    return 0;
+  }
+  // Walk to the end of the line: the next line feed, or the end of the text.
+  size_t line_end = line_start;
+  while (line_end < length && text[line_end] != '\n') {
+    line_end += 1;
+  }
+  // The column may be the byte after the last one of the line.
+  const size_t line_length = line_end - line_start;
+  return column <= line_length + 1;
+}
+
+/**
+ * Tells whether a refusal says why, and where, in the text.
+ *
+ * @param const char *text
+ *   The text that was refused.
+ * @param size_t length
+ *   How many bytes the text has.
+ * @param const struct json_error *error
+ *   What json_decode_with_error() wrote for the refusal.
+ *
+ * @return int
+ *   1 when the reason is not empty and its place lies inside the text or
+ *   at its end, otherwise 0.
+ */
+static int refusal_is_well_formed(const char *text, size_t length, const struct json_error *error) {
+  // A refusal writes a reason, and its place is in the text or at its end.
+  if (error->reason[0] == '\0') {
+    return 0;
+  }
+  return place_is_in_text(text, length, error->line, error->column);
+}
+
+/**
+ * Checks that a decoded tree writes the same text the second time.
+ *
+ * The tree is written, destroyed, read again and written again. A tree
+ * that is read from its own text has to give the same bytes both times:
+ * the second writing is the first writing read back.
+ *
+ * @param struct json *decoded
+ *   The tree. It is destroyed, whatever the result.
+ *
+ * @return int
+ *   1 when both writings are the same text, otherwise 0.
+ */
+static int round_trip_keeps_bytes(struct json *decoded) {
+  // Write the tree, then give its memory back.
+  char *first = json_encode(decoded);
+  json_destroy(decoded);
+  if (first == NULL) {
+    return 0;
+  }
+  // Read the text again, as a text that was written has to read.
+  struct json *second_decoded = json_decode(first);
+  if (second_decoded == NULL) {
+    allocator_free(first);
+    return 0;
+  }
+  // Write the second tree, and compare its text with the first one.
+  char *second = json_encode(second_decoded);
+  json_destroy(second_decoded);
+  if (second == NULL) {
+    allocator_free(first);
+    return 0;
+  }
+  const int is_same = (strcmp(first, second) == 0);
+  allocator_free(first);
+  allocator_free(second);
+  return is_same;
+}
+
+/**
+ * Tells whether a letter behind the value makes the reading refuse.
+ *
+ * A JSON text is one value, with white space around it (RFC 8259,
+ * section 2), so a letter behind the value has to refuse the reading.
+ * The copy is made with allocator_allocate(), so allocator_free() frees it.
+ *
+ * @param const char *text
+ *   The accepted copy, or NULL when length is 0.
+ * @param size_t length
+ *   How many bytes the copy has.
+ *
+ * @return int
+ *   1 when the copy with `x` behind it is refused, otherwise 0.
+ */
+static int trailing_byte_is_refused(const char *text, size_t length) {
+  // The copy with one letter behind its value.
+  char *with_trailing = allocator_allocate(length + 2, sizeof(char));
+  if (with_trailing == NULL) {
+    // No room to make the text, so the check cannot pass.
+    return 0;
+  }
+  // The bytes come first; a copy of 0 bytes has no text to take them from.
+  if (length > 0 && text != NULL) {
+    memcpy(with_trailing, text, length);
+  }
+  with_trailing[length] = 'x';
+  with_trailing[length + 1] = '\0';
+  struct json *trailing = json_decode(with_trailing);
+  allocator_free(with_trailing);
+  json_destroy(trailing);
+  return trailing == NULL;
+}
+
+/**
+ * Takes one damaged copy of a document, and checks what the parser does with it.
+ *
+ * A copy is taken or refused. A refusal has to say why, and where, in the
+ * copy or at its end. A taken copy writes the same text the second time,
+ * and a letter behind its value has to refuse the reading.
+ *
+ * @param const char *text
+ *   The damaged copy, in a block of exactly length bytes, with no zero byte
+ *   behind it. It may hold zero bytes inside.
+ * @param size_t length
+ *   How many bytes the copy has.
+ * @param void *context
+ *   Unused: unit_test_damaged_texts() was given NULL for it.
+ *
+ * @return int
+ *   0 when the copy is taken or refused as it should be, otherwise 1.
+ */
+static int damaged_document_reader(const char *text, size_t length, void *context) {
+  (void)context;
+  // The parser takes a C text, so the copy gets a zero byte of its own.
+  char *copy = copy_with_end(text, length);
+  if (copy == NULL) {
+    return 1;
+  }
+  // Sentinel values no refusal of this short text can hold: a refusal that
+  // writes nothing fails on the empty reason and on the place both.
+  struct json_error error = {.line = 99, .column = 99, .reason = ""};
+  struct json *decoded = json_decode_with_error(copy, &error);
+  if (decoded == NULL) {
+    // A refusal has to say why, and where, in the copy or at its end.
+    const int is_well_formed = refusal_is_well_formed(copy, length, &error);
+    allocator_free(copy);
+    return (is_well_formed == 1) ? 0 : 1;
+  }
+  allocator_free(copy);
+  // A taken copy writes the same text the second time, and nothing may
+  // follow its value.
+  if (round_trip_keeps_bytes(decoded) == 0) {
+    return 1;
+  }
+  return (trailing_byte_is_refused(text, length) == 1) ? 0 : 1;
+}
+
+/**
+ * Checks every damaged copy of a document that has everything in it.
+ *
+ * The document is one object in an array, with a string that has an
+ * escape, a string that has a `\u` escape, a two-byte letter, a number
+ * with a fraction and an exponent, true, false, null and an empty object,
+ * and an empty array beside the object. Every byte of it gives about ten
+ * damaged copies, each in a block of exactly its length, so a read past
+ * the end is seen by the memory checks. The reader checks each copy as
+ * damaged_document_reader() says.
+ *
+ * @return int
+ *   The number of failed checks.
+ */
+static int check_damaged_document(void) {
+  // The two-byte letter is the hex escapes for its two UTF-8 bytes.
+  const char *document = "[{\"a\":\"x\\ny\",\"b\":\"\\u00e9\",\"c\":\"\xC3\xA9\",\"d\":1.25e3,\"e\":true,\"f\":null,\"g\":{},\"h\":false},[]]";
+  const size_t length = strlen(document);
+  return unit_test_damaged_texts("the parser on every damaged copy of a document", document, length, damaged_document_reader, NULL);
+}
+
 /** {@inheritdoc} */
 int run_json_decode_unit_tests(void) {
   // Every check runs, also after one that failed.
@@ -692,7 +935,8 @@ int run_json_decode_unit_tests(void) {
     check_text_after_the_value_is_refused,
     check_empty_and_all_whitespace_inputs_are_refused,
     check_whitespace_around_the_value_is_accepted,
-    check_a_name_that_stands_twice
+    check_a_name_that_stands_twice,
+    check_damaged_document
   };
   int failures = 0;
   for (size_t i = 0; i < sizeof(checks) / sizeof(checks[0]); i++) {
