@@ -238,7 +238,7 @@ static int run_json_encode_non_integer_numbers(void) {
 
 /**
  * Encode one value, decode the text back, and compare the decoded double
- * with the original, bit for bit.
+ * with the original, by value and sign.
  *
  * @param const double value
  *   The original double value.
@@ -256,10 +256,15 @@ static int run_json_encode_round_trip_row(const double value, const char *name) 
   json_destroy(object);
   struct json *decoded = json_decode(encoded);
   const struct json *node = json_find_node(decoded, "x", '.');
-  // The node holds the decoded double; compare it bit for bit.
+  // The node holds the decoded double; compare it by value and sign, not by
+  // its bytes, because a double has no unique object representation.
+  double decoded_number = 99.0; // No expected value is 99.0, so a missed write shows.
   int is_same = 0;
-  if (node != NULL && node->value != NULL) {
-    is_same = (memcmp(node->value, &value, sizeof(double)) == 0);
+  if (node != NULL) {
+    const int status = json_node_to_double(node, &decoded_number);
+    if (status == 0) {
+      is_same = unit_test_is_same_number(decoded_number, value);
+    }
   }
   json_destroy(decoded);
   char check_name[NAME_SIZE];
@@ -275,9 +280,9 @@ static int run_json_encode_round_trip_row(const double value, const char *name) 
  *   The number of failed checks.
  */
 static int run_json_encode_number_round_trips(void) {
-  // Check that decoding the encoded text gives back the same double, bit
-  // for bit, for each value of the table.
-  const double numbers[] = {0.1, 1.0 / 3.0, 1e-300, -2.5e17, 123456789.123456789};
+  // Check that decoding the encoded text gives back the same double, by
+  // value and sign, for each value of the table.
+  const double numbers[] = {0.1, 1.0 / 3.0, 1e-300, -2.5e17, 123456789.123456789, -0.0};
   const char *names[] = {
     // One tenth: encodes with 17 significant digits.
     "0.1",
@@ -289,6 +294,8 @@ static int run_json_encode_number_round_trips(void) {
     "-2.5e17",
     // A long decimal: encodes with 17 significant digits.
     "123456789.123456789",
+    // Negative zero: encodes with its sign, so the read-back keeps it.
+    "-0.0",
   };
   // The number of values in the table.
   const size_t count = sizeof(numbers) / sizeof(numbers[0]);
