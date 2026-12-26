@@ -12,8 +12,9 @@
  * json_number_string_value_to_long_double converts the numeric string a
  * string node holds, over the strings of a table, over the st_ldtos conversion
  * of four numbers whose exact decimal has at most 13 decimals, and over the
- * strings that are not one number, which must convert to 0. If a check
- * fails, an error message is printed to stderr.
+ * strings that are not one number, which must convert to 0, and each of the
+ * three conversions with a pointer to a const value. If a check fails, an
+ * error message is printed to stderr.
  *
  * @return int
  *   EXIT_SUCCESS if all tests pass, otherwise EXIT_FAILURE.

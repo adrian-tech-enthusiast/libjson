@@ -223,6 +223,84 @@ static int check_invalid_number_strings(void) {
   return EXIT_SUCCESS;
 }
 
+/**
+ * Check that json_value_to_double takes a pointer to a const value.
+ *
+ * The double is a const stack variable, so the call only compiles when the
+ * parameter is a pointer to const: without it, the build refuses the call
+ * for discarding the const.
+ *
+ * @return int
+ *   EXIT_SUCCESS if the const value reads back, otherwise EXIT_FAILURE.
+ */
+static int check_json_value_to_double_with_const(void) {
+  // The value: a const double on the stack.
+  const double number_value = 2.5;
+  // Read the value back through the conversion.
+  double converted = json_value_to_double(&number_value);
+  // The conversion must return the same double.
+  if (converted != 2.5) {
+    fprintf(stderr, "Error: json_value_to_double returned %lf for a const value; expected 2.5.\n", converted);
+    return EXIT_FAILURE;
+  }
+  // Print results.
+  printf("json_value_to_double read back a const value.\n");
+  return EXIT_SUCCESS;
+}
+
+/**
+ * Check that json_number_value_to_int takes a pointer to a const value.
+ *
+ * The double is a const stack variable, so the call only compiles when the
+ * parameter is a pointer to const: without it, the build refuses the call
+ * for discarding the const.
+ *
+ * @return int
+ *   EXIT_SUCCESS if the const value converts to its int, otherwise
+ *   EXIT_FAILURE.
+ */
+static int check_json_number_value_to_int_with_const(void) {
+  // The value: a const double on the stack.
+  const double number_value = 3.7;
+  // Convert the value.
+  int converted = json_number_value_to_int(&number_value);
+  // The conversion must truncate toward zero, as for a non-const value.
+  if (converted != 3) {
+    fprintf(stderr, "Error: json_number_value_to_int converted a const value to %d; expected 3.\n", converted);
+    return EXIT_FAILURE;
+  }
+  // Print results.
+  printf("json_number_value_to_int converted a const value.\n");
+  return EXIT_SUCCESS;
+}
+
+/**
+ * Check that json_number_string_value_to_long_double takes a pointer to a
+ * const string.
+ *
+ * The string is a const array on the stack, so the call only compiles when
+ * the parameter is a pointer to const: without it, the build refuses the
+ * call for discarding the const.
+ *
+ * @return int
+ *   EXIT_SUCCESS if the const string converts to its value, otherwise
+ *   EXIT_FAILURE.
+ */
+static int check_number_string_with_const(void) {
+  // The string: a const array on the stack.
+  const char numeric_string[] = "12.5";
+  // Convert the string.
+  long double converted = json_number_string_value_to_long_double(numeric_string);
+  // The conversion must return the same value as for a non-const string.
+  if (converted != 12.5L) {
+    fprintf(stderr, "Error: json_number_string_value_to_long_double converted a const string to %Lg; expected 12.5.\n", converted);
+    return EXIT_FAILURE;
+  }
+  // Print results.
+  printf("json_number_string_value_to_long_double converted a const string.\n");
+  return EXIT_SUCCESS;
+}
+
 /** {@inheritdoc} */
 int run_json_value_unit_tests(void) {
   if (check_json_value_to_double() == EXIT_FAILURE) {
@@ -238,6 +316,15 @@ int run_json_value_unit_tests(void) {
     return EXIT_FAILURE;
   }
   if (check_invalid_number_strings() == EXIT_FAILURE) {
+    return EXIT_FAILURE;
+  }
+  if (check_json_value_to_double_with_const() == EXIT_FAILURE) {
+    return EXIT_FAILURE;
+  }
+  if (check_json_number_value_to_int_with_const() == EXIT_FAILURE) {
+    return EXIT_FAILURE;
+  }
+  if (check_number_string_with_const() == EXIT_FAILURE) {
     return EXIT_FAILURE;
   }
   return EXIT_SUCCESS;
