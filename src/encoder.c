@@ -173,7 +173,7 @@ static int encode_member(const struct json *member, struct string_tokenizer *tok
 /**
  * Encodes a JSON object value.
  *
- * @param struct json *json_object
+ * @param const struct json *json_object
  *   The node to encode, of the type JSON_OBJECT.
  * @param struct string_tokenizer *tokenizer
  *   The string tokenizer instance.
@@ -183,7 +183,7 @@ static int encode_member(const struct json *member, struct string_tokenizer *tok
  * @return int
  *   0 on success; otherwise 1, with the reason in errno.
  */
-static int encode_object(struct json *json_object, struct string_tokenizer *tokenizer, size_t level) {
+static int encode_object(const struct json *json_object, struct string_tokenizer *tokenizer, size_t level) {
   if (append_part(tokenizer, "{") != 0) {
     return 1;
   }

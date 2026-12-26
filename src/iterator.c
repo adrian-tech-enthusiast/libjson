@@ -192,7 +192,7 @@ static int convert_to_int(const double number, int *value_out) {
 }
 
 /** {@inheritdoc} */
-double json_value_to_double(void *value) {
+double json_value_to_double(const void *value) {
   if (value == NULL) {
     return NAN;
   }
@@ -200,7 +200,7 @@ double json_value_to_double(void *value) {
 }
 
 /** {@inheritdoc} */
-int json_number_value_to_int(void *value) {
+int json_number_value_to_int(const void *value) {
   const double number = json_value_to_double(value);
   // The result stays 0 when no int holds the number.
   int result = 0;
@@ -209,7 +209,7 @@ int json_number_value_to_int(void *value) {
 }
 
 /** {@inheritdoc} */
-long double json_number_string_value_to_long_double(void *value) {
+long double json_number_string_value_to_long_double(const void *value) {
   if (value == NULL) {
     errno = EINVAL;
     return 0;
