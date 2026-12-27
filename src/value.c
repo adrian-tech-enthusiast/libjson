@@ -11,7 +11,7 @@
  * What this file assumes about the machine. A compiler that has it otherwise
  * stops here with the message.
  */
-_Static_assert(INT_MAX == 2147483647, "libjson needs an int of 32 bits: a double must hold the numbers beside its limits exactly");
+_Static_assert(INT_MAX == 2147483647, "libjson needs an int of 32 bits: a double must hold its limits exactly");
 _Static_assert(DBL_MANT_DIG == 53 && DBL_MAX_EXP == 1024, "libjson needs the usual double of 64 bits (IEEE 754): it is what the numbers of a text become");
 
 /** {@inheritdoc} */
@@ -65,11 +65,16 @@ int json_node_to_int(const struct json *node, int *value_out) {
     return 1;
   }
   // C leaves open what a cast gives outside of these limits.
-  if (number <= (double)INT_MIN - 1.0 || number >= (double)INT_MAX + 1.0) {
+  if (number < (double)INT_MIN || number > (double)INT_MAX) {
     return 1;
   }
 
-  *value_out = (int)number;
+  int whole_number = (int)number;
+  // The cast cuts the decimals off, so a number that had some is another one now.
+  if ((double)whole_number != number) {
+    return 1;
+  }
+  *value_out = whole_number;
   return 0;
 }
 

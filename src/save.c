@@ -15,7 +15,7 @@ int json_save(const struct json *node, const char *path) {
     return 1;
   }
 
-  int status = file_put_contents(path, text);
+  int status = file_replace_contents(path, text, FILE_SYNCED);
   // Freeing the text can change errno, and the reason of the write is there.
   int reason = errno;
   allocator_free(text);

@@ -486,7 +486,7 @@ static int check_usings(struct allocator_counter *counter) {
   const struct using_job jobs[] = {
     {"json_encode()", encode_tree, 2},
     {"json_encode() of a long string", encode_long_string, 12},
-    {"json_save()", save_tree, 2},
+    {"json_save()", save_tree, 5},
     {"json_decode_with_error()", decode_with_reason, 15},
     {"json_open_with_error()", open_with_reason, 16}
   };

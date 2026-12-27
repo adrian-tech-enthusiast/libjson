@@ -3,8 +3,17 @@
  * @brief The tests of json_save().
  */
 
+/**
+ * Asks the system's headers for POSIX, for setrlimit(), sigaction() and symlink().
+ */
+#define _POSIX_C_SOURCE 200809L
+
+#include <errno.h>
+#include <signal.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <sys/resource.h>
+#include <unistd.h>
 #include <allocator.h>
 #include <filehelper.h>
 #include <test.h>
@@ -18,6 +27,13 @@
 #define SAVED_FILE "build/json_save_unit_tests.json"
 #define MISSING_FOLDER_FILE "build/json_save_unit_tests_missing/output.json"
 #define REFUSED_FILE "build/json_save_unit_tests_refused.json"
+
+/**
+ * A symbolic link, the name that it leads to in the same folder, and the path of that file.
+ */
+#define LINK_FILE "build/json_save_unit_tests_link.json"
+#define LINKED_NAME "json_save_unit_tests_linked.json"
+#define LINKED_FILE "build/" LINKED_NAME
 
 /**
  * Check that the file holds the text of the tree, also in place of a longer one.
@@ -62,9 +78,93 @@ static int check_refusals(void) {
   return failure_count;
 }
 
+/**
+ * Save a tree while no file may become longer than a few bytes, as on a full disk.
+ *
+ * @param const struct json *tree
+ *   The tree, with a text that is longer.
+ *
+ * @return int
+ *   What json_save() gave, with its reason in errno; -1 when the limit can't be set.
+ */
+static int save_on_full_disk(const struct json *tree) {
+  struct rlimit earlier_limit;
+  // Without this, the first byte too many ends the program.
+  struct sigaction ignored = {.sa_handler = SIG_IGN};
+  if (sigaction(SIGXFSZ, &ignored, NULL) != 0 || getrlimit(RLIMIT_FSIZE, &earlier_limit) != 0) {
+    return -1;
+  }
+  struct rlimit limit = {.rlim_cur = 4, .rlim_max = earlier_limit.rlim_max};
+  if (setrlimit(RLIMIT_FSIZE, &limit) != 0) {
+    return -1;
+  }
+
+  int status = json_save(tree, SAVED_FILE);
+  int reason = errno;
+  int lift_status = setrlimit(RLIMIT_FSIZE, &earlier_limit);
+  errno = reason;
+  return (lift_status == 0) ? status : -1;
+}
+
+/**
+ * Check that an earlier file stays as it was when the new text doesn't fit.
+ *
+ * @return int
+ *   The number of failures.
+ */
+static int check_full_disk(void) {
+  struct json *tree = json_decode("[1]");
+  int failure_count = json_save(tree, SAVED_FILE);
+  json_destroy(tree);
+  tree = json_decode("[1,2,3,4,5]");
+  int status = save_on_full_disk(tree);
+  failure_count += unit_test_report("json_save()", status == 1 && errno == EFBIG, "a text that doesn't fit gives 1, with the reason");
+  json_destroy(tree);
+  char *saved = file_get_contents(SAVED_FILE);
+  failure_count += unit_test_text("the earlier file after that", saved, "[1]");
+  allocator_free(saved);
+  (void)remove(SAVED_FILE); // Only the next run would see it, and writes it anew.
+  FILE *unfinished = fopen(SAVED_FILE ".unfinished", "rb");
+  failure_count += unit_test_report("json_save()", unfinished == NULL, "it leaves no unfinished file");
+  if (unfinished != NULL) {
+    (void)fclose(unfinished); // It was only read.
+  }
+  return failure_count;
+}
+
+/**
+ * Check that a symbolic link gives its place to the new file, and that the file behind it
+ * stays as it was.
+ *
+ * @return int
+ *   The number of failures.
+ */
+static int check_symbolic_link(void) {
+  struct json *tree = json_decode("[1]");
+  int failure_count = json_save(tree, LINKED_FILE);
+  json_destroy(tree);
+  failure_count += symlink(LINKED_NAME, LINK_FILE) != 0;
+  tree = json_decode("[2]");
+  failure_count += json_save(tree, LINK_FILE);
+  json_destroy(tree);
+  failure_count = unit_test_report("json_save()", failure_count == 0, "a tree is saved over a symbolic link");
+
+  char *saved = file_get_contents(LINK_FILE);
+  failure_count += unit_test_text("the file in the place of the link", saved, "[2]");
+  allocator_free(saved);
+  saved = file_get_contents(LINKED_FILE);
+  failure_count += unit_test_text("the file that the link led to", saved, "[1]");
+  allocator_free(saved);
+  (void)remove(LINK_FILE); // A file that stays makes the next run fail at symlink().
+  (void)remove(LINKED_FILE);
+  return failure_count;
+}
+
 /** {@inheritdoc} */
 int run_json_save_unit_tests(void) {
   int failure_count = check_saved_text();
   failure_count += check_refusals();
+  failure_count += check_full_disk();
+  failure_count += check_symbolic_link();
   return (failure_count == 0) ? EXIT_SUCCESS : EXIT_FAILURE;
 }

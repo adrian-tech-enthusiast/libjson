@@ -140,14 +140,14 @@ static int check_missing_places(void) {
 }
 
 /**
- * Check the numbers around the limits of an int, whose decimals are cut off.
+ * Check the numbers around the limits of an int, and those that have decimals.
  *
  * @return int
  *   The number of failures.
  */
 static int check_limits_of_int(void) {
-  const double numbers[] = {2.75, -2.75, 0.5, -0.5, 2147483647.0, 2147483647.5, 2147483648.0, -2147483648.0, -2147483648.5, -2147483649.0, 1e10, -1e300};
-  const int expected[] = {2, -2, 0, 0, INT_MAX, INT_MAX, UNTOUCHED, INT_MIN, INT_MIN, UNTOUCHED, UNTOUCHED, UNTOUCHED};
+  const double numbers[] = {3.0, -3.0, 0.0, -0.0, 2.75, -2.75, 0.5, 1e-300, 2147483647.0, 2147483647.5, 2147483648.0, -2147483648.0, -2147483648.5, -2147483649.0, 1e10, -1e300};
+  const int expected[] = {3, -3, 0, 0, UNTOUCHED, UNTOUCHED, UNTOUCHED, UNTOUCHED, INT_MAX, UNTOUCHED, UNTOUCHED, INT_MIN, UNTOUCHED, UNTOUCHED, UNTOUCHED, UNTOUCHED};
   int failure_count = 0;
   for (size_t i = 0; i < sizeof(numbers) / sizeof(numbers[0]); i++) {
     struct json *node = json_number(numbers[i]);
