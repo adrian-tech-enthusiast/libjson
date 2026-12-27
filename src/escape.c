@@ -3,15 +3,8 @@
  * @brief The short escapes of a JSON string, such as \n, for the files that read and write one.
  */
 
-#include <limits.h>
 #include <stddef.h>
 #include "escape.h"
-
-/**
- * What the files that read and write a string assume about the machine. A compiler that has it otherwise
- * stops here with the message.
- */
-_Static_assert(CHAR_BIT == 8, "libjson needs bytes of 8 bits: it writes its texts in UTF-8, and a control character with two digits");
 
 /**
  * The letters that follow the backslash in a short escape, and the characters

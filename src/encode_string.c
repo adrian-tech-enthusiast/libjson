@@ -3,8 +3,15 @@
  * @brief Write a string of a JSON text, with its escapes. decode_string.c reads it.
  */
 
+#include <limits.h>
 #include "encode_string.h"
 #include "escape.h"
+
+/**
+ * What this file assumes about the machine: a byte has two hexadecimal digits, as \u00XX
+ * writes them. A compiler that has it otherwise stops here with the message.
+ */
+_Static_assert(CHAR_BIT == 8, "libjson needs bytes of 8 bits: it writes its texts in UTF-8, and a control character with two digits");
 
 /**
  * The size of the part of a string that is written at once.
