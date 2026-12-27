@@ -1,10 +1,15 @@
+/**
+ * @file escape.h
+ * @brief Read and write the strings of a JSON text, with their escapes.
+ */
+
 #ifndef ESCAPE_H
 #define ESCAPE_H
 
 #include <strutils.h>
 
 /**
- * Reads the JSON string at the position of the tokenizer.
+ * Read the JSON string at the position of the tokenizer.
  *
  * The result holds the real characters: each escape becomes its character, and
  * \uXXXX becomes UTF-8. On success the position stays on the closing quote. When
@@ -13,7 +18,7 @@
  * @param struct string_tokenizer *tokenizer
  *   The tokenizer, with its position on the opening quote.
  * @param const char **reason_out
- *   Receives why the string is refused, only when it is.
+ *   Receives why the string is refused, or NULL when it isn't.
  *
  * @return char*
  *   The characters, which the caller frees with allocator_free(). NULL when the
@@ -23,7 +28,7 @@
 char *json_read_string(struct string_tokenizer *tokenizer, const char **reason_out);
 
 /**
- * Appends a text to the tokenizer as a JSON string, between two quotes.
+ * Append a text to the tokenizer as a JSON string, between two quotes.
  *
  * A quote, a backslash and each control character are written as an escape. All
  * other characters stay as they are.
