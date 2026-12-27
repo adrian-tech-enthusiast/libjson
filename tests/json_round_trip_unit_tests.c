@@ -189,16 +189,20 @@ static char *write_random_tree(struct prng *prng) {
  *   The generator.
  * @param const char *text
  *   What json_encode() wrote of a tree.
+ * @param int number
+ *   The number of the tree, for the report.
  *
  * @return int
  *   0 when it does; otherwise 1.
  */
-static int check_white_space_around(struct prng *prng, const char *text) {
+static int check_white_space_around(struct prng *prng, const char *text, int number) {
   const char *const spaces[] = {"", " ", "\t", "\n", "\r"};
   uint64_t first = prng_next_below(prng, sizeof(spaces) / sizeof(spaces[0]));
   uint64_t last = prng_next_below(prng, sizeof(spaces) / sizeof(spaces[0]));
   char *longer_text = join_texts(spaces[first], text, spaces[last]);
-  int failure_count = check_document("a random tree with white space around its text", longer_text, text);
+  char name[NAME_SIZE];
+  (void)snprintf(name, sizeof(name), "the random tree %d with white space around its text", number);
+  int failure_count = check_document(name, longer_text, text);
   allocator_free(longer_text);
   return failure_count;
 }
@@ -210,11 +214,13 @@ static int check_white_space_around(struct prng *prng, const char *text) {
  *   The generator.
  * @param const char *text
  *   What json_encode() wrote of a tree.
+ * @param int number
+ *   The number of the tree, for the report.
  *
  * @return int
  *   0 when it is; otherwise 1.
  */
-static int check_character_behind(struct prng *prng, const char *text) {
+static int check_character_behind(struct prng *prng, const char *text, int number) {
   const char character[] = {(char)(FIRST_PRINTABLE + 1 + prng_next_below(prng, PRINTABLE_COUNT - 1)), '\0'};
   unsigned char last_character = (unsigned char)text[strlen(text) - 1];
   if (isdigit(last_character) && isdigit((unsigned char)character[0])) {
@@ -222,8 +228,10 @@ static int check_character_behind(struct prng *prng, const char *text) {
   }
 
   char *longer_text = join_texts(text, character, "");
-  int failure_count = unit_test_report("join_texts()", longer_text != NULL, "there is a text with one more character");
-  failure_count += check_document("a random tree with one more character", longer_text, NULL);
+  char name[NAME_SIZE];
+  (void)snprintf(name, sizeof(name), "the random tree %d with one more character", number);
+  int failure_count = unit_test_report(name, longer_text != NULL, "there is such a text");
+  failure_count += check_document(name, longer_text, NULL);
   allocator_free(longer_text);
   return failure_count;
 }
@@ -245,8 +253,8 @@ static int check_random_trees(struct prng *prng) {
       return failure_count + unit_test_report("json_encode()", 0, "a random tree has a text");
     }
 
-    failure_count += check_white_space_around(prng, text);
-    failure_count += check_character_behind(prng, text);
+    failure_count += check_white_space_around(prng, text, i);
+    failure_count += check_character_behind(prng, text, i);
     allocator_free(text);
   }
   return failure_count;

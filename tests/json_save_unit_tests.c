@@ -4,7 +4,7 @@
  */
 
 /**
- * Asks the system's headers for POSIX, for setrlimit(), sigaction() and symlink().
+ * Ask the system's headers for POSIX, for setrlimit(), sigaction(), symlink() and chmod().
  */
 #define _POSIX_C_SOURCE 200809L
 
@@ -13,6 +13,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <sys/resource.h>
+#include <sys/stat.h>
 #include <unistd.h>
 #include <allocator.h>
 #include <filehelper.h>
@@ -88,9 +89,9 @@ static int check_saved_text(void) {
   for (size_t i = 0; i < sizeof(documents) / sizeof(documents[0]); i++) {
     struct json *tree = json_decode(documents[i]);
     int status = json_save(tree, SAVED_FILE);
-    failure_count += unit_test_report("json_save()", status == 0, "a tree is saved");
+    failure_count += unit_test_report("json_save()", status == 0, documents[i]);
     char *saved = file_get_contents(SAVED_FILE);
-    failure_count += unit_test_text("the text in the file", saved, documents[i]);
+    failure_count += unit_test_text(documents[i], saved, documents[i]);
     allocator_free(saved);
     json_destroy(tree);
   }
@@ -217,6 +218,25 @@ static int check_symbolic_link(void) {
   return failure_count;
 }
 
+/**
+ * Check that a file which only its owner may read stays such a file.
+ *
+ * @return int
+ *   The number of failures.
+ */
+static int check_permissions(void) {
+  struct json *tree = json_decode("[1]");
+  int failure_count = json_save(tree, SAVED_FILE);
+  failure_count += chmod(SAVED_FILE, S_IRUSR | S_IWUSR) != 0;
+  failure_count += json_save(tree, SAVED_FILE);
+  json_destroy(tree);
+  struct stat state = {.st_mode = 0};
+  failure_count += stat(SAVED_FILE, &state) != 0;
+  (void)remove(SAVED_FILE); // A file that stays is noticed at the end of the program.
+  mode_t permissions = state.st_mode & (S_IRWXU | S_IRWXG | S_IRWXO);
+  return unit_test_report("json_save()", failure_count == 0 && permissions == (S_IRUSR | S_IWUSR), "the new file has the permissions of the earlier one");
+}
+
 /** {@inheritdoc} */
 int run_json_save_unit_tests(void) {
   int failure_count = check_saved_text();
@@ -224,5 +244,6 @@ int run_json_save_unit_tests(void) {
   failure_count += check_refusals();
   failure_count += check_full_disk();
   failure_count += check_symbolic_link();
+  failure_count += check_permissions();
   return (failure_count == 0) ? EXIT_SUCCESS : EXIT_FAILURE;
 }

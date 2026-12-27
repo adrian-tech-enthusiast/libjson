@@ -12,11 +12,6 @@
 #include "tree_checks.h"
 
 /**
- * Room for the name of a check: a document and a path.
- */
-#define NAME_SIZE 160
-
-/**
  * The document that most paths lead into.
  */
 static const char document[] = "{\"name\":\"John\",\"a\":{\"b\":{\"c\":1},\"list\":[{\"k\":2}],\"none\":null},\"a.b\":3,\"\":{\"\":4,\"x\":5},\"nam\":6,\"\xc3\xa9\":7}";
@@ -65,7 +60,7 @@ static int check_paths(const struct path_case *cases, size_t case_count) {
   for (size_t i = 0; i < case_count; i++) {
     const struct json *found = json_find_node(tree, cases[i].path, cases[i].delimiter);
     char name[NAME_SIZE];
-    (void)snprintf(name, sizeof(name), "json_find_node() of '%s'", cases[i].path);
+    (void)snprintf(name, sizeof(name), "json_find_node() of '%s' with the delimiter %d", cases[i].path, cases[i].delimiter);
     failure_count += check_tree_text(name, found, cases[i].expected);
   }
   json_destroy(tree);
@@ -126,6 +121,9 @@ static int check_missing_paths(void) {
   struct json *tree = json_decode(document);
   found = json_find_node(tree, NULL, '.');
   failure_count += unit_test_report("json_find_node()", found == NULL, "no path finds nothing");
+  const struct json *inner_object = json_find_node(tree, "a", '.');
+  found = json_find_node(inner_object, "", '.');
+  failure_count += unit_test_report("json_find_node()", inner_object != NULL && found == NULL, "an empty path finds nothing in an object without an empty name");
   json_destroy(tree);
   return failure_count;
 }
@@ -163,16 +161,19 @@ static int check_indexes(void) {
  *   The number of failures.
  */
 static int check_types(void) {
-  const char *const paths[] = {"full.list", "full.object", "empty.list", "empty.object", "text", "nothing"};
-  const char *const arrays[] = {"[1,2]", NULL, "[]", NULL, NULL, NULL};
-  const char *const objects[] = {NULL, "{\"a\":1,\"b\":2}", NULL, "{}", NULL, NULL};
-  struct json *tree = json_decode("{\"full\":{\"list\":[1,2],\"object\":{\"a\":1,\"b\":2}},\"empty\":{\"list\":[],\"object\":{}},\"text\":\"[]\"}");
+  const char *const paths[] = {"full.list", "full.object", "empty.list", "empty.object", "text", "none", "nothing"};
+  const char *const arrays[] = {"[1,2]", NULL, "[]", NULL, NULL, NULL, NULL};
+  const char *const objects[] = {NULL, "{\"a\":1,\"b\":2}", NULL, "{}", NULL, NULL, NULL};
+  struct json *tree = json_decode("{\"full\":{\"list\":[1,2],\"object\":{\"a\":1,\"b\":2}},\"empty\":{\"list\":[],\"object\":{}},\"text\":\"[]\",\"none\":null}");
   int failure_count = 0;
   for (size_t i = 0; i < sizeof(paths) / sizeof(paths[0]); i++) {
+    char name[NAME_SIZE];
     const struct json *array = json_get_array(tree, paths[i]);
-    failure_count += check_tree_text("json_get_array()", array, arrays[i]);
+    (void)snprintf(name, sizeof(name), "json_get_array() of '%s'", paths[i]);
+    failure_count += check_tree_text(name, array, arrays[i]);
     const struct json *object = json_get_object(tree, paths[i]);
-    failure_count += check_tree_text("json_get_object()", object, objects[i]);
+    (void)snprintf(name, sizeof(name), "json_get_object() of '%s'", paths[i]);
+    failure_count += check_tree_text(name, object, objects[i]);
   }
   json_destroy(tree);
   return failure_count;

@@ -198,9 +198,23 @@ static int read_damaged_copy(const char *bytes, size_t length, void *context) {
   return (is_right != 0) ? 0 : 1;
 }
 
+/**
+ * Check whole numbers at the end of what a double holds exactly, which is 2^53.
+ *
+ * @return int
+ *   The number of failures.
+ */
+static int check_long_whole_numbers(void) {
+  int failure_count = check_document("2^53", "9007199254740992", "9007199254740992");
+  failure_count += check_document("-2^53", "-9007199254740992", "-9007199254740992");
+  failure_count += check_document("2^53 + 1, which becomes its neighbour", "9007199254740993", "9007199254740992");
+  return failure_count + check_document("-2^53 - 1, which becomes its neighbour", "-9007199254740993", "-9007199254740992");
+}
+
 /** {@inheritdoc} */
 int run_json_decode_unit_tests(void) {
   int failure_count = check_kept_documents();
+  failure_count += check_long_whole_numbers();
   failure_count += check_white_space();
   failure_count += check_right_numbers();
   failure_count += check_wrong_numbers();

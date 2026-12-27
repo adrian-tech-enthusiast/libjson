@@ -7,6 +7,7 @@
  */
 
 #include <stddef.h>
+#include <stdio.h>
 #include <stdlib.h>
 #include <test.h>
 #include "json_add_unit_tests.h"
@@ -62,7 +63,9 @@ static int check_member_for_document(const char *document, const char *expected)
   struct json *object = json_decode(document);
   struct json *number = json_number(7);
   int failure_count = json_object_add(object, "new", number);
-  failure_count += check_tree_text("json_object_add() to a decoded object", object, expected);
+  char name[NAME_SIZE];
+  (void)snprintf(name, sizeof(name), "json_object_add() to %s", document);
+  failure_count += check_tree_text(name, object, expected);
   json_destroy(object);
   return failure_count;
 }
@@ -97,18 +100,20 @@ static int check_decoded_containers(void) {
  */
 static int check_wrong_container(const char *document) {
   struct json *container = json_decode(document);
+  char name[NAME_SIZE];
+  (void)snprintf(name, sizeof(name), "a child for %s", (document != NULL) ? document : "NULL");
   int failure_count = 0;
   if (json_type(container) != JSON_ARRAY) {
     struct json *element = json_decode("[1,2]");
     int status = json_array_add(container, element);
-    failure_count += unit_test_report("json_array_add()", status == 1, "what is no array is refused");
+    failure_count += unit_test_report(name, status == 1, "json_array_add() refuses it");
   }
   if (json_type(container) != JSON_OBJECT) {
     struct json *value = json_decode("[1,2]");
     int status = json_object_add(container, "a", value);
-    failure_count += unit_test_report("json_object_add()", status == 1, "what is no object is refused");
+    failure_count += unit_test_report(name, status == 1, "json_object_add() refuses it");
   }
-  failure_count += check_tree_text("what refused a child", container, document);
+  failure_count += check_tree_text(name, container, document);
   json_destroy(container);
   return failure_count;
 }

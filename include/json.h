@@ -128,7 +128,8 @@ struct json_error {
  * The text is one value, with white space around it or none: a space, a tab, a line feed
  * and a carriage return (RFC 8259, section 2). The same four characters may stand between
  * two parts of the text, and no other. A text without a value is refused, and so is one
- * that has more behind its value, or is nested deeper than JSON_MAX_DEPTH levels.
+ * that has more behind its value, or is nested deeper than JSON_MAX_DEPTH levels. A byte
+ * order mark before the text, which some editors write, is refused too (section 8.1).
  *
  * The strings and the keys of the tree hold their real characters (RFC 8259,
  * section 7): \n becomes a line break, and \uXXXX becomes UTF-8 (RFC 3629, section
@@ -142,6 +143,10 @@ struct json_error {
  * The decimal sign of a number is a point, whatever language the program has set.
  * A number that is too large for a double is refused. One that is too small becomes the
  * nearest double, or 0.
+ *
+ * A number is kept as a double. Whole numbers up to 2^53 (9007199254740992) on both sides
+ * of 0 are exact, and a longer one can become its neighbour. So an id of that length belongs
+ * in a string (RFC 8259, section 6).
  *
  * A name that stands twice in one object is no mistake in the grammar. Names should be
  * unique, and programs differ in what they do with a second one (RFC 8259, section 4).
@@ -175,6 +180,10 @@ struct json *json_decode_with_error(const char *text, struct json_error *error);
  *
  * A file with a zero byte is refused, wherever the byte is: JSON has none, and a C
  * text would end there.
+ *
+ * A pipe is read to its end, so the call waits for the program that writes into it. There is
+ * no limit to the size: a path such as /dev/zero, which has no end, takes all the memory. So
+ * a program that opens a path that somebody else chose looks at the file first.
  *
  * @param const char *path
  *   The path of the file.
@@ -229,6 +238,7 @@ int json_error_text(const struct json_error *error, char *text, size_t size);
  * written as an escape. All other characters stay as they are, so a tree in
  * UTF-8 gives JSON in UTF-8. The decimal sign of a number is a point, whatever
  * language the program has set, and json_decode() reads the same number back, bit for bit.
+ * That can take 17 digits: 0.5 is written as 0.5, and 0.1 as 0.10000000000000001.
  *
  * @param const struct json *node
  *   The root of the tree, or any node in it: the text has this node with what is in it, and
@@ -246,8 +256,9 @@ char *json_encode(const struct json *node);
  * Write a tree to a file, and keep an earlier file when something fails.
  *
  * The text goes to "<path>.unfinished" first, and gets its name when it is complete. So the
- * program needs the right to create a file in this folder. A symbolic link at the path is
- * replaced by the new file, and the file that it leads to stays as it was.
+ * program needs the right to create a file in this folder. The new file has the permissions
+ * of the earlier one. A symbolic link at the path is replaced by the new file, and the file
+ * that it leads to stays as it was.
  *
  * It waits until the text is on the disk, so a power cut leaves the earlier file or the new
  * one. That takes a few milliseconds for each file. Who writes thousands of small files gives
@@ -279,6 +290,9 @@ struct json *json_string(const char *text);
 
 /**
  * Create a number.
+ *
+ * A whole number above 2^53 (9007199254740992), on either side of 0, can become its
+ * neighbour when C converts it to a double. So an id of that length belongs in a string.
  *
  * @param double number
  *   The number.
@@ -327,15 +341,16 @@ struct json *json_object(void);
 /**
  * Add an element to the end of an array.
  *
- * After the call the child is never the caller's to free, whatever the status is. So a new
- * node can stand in the call, and one look at the sum of all statuses is enough:
+ * A child that is part of a tree already stays where it is, and json_detach() takes it out
+ * first. Every other one is never the caller's to free after the call: when it is refused, it
+ * is freed. So a new node can stand in the call, and one look at the sum of all statuses is
+ * enough:
  *
  *   int failure_count = json_array_add(list, json_number(1));
  *   failure_count += json_array_add(list, json_string("two"));
  *
- * A refused child is freed, but for one that is part of a tree already: it stays where it
- * is, and json_detach() takes it out first. An array that is added to itself, or a tree to
- * an array inside of it, is part of a tree too: it still belongs to whoever holds its root.
+ * An array that is added to itself, or a tree to an array inside of it, is part of a tree
+ * too: it still belongs to whoever holds its root.
  *
  * Nobody looks at the depth here: json_encode() does.
  *
@@ -353,8 +368,8 @@ int json_array_add(struct json *array, struct json *child);
 /**
  * Add a member to the end of an object: a key with its value.
  *
- * After the call the child is never the caller's to free, whatever the status is, as
- * json_array_add() says it:
+ * A child that is part of a tree already stays where it is. Every other one is never the
+ * caller's to free after the call, as json_array_add() says it:
  *
  *   int failure_count = json_object_add(person, "name", json_string("Ann"));
  *   failure_count += json_object_add(person, "age", json_number(30));
@@ -383,8 +398,15 @@ int json_object_add(struct json *object, const char *key, struct json *child);
 /**
  * Take a node out of its array or its object, and give it back to the caller.
  *
- * What is in the node stays in it. Its key is freed, with every pointer that json_key()
- * gave to it: whoever still needs the name copies it before.
+ * What is in the node stays in it. Its key is freed, and a pointer that json_key() gave leads
+ * nowhere then: whoever still needs the name copies it before.
+ *
+ * Ask for the next child before the call: afterwards the node has none beside it. This loop
+ * moves all children to another array, because it asks for the first one each time:
+ *
+ *   while ((child = json_first_child(array)) != NULL) {
+ *     failure_count += json_array_add(other_array, json_detach(child));
+ *   }
  *
  * @param struct json *node
  *   The node. One that isn't inside another one stays as it is.
@@ -434,7 +456,13 @@ const char *json_key(const struct json *node);
  *
  * With json_next(), a loop goes through all of them:
  *
+ *   double sum = 0.0;
+ *   int failure_count = 0;
  *   for (struct json *child = json_first_child(list); child != NULL; child = json_next(child)) {
+ *     double number = 0.0;
+ *     failure_count += json_node_to_double(child, &number);
+ *     sum += number;
+ *   }
  *
  * The node that comes back may be changed, also when the container is const here, as with
  * strchr() (C11, section 7.24.5.2).
@@ -479,6 +507,9 @@ size_t json_count(const struct json *container);
  * looks for a member with an empty name. A path doesn't lead into an array:
  * json_find_node_by_index() does. When a name stands twice in an object, it finds the first
  * one.
+ *
+ * In each object on the way, it walks from the first member to the one with the name. To go
+ * through all of them, json_next() is faster.
  *
  * @param const struct json *node
  *   The object where the path begins, or NULL.

@@ -65,6 +65,57 @@ struct string_pair {
 };
 
 /**
+ * Check a string that is read as a value.
+ *
+ * @param const char *name
+ *   What the string is, for the report.
+ * @param const char *text
+ *   What stands between the quotes.
+ * @param const char *expected
+ *   Its characters; NULL when it has to be refused.
+ *
+ * @return int
+ *   0 when they are right; otherwise 1.
+ */
+static int check_read_value(const char *name, const char *text, const char *expected) {
+  char document[TEXT_SIZE];
+  (void)snprintf(document, sizeof(document), "\"%s\"", text);
+  struct json *value = json_decode(document);
+  const char *characters = json_node_to_text(value);
+  char value_name[NAME_SIZE];
+  (void)snprintf(value_name, sizeof(value_name), "the value '%s'", name);
+  int failure_count = unit_test_text(value_name, characters, expected);
+  json_destroy(value);
+  return failure_count;
+}
+
+/**
+ * Check a string that is read as a key.
+ *
+ * @param const char *name
+ *   What the string is, for the report.
+ * @param const char *text
+ *   What stands between the quotes.
+ * @param const char *expected
+ *   Its characters; NULL when it has to be refused.
+ *
+ * @return int
+ *   0 when they are right; otherwise 1.
+ */
+static int check_read_key(const char *name, const char *text, const char *expected) {
+  char document[TEXT_SIZE];
+  (void)snprintf(document, sizeof(document), "{\"%s\":1}", text);
+  struct json *object = json_decode(document);
+  const struct json *member = json_first_child(object);
+  const char *key = json_key(member);
+  char key_name[NAME_SIZE];
+  (void)snprintf(key_name, sizeof(key_name), "the key '%s'", name);
+  int failure_count = unit_test_text(key_name, key, expected);
+  json_destroy(object);
+  return failure_count;
+}
+
+/**
  * Check a string that is read, as a value and as a key.
  *
  * @param const char *name
@@ -78,20 +129,7 @@ struct string_pair {
  *   The number of failures.
  */
 static int check_read_string(const char *name, const char *text, const char *expected) {
-  char document[TEXT_SIZE];
-  (void)snprintf(document, sizeof(document), "\"%s\"", text);
-  struct json *value = json_decode(document);
-  const char *characters = json_node_to_text(value);
-  int failure_count = unit_test_text(name, characters, expected);
-  json_destroy(value);
-
-  (void)snprintf(document, sizeof(document), "{\"%s\":1}", text);
-  struct json *object = json_decode(document);
-  const struct json *member = json_first_child(object);
-  const char *key = json_key(member);
-  failure_count += unit_test_text(name, key, expected);
-  json_destroy(object);
-  return failure_count;
+  return check_read_value(name, text, expected) + check_read_key(name, text, expected);
 }
 
 /**
@@ -207,10 +245,13 @@ static int check_wrong_surrogates(void) {
 static int check_raw_control_characters(void) {
   int failure_count = 0;
   for (char control = 1; control < FIRST_PRINTABLE; control++) {
+    char name[NAME_SIZE];
     const char plain[] = {'a', control, 'b', '\0'};
-    failure_count += check_read_string("a control character", plain, NULL);
+    (void)snprintf(name, sizeof(name), "a<%d>b", control);
+    failure_count += check_read_string(name, plain, NULL);
     const char after_backslash[] = {'a', '\\', control, 'b', '\0'};
-    failure_count += check_read_string("a control character behind a backslash", after_backslash, NULL);
+    (void)snprintf(name, sizeof(name), "a\\<%d>b", control);
+    failure_count += check_read_string(name, after_backslash, NULL);
   }
   return failure_count;
 }
@@ -260,14 +301,14 @@ static int check_written_string(const struct string_pair *pair) {
   char expected[TEXT_SIZE];
   (void)snprintf(expected, sizeof(expected), "\"%s\"", pair->text);
   struct json *value = json_string(pair->characters);
-  int failure_count = check_tree_text("json_encode() of a string", value, expected);
+  int failure_count = check_tree_text(expected, value, expected);
   json_destroy(value);
 
   (void)snprintf(expected, sizeof(expected), "{\"%s\":1}", pair->text);
   struct json *object = json_object();
   struct json *number = json_number(1);
   failure_count += json_object_add(object, pair->characters, number);
-  failure_count += check_tree_text("json_encode() of a key", object, expected);
+  failure_count += check_tree_text(expected, object, expected);
   json_destroy(object);
   return failure_count;
 }

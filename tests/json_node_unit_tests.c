@@ -17,11 +17,6 @@
 #define UNTOUCHED 4711
 
 /**
- * Room for the name of a check.
- */
-#define NAME_SIZE 160
-
-/**
  * Check that every function that looks takes NULL, and finds nothing there.
  *
  * @return int
@@ -56,8 +51,11 @@ static int check_members(void) {
   size_t count = 0;
   for (const struct json *member = json_first_child(object); member != NULL && count < 3; member = json_next(member)) {
     const char *key = json_key(member);
-    failure_count += unit_test_text("json_key()", key, keys[count]);
-    failure_count += check_tree_text("the value of a member", member, texts[count]);
+    char name[NAME_SIZE];
+    (void)snprintf(name, sizeof(name), "json_key() of '%s'", keys[count]);
+    failure_count += unit_test_text(name, key, keys[count]);
+    (void)snprintf(name, sizeof(name), "the value of '%s'", keys[count]);
+    failure_count += check_tree_text(name, member, texts[count]);
     count++;
   }
   failure_count += unit_test_report("json_next()", count == 3, "it leads through all members");
@@ -103,17 +101,19 @@ static int check_values_of_types(void) {
   int failure_count = 0;
   for (size_t i = 0; i < sizeof(documents) / sizeof(documents[0]); i++) {
     struct json *node = json_decode(documents[i]);
+    char name[NAME_SIZE];
+    (void)snprintf(name, sizeof(name), "the value of %s", (documents[i] != NULL) ? documents[i] : "NULL");
     const char *text = json_node_to_text(node);
-    failure_count += unit_test_text("json_node_to_text()", text, texts[i]);
+    failure_count += unit_test_text(name, text, texts[i]);
     double number = UNTOUCHED;
     int status = json_node_to_double(node, &number);
-    failure_count += unit_test_report("json_node_to_double()", number == numbers[i] && status == (numbers[i] == UNTOUCHED), "it reads a number only");
+    failure_count += unit_test_report(name, number == numbers[i] && status == (numbers[i] == UNTOUCHED), "json_node_to_double() reads a number only");
     int whole_number = UNTOUCHED;
     status = json_node_to_int(node, &whole_number);
-    failure_count += unit_test_report("json_node_to_int()", whole_number == numbers[i] && status == (numbers[i] == UNTOUCHED), "it reads a number only");
+    failure_count += unit_test_report(name, whole_number == numbers[i] && status == (numbers[i] == UNTOUCHED), "json_node_to_int() reads a number only");
     int truth = UNTOUCHED;
     status = json_node_to_bool(node, &truth);
-    failure_count += unit_test_report("json_node_to_bool()", truth == truths[i] && status == (truths[i] == UNTOUCHED), "it reads true and false only");
+    failure_count += unit_test_report(name, truth == truths[i] && status == (truths[i] == UNTOUCHED), "json_node_to_bool() reads true and false only");
     json_destroy(node);
   }
   return failure_count;
