@@ -82,38 +82,27 @@ static void print_encoding(const char *name, struct json *tree) {
 }
 
 /**
- * Encodes trees that can't be written as JSON.
+ * Encode a tree that is too deep, and no tree.
  */
 static void refuse_trees(void) {
   print_encoding("json_encode() without a node", NULL);
-  struct json *tree = json_number(NAN);
-  print_encoding("json_encode() of a number that JSON doesn't have", tree);
-  tree = json_object("a", NULL);
-  print_encoding("json_encode() of a member without a value", tree);
-  tree = json_create(JSON_STRING, NULL);
-  print_encoding("json_encode() of a string without a value", tree);
-  tree = json_create(JSON_BOOLEAN, NULL);
-  print_encoding("json_encode() of a boolean without a value", tree);
-  tree = json_null();
-  // The types count from JSON_STRING to JSON_NULL.
-  tree->type = (enum json_type)(JSON_NULL + 1);
-  print_encoding("json_encode() of an unknown type", tree);
-  tree = json_array();
+  struct json *tree = json_array();
+  int refused_count = 0;
   for (size_t level = 0; level < JSON_MAX_DEPTH; level++) {
-    struct json *outer = json_create(JSON_ARRAY, tree);
+    struct json *outer = json_array();
+    refused_count += json_array_add(outer, tree);
     tree = outer;
   }
+  print_refusal("a tree with one level too many", refused_count);
   print_encoding("json_encode() of a tree with one level too many", tree);
 }
 
 /**
- * Saves and opens what can't be saved or opened.
+ * Save and open what can't be saved or opened.
  */
 static void refuse_files(void) {
-  struct json *number = json_number(NAN);
-  int status = json_save(number, MISSING_FILE);
-  print_refusal("json_save() of a number that JSON doesn't have", status);
-  json_destroy(number);
+  int status = json_save(NULL, MISSING_FILE);
+  print_refusal("json_save() without a node", status);
   struct json *list = json_array();
   status = json_save(list, MISSING_FILE);
   print_refusal("json_save() into a folder that isn't there", status);
@@ -126,27 +115,33 @@ static void refuse_files(void) {
 }
 
 /**
- * Calls the functions that build trees with something missing or wrong.
+ * Create nodes from values that JSON doesn't have, and add them where they can't go.
  */
 static void refuse_building(void) {
   struct json *node = json_string(NULL);
   print_refusal("json_string() without a text", node == NULL);
-  node = json_object(NULL, NULL);
-  print_refusal("json_object() without a key", node == NULL);
-  node = json_object_string("a", NULL);
-  print_refusal("json_object_string() without a text", node == NULL);
-  node = json_object_number(NULL, 1);
-  print_refusal("json_object_number() without a key", node == NULL);
-  node = json_object_number_string(NULL, 1);
-  print_refusal("json_object_number_string() without a key", node == NULL);
+  node = json_number(NAN);
+  print_refusal("json_number() of NaN", node == NULL);
   node = json_string("one");
-  int status = json_push(NULL, node);
-  print_refusal("json_push() without a container", status);
-  status = json_push(node, node);
-  print_refusal("json_push() into a string", status);
-  status = json_push_multiple(node, NULL, 1);
-  print_refusal("json_push_multiple() without a list", status);
-  json_destroy(node);
+  int status = json_array_add(NULL, node);
+  print_refusal("json_array_add() without an array", status);
+  struct json *array = json_array();
+  status = json_array_add(array, NULL);
+  print_refusal("json_array_add() without a child", status);
+  status = json_array_add(array, array);
+  print_refusal("json_array_add() of an array to itself", status);
+  node = json_string("two");
+  status = json_object_add(array, "a", node);
+  print_refusal("json_object_add() to an array", status);
+  json_destroy(array);
+  struct json *object = json_object();
+  node = json_string("three");
+  status = json_object_add(object, NULL, node);
+  print_refusal("json_object_add() without a key", status);
+  node = json_array();
+  status = json_array_add(object, node);
+  print_refusal("json_array_add() to an object", status);
+  json_destroy(object);
 }
 
 /**
@@ -165,21 +160,15 @@ static void refuse_searches(void) {
   found = json_find_node_by_index(NULL, 0);
   print_refusal("json_find_node_by_index() without a node", found == NULL);
   struct json *list = json_get_array(tree, "a");
-  found = json_find_node_by_index(list, -1);
-  print_refusal("json_find_node_by_index() with a negative index", found == NULL);
+  found = json_find_node_by_index(list, 1);
+  print_refusal("json_find_node_by_index() behind the last element", found == NULL);
+  found = json_find_node_by_index(tree, 0);
+  print_refusal("json_find_node_by_index() in an object", found == NULL);
   found = json_get_array(tree, "b");
   print_refusal("json_get_array() of null", found == NULL);
   found = json_get_object(tree, "a");
   print_refusal("json_get_object() of an array", found == NULL);
-  const void *value = json_get_number(tree, "a");
-  print_refusal("json_get_number() of an array", value == NULL);
-  value = json_get_number_string(tree, "a");
-  print_refusal("json_get_number_string() of an array", value == NULL);
   json_destroy(tree);
-  struct json *member = json_object("a", NULL);
-  found = json_find_node(member, "a", '.');
-  print_refusal("json_find_node() of a member without a value", found == NULL);
-  json_destroy(member);
 }
 
 /**
@@ -188,65 +177,53 @@ static void refuse_searches(void) {
 static void refuse_numbers(void) {
   double number = 0.0;
   int whole_number = 0;
-  long double long_number = 0.0L;
   int status = json_node_to_double(NULL, &number);
   print_refusal("json_node_to_double() without a node", status);
-  status = json_node_to_long_double(NULL, &long_number);
-  print_refusal("json_node_to_long_double() without a node", status);
   struct json *node = json_string("one");
   status = json_node_to_double(node, &number);
   print_refusal("json_node_to_double() of a text", status);
   status = json_node_to_int(node, &whole_number);
   print_refusal("json_node_to_int() of a text", status);
-  status = json_node_to_long_double(node, &long_number);
-  print_refusal("json_node_to_long_double() of a text", status);
+  status = json_node_to_bool(node, &whole_number);
+  print_refusal("json_node_to_bool() of a text", status);
   json_destroy(node);
   node = json_number(1e10);
   status = json_node_to_int(node, &whole_number);
   print_refusal("json_node_to_int() of a number that is too large", status);
-  status = json_node_to_long_double(node, &long_number);
-  print_refusal("json_node_to_long_double() of a number", status);
+  const char *characters = json_node_to_text(node);
+  print_refusal("json_node_to_text() of a number", characters == NULL);
   json_destroy(node);
-  const double no_number = json_value_to_double(NULL);
-  const int is_no_number = (isnan(no_number) != 0);
-  print_refusal("json_value_to_double() without a value", is_no_number);
-  long_number = json_number_string_value_to_long_double(NULL);
-  print_refusal("json_number_string_value_to_long_double() without a value", long_number == 0.0L);
   char text[1] = "";
   status = json_error_text(NULL, text, sizeof(text));
   print_refusal("json_error_text() without an error", status);
 }
 
 /**
- * Builds one tree of each kind, as far as there is memory.
+ * Build a tree with a node of each type, as far as there is memory.
  *
  * @return int
- *   0 when all were built, otherwise 1.
+ *   0 when all were built; otherwise 1.
  */
 static int build_trees(void) {
-  struct json *items[] = {
-    json_string("a"),
-    json_number(1),
-    json_bool(1),
-    json_number_string(1),
-    json_object("a", NULL),
-    json_object_string("a", "b"),
-    json_object_number("a", 1),
-    json_object_number_string("a", 1),
-    json_decode(MIXED_TEXT)
-  };
-  const int item_count = (int)(sizeof(items) / sizeof(items[0]));
+  struct json *object = json_object();
+  struct json *text = json_string("a");
+  int refused_count = json_object_add(object, "text", text);
+  struct json *number = json_number(1);
+  refused_count += json_object_add(object, "number", number);
+  struct json *truth = json_bool(1);
+  refused_count += json_object_add(object, "truth", truth);
   struct json *array = json_array();
-  const int status = json_push_multiple(array, items, item_count);
-  if (status != 0) {
-    json_destroy_multiple(items, item_count);
-  }
-  json_destroy(array);
-  return status;
+  struct json *nothing = json_null();
+  refused_count += json_array_add(array, nothing);
+  refused_count += json_object_add(object, "array", array);
+  struct json *decoded = json_decode(MIXED_TEXT);
+  refused_count += json_object_add(object, "decoded", decoded);
+  json_destroy(object);
+  return (refused_count == 0) ? 0 : 1;
 }
 
 /**
- * Builds trees and searches in one, and lets each allocation fail once.
+ * Build trees, and let each allocation fail once.
  *
  * @param struct allocator_counter *counter
  *   The counter behind the allocator.
@@ -254,20 +231,14 @@ static int build_trees(void) {
 static void refuse_trees_without_memory(struct allocator_counter *counter) {
   size_t refused_count = 0;
   int status = 1;
-  while (status != 0) {
+  // A library that always refuses must not keep this program from its end.
+  while (status != 0 && refused_count < GREATEST_CALL_COUNT) {
     allocator_counter_fail_once(counter, refused_count + 1);
     status = build_trees();
     allocator_counter_fail_none(counter);
     refused_count += (size_t)status;
   }
   fprintf(stderr, "Building trees was refused at each of %zu allocations.\n", refused_count);
-  // Searching for an index in an object needs memory too.
-  struct json *member = json_object_number("0", 1);
-  allocator_counter_fail_once(counter, 1);
-  const struct json *found = json_find_node_by_index(member, 0);
-  allocator_counter_fail_none(counter);
-  print_refusal("json_find_node_by_index() without memory", found == NULL);
-  json_destroy(member);
 }
 
 /**
@@ -310,9 +281,11 @@ static void refuse_encoding_without_memory(struct allocator_counter *counter) {
   for (size_t length = GREATEST_FIRST_LENGTH; length > 0; length--) {
     string[length] = '\0';
     memset(string, 'a', length);
-    struct json *items[] = {json_string(string), json_decode(MIXED_TEXT)};
     struct json *array = json_array();
-    (void)json_push_multiple(array, items, 2);
+    struct json *text = json_string(string);
+    (void)json_array_add(array, text); // Here is memory enough, and so it is in the next one.
+    struct json *decoded = json_decode(MIXED_TEXT);
+    (void)json_array_add(array, decoded);
     refused_count += refuse_texts_without_memory(counter, array);
     json_destroy(array);
   }

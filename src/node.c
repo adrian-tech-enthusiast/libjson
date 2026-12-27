@@ -1,118 +1,247 @@
 /**
  * @file node.c
- * @brief Create and free the nodes of a tree.
+ * @brief Create nodes, put them into each other, and free them.
  */
 
+#include <math.h>
 #include <allocator.h>
+#include <strutils.h>
 #include "node.h"
 
-/** {@inheritdoc} */
-int json_is_container(const struct json *node) {
-  return node->type == JSON_ARRAY || node->type == JSON_OBJECT;
-}
-
-/** {@inheritdoc} */
-struct json *json_create(enum json_type type, void *value) {
-  struct json *node = allocator_allocate(1, sizeof(*node));
-  if (node == NULL) {
-    return NULL;
-  }
-
-  node->next = NULL;
-  node->prev = NULL;
-  node->type = type;
-  node->key = NULL;
-  node->value = value;
-  node->last_child = NULL;
-  return node;
-}
-
-/** {@inheritdoc} */
-struct json *json_create_with_value(enum json_type type, void *value) {
-  if (value == NULL) {
-    return NULL;
-  }
-
-  struct json *node = json_create(type, value);
-  if (node == NULL) {
-    allocator_free(value);
-  }
-  return node;
-}
-
-/** {@inheritdoc} */
-struct json *json_create_around(enum json_type type, struct json *content) {
-  if (content == NULL) {
-    return NULL;
-  }
-
-  struct json *node = json_create(type, content);
-  if (node == NULL) {
-    json_destroy(content);
-  }
-  return node;
-}
-
 /**
- * Move the children of a node into the chain of its siblings, right behind it.
+ * Create a node without a value.
  *
- * It walks along the children to find the last one. So json_destroy() visits each node
- * twice at most, however deep the tree is.
+ * @param enum json_type type
+ *   The type.
  *
- * @param struct json *container
- *   The array or the object. It has no children afterwards.
+ * @return struct json*
+ *   The node: an empty string, 0, false, null, or a container without children. NULL when
+ *   the memory is missing.
  */
-static void move_children_behind(struct json *container) {
-  struct json *first_child = container->value;
-  if (first_child == NULL) {
-    return;
+static struct json *create_node(enum json_type type) {
+  struct json *node = allocator_allocate_zeroed(1, sizeof(*node));
+  if (node != NULL) {
+    node->type = type;
+  }
+  return node;
+}
+
+/** {@inheritdoc} */
+struct json *json_create_string(char *text) {
+  if (text == NULL) {
+    return NULL;
   }
 
-  struct json *last_child = first_child;
-  while (last_child->next != NULL) {
-    last_child = last_child->next;
+  struct json *node = create_node(JSON_STRING);
+  if (node == NULL) {
+    allocator_free(text);
+    return NULL;
   }
-  last_child->next = container->next;
-  container->next = first_child;
-  container->value = NULL;
+  node->text = text;
+  return node;
+}
+
+/** {@inheritdoc} */
+struct json *json_string(const char *text) {
+  char *copy = st_copy_string(text);
+  return json_create_string(copy);
+}
+
+/** {@inheritdoc} */
+struct json *json_number(double number) {
+  if (!isfinite(number)) {
+    return NULL;
+  }
+
+  struct json *node = create_node(JSON_NUMBER);
+  if (node != NULL) {
+    node->number = number;
+  }
+  return node;
+}
+
+/** {@inheritdoc} */
+struct json *json_bool(int value) {
+  struct json *node = create_node(JSON_BOOLEAN);
+  if (node != NULL) {
+    node->is_true = value != 0;
+  }
+  return node;
+}
+
+/** {@inheritdoc} */
+struct json *json_null(void) {
+  return create_node(JSON_NULL);
+}
+
+/** {@inheritdoc} */
+struct json *json_array(void) {
+  return create_node(JSON_ARRAY);
+}
+
+/** {@inheritdoc} */
+struct json *json_object(void) {
+  return create_node(JSON_OBJECT);
+}
+
+/** {@inheritdoc} */
+void json_append_child(struct json *container, struct json *child) {
+  struct json *last_child = container->last_child;
+  if (last_child == NULL) {
+    container->first_child = child;
+  } else {
+    last_child->next = child;
+  }
+  child->previous = last_child;
+  child->container = container;
+  container->last_child = child;
 }
 
 /**
- * Free the value of a node. Children aren't freed yet: they move behind the node.
+ * Tell whether a node is a container, or has it somewhere inside.
+ *
+ * @param const struct json *node
+ *   The node.
+ * @param const struct json *container
+ *   The container, or NULL.
+ *
+ * @return int
+ *   1 when it is or has; otherwise 0.
+ */
+static int is_or_holds(const struct json *node, const struct json *container) {
+  // Only a node with children can hold another one. So nobody walks up for a new node.
+  if (node->first_child == NULL) {
+    return node == container;
+  }
+
+  const struct json *current = container;
+  while (current != NULL && current != node) {
+    current = current->container;
+  }
+  return current == node;
+}
+
+/**
+ * Tell whether a node can't become a child, because it is part of a tree already.
+ *
+ * @param const struct json *child
+ *   The node.
+ * @param const struct json *container
+ *   The array or the object that it should go into, or NULL.
+ *
+ * @return int
+ *   1 when it is in a container, or when this container is in its own tree; otherwise 0.
+ */
+static int is_part_of_tree(const struct json *child, const struct json *container) {
+  return child->container != NULL || is_or_holds(child, container);
+}
+
+/** {@inheritdoc} */
+int json_array_add(struct json *array, struct json *child) {
+  if (child == NULL || is_part_of_tree(child, array)) {
+    return 1;
+  }
+  if (json_type(array) != JSON_ARRAY) {
+    json_destroy(child);
+    return 1;
+  }
+
+  json_append_child(array, child);
+  return 0;
+}
+
+/** {@inheritdoc} */
+int json_object_add(struct json *object, const char *key, struct json *child) {
+  if (child == NULL || is_part_of_tree(child, object)) {
+    return 1;
+  }
+  char *key_copy = NULL;
+  if (json_type(object) == JSON_OBJECT) {
+    key_copy = st_copy_string(key);
+  }
+  if (key_copy == NULL) {
+    json_destroy(child);
+    return 1;
+  }
+
+  child->key = key_copy;
+  json_append_child(object, child);
+  return 0;
+}
+
+/**
+ * Close the gap that a node leaves in its container.
+ *
+ * @param const struct json *node
+ *   The node, which is in a container.
+ */
+static void close_gap(const struct json *node) {
+  if (node->previous == NULL) {
+    node->container->first_child = node->next;
+  } else {
+    node->previous->next = node->next;
+  }
+  if (node->next == NULL) {
+    node->container->last_child = node->previous;
+  } else {
+    node->next->previous = node->previous;
+  }
+}
+
+/** {@inheritdoc} */
+struct json *json_detach(struct json *node) {
+  if (node == NULL || node->container == NULL) {
+    return node;
+  }
+
+  close_gap(node);
+  node->container = NULL;
+  node->previous = NULL;
+  node->next = NULL;
+  allocator_free(node->key);
+  node->key = NULL;
+  return node;
+}
+
+/**
+ * Take all children away from a node.
+ *
+ * @param struct json *node
+ *   The node. It has no children afterwards, but they still know it.
+ *
+ * @return struct json*
+ *   The first child, which leads to the others; NULL when there is none.
+ */
+static struct json *take_children(struct json *node) {
+  struct json *first_child = node->first_child;
+  node->first_child = NULL;
+  return first_child;
+}
+
+/**
+ * Free one node, and nothing that is in it or beside it.
  *
  * @param struct json *node
  *   The node.
  */
-static void release_value(struct json *node) {
-  if (json_is_container(node)) {
-    move_children_behind(node);
-  } else {
-    allocator_free(node->value);
-  }
+static void free_node(struct json *node) {
+  allocator_free(node->text);
+  allocator_free(node->key);
+  allocator_free(node);
 }
 
 /** {@inheritdoc} */
-void json_destroy(struct json *object) {
-  // One loop frees all nodes. A call for each sibling or for each level would take a stack
-  // frame each, and a long or a deep tree would use up the stack.
-  struct json *current = object;
+void json_destroy(struct json *node) {
+  // One loop frees all nodes. A call for each level would take a stack frame each, and a
+  // deep tree would use up the stack.
+  struct json *current = json_detach(node);
   while (current != NULL) {
-    release_value(current);
-    struct json *next_node = current->next;
-    allocator_free(current->key);
-    allocator_free(current);
-    current = next_node;
-  }
-}
-
-/** {@inheritdoc} */
-void json_destroy_multiple(struct json **items, int size) {
-  if (items == NULL) {
-    return;
-  }
-
-  for (int i = 0; i < size; i++) {
-    json_destroy(items[i]);
-    items[i] = NULL;
+    struct json *following = take_children(current);
+    if (following == NULL) {
+      // Behind the last child comes the container, which has no children any more.
+      following = (current->next != NULL) ? current->next : current->container;
+      free_node(current);
+    }
+    current = following;
   }
 }

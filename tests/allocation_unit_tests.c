@@ -139,61 +139,19 @@ static struct json *build_bool(void) {
 }
 
 /**
- * Creates a member with a value that is made before it.
+ * Create an object with one member.
  *
  * @return struct json*
- *   The node, or NULL.
+ *   The object, or NULL.
  */
 static struct json *build_member(void) {
-  struct json *value = json_null();
-  if (value == NULL) {
+  struct json *object = json_object();
+  struct json *value = json_string("text");
+  if (json_object_add(object, "key", value) != 0) {
+    json_destroy(object);
     return NULL;
   }
-  struct json *member = json_object("key", value);
-  if (member == NULL) {
-    json_destroy(value);
-  }
-  return member;
-}
-
-/**
- * Creates a member with a string.
- *
- * @return struct json*
- *   The node, or NULL.
- */
-static struct json *build_member_string(void) {
-  return json_object_string("key", "text");
-}
-
-/**
- * Creates a member with a number.
- *
- * @return struct json*
- *   The node, or NULL.
- */
-static struct json *build_member_number(void) {
-  return json_object_number("key", 1.5);
-}
-
-/**
- * Creates a string that holds a number.
- *
- * @return struct json*
- *   The node, or NULL.
- */
-static struct json *build_number_string(void) {
-  return json_number_string(1.5);
-}
-
-/**
- * Creates a member with a string that holds a number.
- *
- * @return struct json*
- *   The node, or NULL.
- */
-static struct json *build_member_number_string(void) {
-  return json_object_number_string("key", 1.5);
+  return object;
 }
 
 /**
@@ -207,17 +165,15 @@ static struct json *build_decoded(void) {
 }
 
 /**
- * Pushes two members and a value into an array with one call.
+ * Create an array with one element.
  *
  * @return struct json*
  *   The array, or NULL.
  */
-static struct json *build_pushed_array(void) {
+static struct json *build_element(void) {
   struct json *array = json_array();
-  struct json *items[] = {json_object_number("x", 1), json_bool(0), json_object_number("y", 2)};
-  if (json_push_multiple(array, items, 3) != 0) {
-    // All items still belong to this function.
-    json_destroy_multiple(items, 3);
+  struct json *value = json_string("text");
+  if (json_array_add(array, value) != 0) {
     json_destroy(array);
     return NULL;
   }
@@ -294,31 +250,10 @@ static enum job_result encode_long_string(struct json *tree) {
     return JOB_REFUSED;
   }
   // The escapes stand between two quotes, and give the same string again.
-  const int difference = strcmp(decoded->value, string);
+  const char *characters = json_node_to_text(decoded);
+  const int difference = strcmp(characters, string);
   json_destroy(decoded);
   return (difference == 0 && length == LONG_STRING_LENGTH * ESCAPE_LENGTH + 2) ? JOB_DONE : JOB_WRONG;
-}
-
-/**
- * Searches for an index in a node that is no array, which needs a text of the
- * index.
- *
- * @param struct json *tree
- *   Any tree. It is left alone.
- *
- * @return enum job_result
- *   How the job ended.
- */
-static enum job_result find_index_in_object(struct json *tree) {
-  (void)tree;
-  struct json *member = json_object_number("0", 7);
-  if (member == NULL) {
-    return JOB_REFUSED;
-  }
-  const struct json *found = json_find_node_by_index(member, 0);
-  const int is_found = (found != NULL);
-  json_destroy(member);
-  return (is_found == 1) ? JOB_DONE : JOB_REFUSED;
 }
 
 /**
@@ -499,18 +434,14 @@ static int check_using(const struct using_job *job, struct json *tree, struct al
 static int check_buildings(struct allocator_counter *counter) {
   const struct building_job jobs[] = {
     {"json_string()", build_string, "\"text\"", 2},
-    {"json_number()", build_number, "1.5", 2},
-    {"json_bool()", build_bool, "true", 2},
+    {"json_number()", build_number, "1.5", 1},
+    {"json_bool()", build_bool, "true", 1},
     {"json_null()", json_null, "null", 1},
     {"json_array()", json_array, "[]", 1},
-    {"json_empty_object()", json_empty_object, "{}", 1},
-    {"json_object()", build_member, "{\"key\":null}", 3},
-    {"json_object_string()", build_member_string, "{\"key\":\"text\"}", 4},
-    {"json_object_number()", build_member_number, "{\"key\":1.5}", 4},
-    {"json_number_string()", build_number_string, "\"1.5000000000000\"", 2},
-    {"json_object_number_string()", build_member_number_string, "{\"key\":\"1.5000000000000\"}", 5},
-    {"json_decode()", build_decoded, MIXED_TEXT, 22},
-    {"json_push_multiple() with members into an array", build_pushed_array, "[{\"x\":1},false,{\"y\":2}]", 13}
+    {"json_object()", json_object, "{}", 1},
+    {"json_object_add()", build_member, "{\"key\":\"text\"}", 4},
+    {"json_array_add()", build_element, "[\"text\"]", 3},
+    {"json_decode()", build_decoded, MIXED_TEXT, 15}
   };
   int failures = 0;
   for (size_t i = 0; i < sizeof(jobs) / sizeof(jobs[0]); i++) {
@@ -534,7 +465,7 @@ static int check_comma_language(struct allocator_counter *counter) {
     printf("[Skipped] This machine doesn't have the language es_ES.utf8.\n");
     return 0;
   }
-  const struct using_job job = {"json_decode_with_error() of 1.5 in Spanish", decode_number_with_reason, 6};
+  const struct using_job job = {"json_decode_with_error() of 1.5 in Spanish", decode_number_with_reason, 3};
   const int failures = check_using(&job, NULL, counter);
   // Every program starts in this language, and the tests after this one need it.
   (void)setlocale(LC_ALL, "C");
@@ -554,11 +485,10 @@ static int check_usings(struct allocator_counter *counter) {
   // The file of json_save() is the one that json_open_with_error() reads.
   const struct using_job jobs[] = {
     {"json_encode()", encode_tree, 2},
-    {"json_encode() of a long string", encode_long_string, 14},
+    {"json_encode() of a long string", encode_long_string, 12},
     {"json_save()", save_tree, 2},
-    {"json_decode_with_error()", decode_with_reason, 22},
-    {"json_open_with_error()", open_with_reason, 23},
-    {"json_find_node_by_index() in an object", find_index_in_object, 5}
+    {"json_decode_with_error()", decode_with_reason, 15},
+    {"json_open_with_error()", open_with_reason, 16}
   };
   struct json *tree = json_decode(MIXED_TEXT);
   if (tree == NULL) {
@@ -588,9 +518,11 @@ static struct json *build_shifted_tree(size_t length) {
   char string[GREATEST_FIRST_LENGTH + 1];
   memset(string, 'a', length);
   string[length] = '\0';
-  struct json *items[] = {json_string(string), json_decode(MIXED_TEXT)};
   struct json *array = json_array();
-  (void)json_push_multiple(array, items, 2);
+  struct json *text = json_string(string);
+  (void)json_array_add(array, text); // Here is memory enough, and so it is in the next one.
+  struct json *decoded = json_decode(MIXED_TEXT);
+  (void)json_array_add(array, decoded);
   return array;
 }
 

@@ -1,18 +1,12 @@
 /**
  * @file decoder.h
- * @brief Make the tree of a JSON text.
+ * @brief A JSON text that is being read, and what makes a tree of it.
  */
 
 #ifndef DECODER_H
 #define DECODER_H
 
-#include <strutils.h>
 #include "../include/json.h"
-
-/**
- * The reason when a text goes on with something that is no value, or ends.
- */
-#define JSON_MISSING_VALUE "a value is expected here"
 
 /**
  * A JSON text that is being decoded.
@@ -20,12 +14,11 @@
 struct json_decoder {
 
   /**
-   * The text with the position in it. After a refusal, the position is where the
-   * reason is.
+   * The next character of the text. After a refusal, the place that the reason belongs to.
    *
-   * @var struct string_tokenizer *tokenizer.
+   * @var const char *position.
    */
-  struct string_tokenizer *tokenizer;
+  const char *position;
 
   /**
    * Why the text was refused, or NULL when it wasn't. A decoding that fails

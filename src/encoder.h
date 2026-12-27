@@ -10,20 +10,18 @@
 #include "../include/json.h"
 
 /**
- * Append the text of a node, with everything in it, to the text of a tokenizer.
+ * Append the text of a node, with everything in it.
  *
- * @param struct json *json_object
- *   The node to encode.
- * @param struct string_tokenizer *tokenizer
- *   The tokenizer whose text grows.
+ * @param struct st_buffer *buffer
+ *   The buffer. It remembers when the memory is missing.
+ * @param const struct json *node
+ *   The node.
  * @param size_t level
- *   The number of arrays and objects around the value: 0 for the text's own one.
+ *   The number of arrays and objects around the node: 0 for the text's own one.
  *
  * @return int
- *   0 on success; otherwise 1, with the reason in errno: EINVAL when the value
- *   can't be written as JSON or lies deeper than JSON_MAX_DEPTH allows, ENOMEM
- *   when the memory is missing.
+ *   0 on success. 1 when something lies deeper than JSON_MAX_DEPTH allows.
  */
-int json_encode_value(struct json *json_object, struct string_tokenizer *tokenizer, size_t level);
+int json_encode_node(struct st_buffer *buffer, const struct json *node, size_t level);
 
 #endif // ENCODER_H

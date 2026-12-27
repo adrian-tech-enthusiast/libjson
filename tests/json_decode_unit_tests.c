@@ -150,10 +150,7 @@ static int check_documents_are_refused(const char *const *documents, const size_
  *   The number of failed checks.
  */
 static int check_string_node(const struct json *node, const char *place, const char *expected_value) {
-  const char *value = NULL;
-  if (node != NULL && node->type == JSON_STRING) {
-    value = (const char *)node->value;
-  }
+  const char *value = json_node_to_text(node);
   const int is_right = is_expected_text(value, expected_value);
   char name[NAME_SIZE];
   snprintf(name, sizeof(name), "%s is the string '%s' ('%s')", place, expected_value, (value != NULL) ? value : "NULL");
@@ -176,15 +173,15 @@ static int check_string_node(const struct json *node, const char *place, const c
 static int check_number_node(const struct json *node, const char *place, const double expected_value) {
   char name[NAME_SIZE];
   snprintf(name, sizeof(name), "json_decode(): the number of %s", place);
-  if (node == NULL || node->type != JSON_NUMBER || node->value == NULL) {
+  double value = 0.0;
+  if (json_node_to_double(node, &value) != 0) {
     return unit_test_report(name, 0, "there is one");
   }
-  return unit_test_value(name, *(const double *)node->value, expected_value, 0.0);
+  return unit_test_value(name, value, expected_value, 0.0);
 }
 
 /**
- * Checks a node that has to be a boolean. Its value is one int: 1 for true, 0 for
- * false.
+ * Check a node that has to be true or false.
  *
  * @param const struct json *node
  *   The node, or NULL.
@@ -197,10 +194,9 @@ static int check_number_node(const struct json *node, const char *place, const d
  *   The number of failed checks.
  */
 static int check_boolean_node(const struct json *node, const char *place, const int expected_value) {
-  int is_right = 0;
-  if (node != NULL && node->type == JSON_BOOLEAN && node->value != NULL) {
-    is_right = (*(const int *)node->value == expected_value);
-  }
+  int value = -1;
+  int status = json_node_to_bool(node, &value);
+  int is_right = (status == 0 && value == expected_value);
   char name[NAME_SIZE];
   snprintf(name, sizeof(name), "%s is the boolean %d", place, expected_value);
   return unit_test_report("json_decode()", is_right, name);
@@ -276,7 +272,7 @@ static int check_decoded_documents_hold_booleans_and_nulls(void) {
   struct json *null_false_array = json_decode("[null,false]");
   const struct json *null_element = json_find_node_by_index(null_false_array, 0);
   const struct json *false_element = json_find_node_by_index(null_false_array, 1);
-  const int is_null = (null_element != NULL && null_element->type == JSON_NULL);
+  int is_null = (json_type(null_element) == JSON_NULL);
   failures += unit_test_report("json_decode()", is_null, "the first element of [null,false] is null");
   failures += check_boolean_node(false_element, "the second element of [null,false]", 0);
   json_destroy(null_false_array);
@@ -465,6 +461,7 @@ static int check_malformed_documents_decode_to_null(void) {
     "{a\":1}",
     // An object with no colon after the key, and with a comma in its place.
     "{\"a\" 1}",
+    "{\"a\"=1}",
     "{\"a\",1}",
     // Words that begin like true and false.
     "t",

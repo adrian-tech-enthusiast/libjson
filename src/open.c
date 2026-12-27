@@ -17,7 +17,7 @@
 /**
  * Read a file, or say why it can't be read.
  *
- * @param const char *filepath
+ * @param const char *path
  *   The path of the file.
  * @param size_t *length_out
  *   Receives the number of its bytes, on success only.
@@ -28,8 +28,8 @@
  *   The contents, which the caller frees with allocator_free(). NULL when the file can't
  *   be read.
  */
-static char *read_contents(const char *filepath, size_t *length_out, struct json_error *error) {
-  char *contents = file_read(filepath, length_out);
+static char *read_contents(const char *path, size_t *length_out, struct json_error *error) {
+  char *contents = file_read(path, length_out);
   if (contents == NULL) {
     // libfile left the reason in errno.
     char reason[JSON_REASON_SIZE];
@@ -86,14 +86,14 @@ static struct json *decode_with_zero_byte(char *text, char *zero_byte, struct js
 }
 
 /** {@inheritdoc} */
-struct json *json_open(const char *filepath) {
-  return json_open_with_error(filepath, NULL);
+struct json *json_open(const char *path) {
+  return json_open_with_error(path, NULL);
 }
 
 /** {@inheritdoc} */
-struct json *json_open_with_error(const char *filepath, struct json_error *error) {
+struct json *json_open_with_error(const char *path, struct json_error *error) {
   size_t length = 0;
-  char *text = read_contents(filepath, &length, error);
+  char *text = read_contents(path, &length, error);
   if (text == NULL) {
     return NULL;
   }

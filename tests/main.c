@@ -4,24 +4,20 @@
 #include <allocator_counter.h>
 #include <test.h>
 #include "allocation_unit_tests.h"
-#include "json_array_member_unit_tests.h"
-#include "json_builder_unit_tests.h"
-#include "json_count_unit_tests.h"
+#include "json_add_unit_tests.h"
+#include "json_create_unit_tests.h"
 #include "json_decode_unit_tests.h"
 #include "json_destroy_unit_tests.h"
 #include "json_encode_unit_tests.h"
 #include "json_error_unit_tests.h"
-#include "json_iterator_unit_tests.h"
+#include "json_find_unit_tests.h"
 #include "json_language_unit_tests.h"
 #include "json_limits_unit_tests.h"
-#include "json_missing_unit_tests.h"
-#include "json_node_number_unit_tests.h"
+#include "json_node_unit_tests.h"
 #include "json_open_unit_tests.h"
-#include "json_push_unit_tests.h"
 #include "json_round_trip_unit_tests.h"
 #include "json_save_unit_tests.h"
 #include "json_string_unit_tests.h"
-#include "json_value_unit_tests.h"
 
 /**
  * A group of tests.
@@ -52,17 +48,13 @@ static const struct test_group test_groups[] = {
   {"json_encode()", run_json_encode_unit_tests},
   {"strings and their escapes", run_json_string_unit_tests},
   {"stray bytes and depth", run_json_limits_unit_tests},
-  {"json_find_node()", run_json_iterator_unit_tests},
   {"json_save()", run_json_save_unit_tests},
-  {"json_destroy()", run_json_destroy_unit_tests},
-  {"json builders", run_json_builder_unit_tests},
-  {"json_push()", run_json_push_unit_tests},
-  {"members in arrays", run_json_array_member_unit_tests},
-  {"json_count()", run_json_count_unit_tests},
-  {"the numbers of nodes", run_json_node_number_unit_tests},
+  {"new nodes", run_json_create_unit_tests},
+  {"adding children", run_json_add_unit_tests},
+  {"json_detach() and json_destroy()", run_json_destroy_unit_tests},
+  {"finding nodes", run_json_find_unit_tests},
+  {"looking at nodes", run_json_node_unit_tests},
   {"numbers in every language", run_json_language_unit_tests},
-  {"calls with something missing", run_json_missing_unit_tests},
-  {"json value conversions", run_json_value_unit_tests},
   {"json round trips", run_json_round_trip_unit_tests}
 };
 

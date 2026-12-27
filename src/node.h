@@ -1,6 +1,6 @@
 /**
  * @file node.h
- * @brief What the files of the library share about the nodes of a tree.
+ * @brief What a node of the tree holds, and what the files of the library do with it.
  */
 
 #ifndef NODE_H
@@ -9,42 +9,104 @@
 #include "../include/json.h"
 
 /**
- * Tell whether a node holds other nodes: an array, an object, or a member of an object.
+ * One value of a tree.
  *
- * @param const struct json *node
- *   The node.
- *
- * @return int
- *   1 when it does; otherwise 0.
+ * What doesn't belong to its type is 0 or NULL.
  */
-int json_is_container(const struct json *node);
+struct json {
+
+  /**
+   * What the node is, never JSON_NONE.
+   *
+   * @var enum json_type type.
+   */
+  enum json_type type;
+
+  /**
+   * The value of a JSON_BOOLEAN: 1 for true, and 0 for false.
+   *
+   * @var int is_true.
+   */
+  int is_true;
+
+  /**
+   * The value of a JSON_NUMBER, which is finite.
+   *
+   * @var double number.
+   */
+  double number;
+
+  /**
+   * The characters of a JSON_STRING, in a block of their own.
+   *
+   * @var char *text.
+   */
+  char *text;
+
+  /**
+   * The name of the member, in a block of its own. NULL when the node isn't directly in an
+   * object.
+   *
+   * @var char *key.
+   */
+  char *key;
+
+  /**
+   * The array or the object that the node is in. NULL for the root of a tree.
+   *
+   * @var struct json *container.
+   */
+  struct json *container;
+
+  /**
+   * The node before this one in the same container, or NULL.
+   *
+   * @var struct json *previous.
+   */
+  struct json *previous;
+
+  /**
+   * The node behind this one in the same container, or NULL.
+   *
+   * @var struct json *next.
+   */
+  struct json *next;
+
+  /**
+   * The first child of an array or an object, or NULL.
+   *
+   * @var struct json *first_child.
+   */
+  struct json *first_child;
+
+  /**
+   * The last child of an array or an object, or NULL.
+   *
+   * @var struct json *last_child.
+   */
+  struct json *last_child;
+};
 
 /**
- * Create a node for a string, a number or a boolean, or free its value.
+ * Create a string from characters that were made for it, or free them.
  *
- * @param enum json_type type
- *   The type of the node.
- * @param void *value
- *   The value, one block of liballocator. NULL when the memory for it was missing.
+ * @param char *text
+ *   The characters, one block of liballocator. NULL when they couldn't be made.
  *
  * @return struct json*
- *   The node, which owns the value. NULL when the memory is missing, and the value is
- *   freed then.
+ *   The node, which owns the characters. NULL when the memory is missing, and they are freed
+ *   then.
  */
-struct json *json_create_with_value(enum json_type type, void *value);
+struct json *json_create_string(char *text);
 
 /**
- * Create an array, an object or a member around other nodes, or free them.
+ * Link a node to the end of a container. Nobody asks whether that is allowed.
  *
- * @param enum json_type type
- *   The type of the node.
- * @param struct json *content
- *   The first of the nodes that go into it. NULL when they couldn't be made.
- *
- * @return struct json*
- *   The node, which owns the content. NULL when the memory is missing, and the content is
- *   freed then.
+ * @param struct json *container
+ *   The array or the object.
+ * @param struct json *child
+ *   The node, the root of its own tree. In an object it has its key already.
  */
-struct json *json_create_around(enum json_type type, struct json *content);
+void json_append_child(struct json *container, struct json *child);
 
 #endif // NODE_H

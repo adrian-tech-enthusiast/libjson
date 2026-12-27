@@ -1,298 +1,211 @@
-#include <stdio.h>
+/**
+ * @file json_destroy_unit_tests.c
+ * @brief The tests of json_detach() and json_destroy().
+ *
+ * What isn't freed shows itself as a block that is left after the group, in main.c.
+ */
+
+#include <stddef.h>
 #include <stdlib.h>
-#include <string.h>
 #include <allocator.h>
 #include <test.h>
-#include "../include/json.h"
 #include "json_destroy_unit_tests.h"
+#include "tree_checks.h"
 
 /**
- * Room for the name of a check: its text and two numbers.
+ * The number of children in the long array, and of levels in the deep tree. Looking for a
+ * child from the start of its array would take five thousand million steps.
  */
-#define NAME_SIZE 128
+#define LARGE_COUNT 100000
 
 /**
- * The number of nodes in the long sibling chain the destroy check builds.
- * The value comes from issue #34's reproduction: a one-million-element
- * array decoded fine and overflowed the stack when it was destroyed.
+ * Which child leaves its array, and what stays there.
  */
-static const size_t long_chain_length = 1000000;
+struct detach_case {
+
+  /**
+   * The place of the child in [1,2,3], from 0.
+   *
+   * @var size_t index.
+   */
+  size_t index;
+
+  /**
+   * The text of the child.
+   *
+   * @var const char *child_text.
+   */
+  const char *child_text;
+
+  /**
+   * The text of the array when one more child, 4, was added after that.
+   *
+   * @var const char *array_text.
+   */
+  const char *array_text;
+};
 
 /**
- * Check that the destroy functions accept NULL: destroying nothing must
- * return without doing anything.
- *
- * The check also covers the size boundary of json_destroy_multiple: a size
- * of 0 and a negative size over an all-NULL array must return without
- * touching the array.
+ * Check json_detach() for the first, the middle and the last child.
  *
  * @return int
- *   The number of failed checks.
+ *   The number of failures.
  */
-static int check_destroy_null(void) {
-  // Destroying a NULL object must be safe.
-  json_destroy(NULL);
-  // Destroying a NULL array must be safe too.
-  json_destroy_multiple(NULL, 0);
-  // The array of the zero and negative sizes: every slot is NULL, and the
-  // guard must return without touching it.
-  struct json *items[] = {NULL, NULL};
-  json_destroy_multiple(items, 0);
-  json_destroy_multiple(items, -1);
-  const int is_untouched = (items[0] == NULL && items[1] == NULL);
-  return unit_test_report("json_destroy_multiple()", is_untouched, "NULL and a size of 0 and below change nothing");
+static int check_detached_children(void) {
+  const struct detach_case cases[] = {{0, "1", "[2,3,4]"}, {1, "2", "[1,3,4]"}, {2, "3", "[1,2,4]"}};
+  int failure_count = 0;
+  for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
+    struct json *array = json_decode("[1,2,3]");
+    struct json *child = json_find_node_by_index(array, cases[i].index);
+    struct json *detached = json_detach(child);
+    const struct json *next = json_next(detached);
+    failure_count += unit_test_report("json_detach()", detached == child && next == NULL, "it gives the same node, alone");
+    struct json *number = json_number(4);
+    failure_count += json_array_add(array, number);
+    failure_count += check_tree_text("the array without its child", array, cases[i].array_text);
+    // The child outlives the array.
+    json_destroy(array);
+    failure_count += check_tree_text("the child", detached, cases[i].child_text);
+    json_destroy(detached);
+  }
+  return failure_count;
 }
 
 /**
- * Check that json_destroy frees a decoded nested document: an object
- * with a nested object, an array of numbers inside the object, and an
- * array nested in an array at the top level.
- *
- * The check passes when the document decodes, the nested node holds the
- * expected value, and json_destroy completes. The memory checks that run
- * the tests fail the run while any node of the document leaks.
+ * Check that a member loses its key when it leaves, and can go into another container.
  *
  * @return int
- *   The number of failed checks.
+ *   The number of failures.
  */
-static int check_destroy_decoded_nested_document(void) {
-  // The nested document: an object with a nested object, an array of
-  // numbers inside the object, and an array of arrays at the top level.
-  char json_string[] = "{\"user\":{\"name\":\"John\",\"age\":30,\"scores\":[1,2]},\"matrix\":[[1,2],[3,4]]}";
-
-  // Check one nested value, so the check fails if the document did not
-  // decode into the nested tree it must destroy. json_find_node returns
-  // the value node of the last key, so the node at 'user.name' is the
-  // string node itself.
-  struct json *document = json_decode(json_string);
-  struct json *name_node = json_find_node(document, "user.name", '.');
-  const char *name = NULL;
-  if (name_node != NULL && name_node->type == JSON_STRING) {
-    name = (const char *)name_node->value;
-  }
-  const int is_nested = (name != NULL && strcmp(name, "John") == 0);
-
-  // Destroy the document: every node of its subtree must be freed.
-  json_destroy(document);
-  return unit_test_report("json_destroy()", is_nested, "it frees a nested document from json_decode()");
-}
-
-/**
- * Build the "user" property of the built nested document: a key node
- * whose children are the "name", "age" and "scores" key nodes.
- *
- * The "scores" key node names an array of the two numbers 1 and 2. The
- * caller pushes the property into the document and owns it.
- *
- * @return struct json*
- *   The "user" key node, or NULL on failure.
- */
-static struct json *build_user_property(void) {
-  // Add the "user" property: a key node whose children are the "name",
-  // "age" and "scores" key nodes.
-  struct json *user = json_object("user", NULL);
-  if (user == NULL) {
-    return NULL;
-  }
-  struct json *name_member = json_object_string("name", "John");
-  int refused_count = json_push(user, name_member);
-  struct json *age_member = json_object_number("age", 30);
-  refused_count += json_push(user, age_member);
-  // The "scores" key node names an array of two numbers.
-  struct json *scores = json_object("scores", NULL);
-  struct json *scores_array = json_array();
-  struct json *number_1 = json_number(1);
-  refused_count += json_push(scores_array, number_1);
-  struct json *number_2 = json_number(2);
-  refused_count += json_push(scores_array, number_2);
-  refused_count += json_push(scores, scores_array);
-  refused_count += json_push(user, scores);
-  if (refused_count != 0) {
-    json_destroy(user);
-    return NULL;
-  }
-  // The "user" property is built.
-  return user;
-}
-
-/**
- * Build the "matrix" property of the built nested document: a key node
- * whose value is an array of two arrays of numbers, [[1, 2], [3, 4]], as
- * the encoder tests build their array of arrays.
- *
- * The caller pushes the property into the document and owns it.
- *
- * @return struct json*
- *   The "matrix" key node, or NULL on failure.
- */
-static struct json *build_matrix_property(void) {
-  // Add the "matrix" property: a key node whose value is an array of two
-  // arrays of numbers, as the encoder tests build their array of arrays.
-  struct json *matrix = json_object("matrix", NULL);
-  if (matrix == NULL) {
-    return NULL;
-  }
-  struct json *matrix_array = json_array();
-  struct json *first_row = json_array();
-  struct json *number_1 = json_number(1);
-  int refused_count = json_push(first_row, number_1);
-  struct json *number_2 = json_number(2);
-  refused_count += json_push(first_row, number_2);
-  refused_count += json_push(matrix_array, first_row);
-  struct json *second_row = json_array();
-  struct json *number_3 = json_number(3);
-  refused_count += json_push(second_row, number_3);
-  struct json *number_4 = json_number(4);
-  refused_count += json_push(second_row, number_4);
-  refused_count += json_push(matrix_array, second_row);
-  refused_count += json_push(matrix, matrix_array);
-  if (refused_count != 0) {
-    json_destroy(matrix);
-    return NULL;
-  }
-  // The "matrix" property is built.
-  return matrix;
-}
-
-/**
- * Check that json_destroy frees a builder-built nested document: an
- * object with an object and an array of arrays as properties.
- *
- * The check passes when the document encodes to the expected nested
- * text, which says the document holds the nested tree it must destroy,
- * and json_destroy completes. The memory checks that run the tests fail
- * the run while any node of the document leaks.
- *
- * @return int
- *   The number of failed checks.
- */
-static int check_destroy_built_nested_document(void) {
-  // Build the document:
-  // {
-  //   "user": {
-  //     "name": "John",
-  //     "age": 30,
-  //     "scores": [1, 2]
-  //   },
-  //   "matrix": [[1, 2], [3, 4]]
-  // }
-  // As the encoder tests build them, an object's children are key nodes,
-  // and a key node's value is the leaf or container node it names.
-  struct json *document = json_empty_object();
-  struct json *user = build_user_property();
-  int refused_count = json_push(document, user);
-  struct json *matrix = build_matrix_property();
-  refused_count += json_push(document, matrix);
-
-  // Check the document encodes to the expected nested text, so the check
-  // fails if the document is not the nested tree it must destroy.
-  char expected[] = "{\"user\":{\"name\":\"John\",\"age\":30,\"scores\":[1,2]},\"matrix\":[[1,2],[3,4]]}";
-  char *encoded = json_encode(document);
-  const int is_nested = (encoded != NULL && strcmp(encoded, expected) == 0);
-  allocator_free(encoded);
-
-  // Destroy the document: every node of its subtree must be freed.
-  json_destroy(document);
-  return unit_test_report("json_destroy()", refused_count == 0 && is_nested == 1, "it frees a nested document of the builders");
-}
-
-/**
- * Check that json_destroy_multiple frees an array of nested documents.
- *
- * The array holds two nested documents and a NULL slot. The check passes
- * when the call completes and clears the array; the memory checks that
- * run the tests fail the run while any node of a document leaks.
- *
- * @return int
- *   The number of failed checks.
- */
-static int check_destroy_multiple_nested_documents(void) {
-  // Build the first document: {"a":1}.
-  struct json *first = json_empty_object();
-  struct json *a_member = json_object_number("a", 1);
-  int refused_count = json_push(first, a_member);
-
-  // Build the second document: {"b":{"c":"text"}}, an object nested in
-  // an object.
-  struct json *second = json_empty_object();
-  struct json *b = json_object("b", NULL);
-  struct json *c_member = json_object_string("c", "text");
-  refused_count += json_push(b, c_member);
-  refused_count += json_push(second, b);
-
-  // Destroy the array of documents, with a NULL slot in the middle; the
-  // call must free both subtrees and clear the array.
-  struct json *items[] = {first, NULL, second};
-  json_destroy_multiple(items, 3);
-  const int is_clear = (items[0] == NULL && items[1] == NULL && items[2] == NULL);
-  return unit_test_report("json_destroy_multiple()", refused_count == 0 && is_clear == 1, "it frees two nested documents, and clears the array");
-}
-
-/**
- * Check that json_destroy frees a chain of one million sibling nodes:
- * the children of an array, the shape a decoded array of a million
- * numbers has.
- *
- * The chain is linked through the nodes' next and prev pointers directly,
- * because json_push walks the whole chain on every call, so a million
- * pushes are slow. The check passes when the chain holds the expected
- * number of nodes and json_destroy completes; destroying the chain must
- * not overflow the stack, and the memory checks that run the tests fail
- * the run while any node of the chain leaks.
- *
- * @return int
- *   The number of failed checks.
- */
-static int check_destroy_long_sibling_chain(void) {
-  // Build the array: its value is the chain of its elements, as a decoded
-  // array holds them.
+static int check_moved_member(void) {
+  struct json *object = json_decode("{\"a\":{\"x\":[1]},\"b\":2}");
+  struct json *member = json_find_node(object, "a", '.');
+  struct json *value = json_detach(member);
+  const char *key = json_key(value);
+  int failure_count = unit_test_report("json_detach()", key == NULL, "the key is gone");
+  failure_count += check_tree_text("the object without the member", object, "{\"b\":2}");
+  failure_count += json_object_add(object, "c", value);
+  failure_count += check_tree_text("the object with it under another name", object, "{\"b\":2,\"c\":{\"x\":[1]}}");
+  value = json_detach(value);
   struct json *array = json_array();
-  if (array == NULL) {
-    return unit_test_report("json_array()", 0, "there is no array for the chain");
-  }
-
-  // Link one million number nodes into the array's children through next
-  // and prev directly, the links json_push and the decoder set.
-  struct json *last_child = NULL;
-  for (size_t i = 0; i < long_chain_length; ++i) {
-    struct json *number = json_number((double)i);
-    if (number == NULL) {
-      json_destroy(array);
-      return unit_test_report("json_number()", 0, "there are no nodes for the chain");
-    }
-    if (last_child == NULL) {
-      // The first child becomes the array's value, the chain's head.
-      array->value = number;
-    } else {
-      last_child->next = number;
-      number->prev = last_child;
-    }
-    last_child = number;
-  }
-
-  // Count the nodes of the chain, so the check fails when the chain is not
-  // the length it must destroy.
-  size_t node_count = 0;
-  struct json *iterator = (struct json *)array->value;
-  while (iterator != NULL) {
-    node_count = node_count + 1;
-    iterator = iterator->next;
-  }
-
-  // Destroy the array: freeing the chain must walk the siblings without
-  // taking one stack frame per element, and every node must be freed.
+  failure_count += json_array_add(array, value);
+  failure_count += check_tree_text("an array with it", array, "[{\"x\":[1]}]");
+  failure_count += check_tree_text("the object after that", object, "{\"b\":2}");
   json_destroy(array);
-  char name[NAME_SIZE];
-  snprintf(name, sizeof(name), "it frees a chain of %zu numbers (%zu)", long_chain_length, node_count);
-  return unit_test_report("json_destroy()", node_count == long_chain_length, name);
+  json_destroy(object);
+  return failure_count;
+}
+
+/**
+ * Check json_detach() for the only child, for a root, and for no node.
+ *
+ * @return int
+ *   The number of failures.
+ */
+static int check_detached_rest(void) {
+  struct json *array = json_decode("[[1,2]]");
+  struct json *child = json_first_child(array);
+  child = json_detach(child);
+  int failure_count = check_tree_text("the array without its only child", array, "[]");
+  const struct json *same = json_detach(array);
+  failure_count += unit_test_report("json_detach()", same == array, "a root stays as it is");
+  failure_count += json_array_add(array, child);
+  failure_count += check_tree_text("the array with its child again", array, "[[1,2]]");
+  json_destroy(array);
+  const struct json *nothing = json_detach(NULL);
+  failure_count += unit_test_report("json_detach()", nothing == NULL, "NULL gives NULL");
+  return failure_count;
+}
+
+/**
+ * Check that json_destroy() takes a node out of its tree, wherever it is.
+ *
+ * @return int
+ *   The number of failures.
+ */
+static int check_destroyed_children(void) {
+  struct json *tree = json_decode("{\"a\":[1,[2,{\"b\":3}],4],\"c\":\"text\",\"d\":null}");
+  struct json *list = json_get_array(tree, "a");
+  struct json *inner = json_find_node_by_index(list, 1);
+  json_destroy(inner);
+  int failure_count = check_tree_text("without an inner array", tree, "{\"a\":[1,4],\"c\":\"text\",\"d\":null}");
+  struct json *member = json_find_node(tree, "d", '.');
+  json_destroy(member);
+  failure_count += check_tree_text("without the last member", tree, "{\"a\":[1,4],\"c\":\"text\"}");
+  json_destroy(list);
+  failure_count += check_tree_text("without the first member", tree, "{\"c\":\"text\"}");
+  member = json_find_node(tree, "c", '.');
+  json_destroy(member);
+  failure_count += check_tree_text("without any member", tree, "{}");
+  json_destroy(tree);
+  json_destroy(NULL);
+  return failure_count;
+}
+
+/**
+ * Check that the children of a long array can be freed one by one, from one end.
+ *
+ * @param int goes_forward
+ *   1 to begin with the first child; 0 to begin with the last one.
+ *
+ * @return int
+ *   The number of failures.
+ */
+static int check_long_array(int goes_forward) {
+  struct json **children = allocator_allocate(LARGE_COUNT, sizeof(*children));
+  if (children == NULL) {
+    return unit_test_report("allocator_allocate()", 0, "there is memory for the children");
+  }
+  struct json *array = json_array();
+  int failure_count = 0;
+  for (size_t i = 0; i < LARGE_COUNT; i++) {
+    children[i] = json_null();
+    failure_count += json_array_add(array, children[i]);
+  }
+
+  for (size_t i = 0; i < LARGE_COUNT; i++) {
+    json_destroy((goes_forward != 0) ? children[i] : children[LARGE_COUNT - 1 - i]);
+  }
+  failure_count += check_tree_text("a long array after all its children were freed", array, "[]");
+  json_destroy(array);
+  allocator_free(children);
+  return failure_count;
+}
+
+/**
+ * Check that a deep tree is freed, in one piece and in two.
+ *
+ * @return int
+ *   The number of failures.
+ */
+static int check_deep_trees(void) {
+  struct json *tree = build_nested_arrays(LARGE_COUNT);
+  int failure_count = unit_test_report("json_destroy()", tree != NULL, "it frees 100,000 levels");
+  json_destroy(tree);
+
+  tree = build_nested_arrays(LARGE_COUNT);
+  struct json *middle = tree;
+  for (int i = 0; i < LARGE_COUNT / 2; i++) {
+    middle = json_first_child(middle);
+  }
+  json_destroy(middle);
+  size_t level_count = 0;
+  for (const struct json *array = tree; array != NULL; array = json_first_child(array)) {
+    level_count++;
+  }
+  failure_count += unit_test_report("json_destroy()", level_count == LARGE_COUNT / 2, "it frees the inner half of 100,000 levels alone");
+  json_destroy(tree);
+  return failure_count;
 }
 
 /** {@inheritdoc} */
 int run_json_destroy_unit_tests(void) {
-  int failures = check_destroy_null();
-  failures += check_destroy_decoded_nested_document();
-  failures += check_destroy_built_nested_document();
-  failures += check_destroy_multiple_nested_documents();
-  failures += check_destroy_long_sibling_chain();
-  return (failures == 0) ? EXIT_SUCCESS : EXIT_FAILURE;
+  int failure_count = check_detached_children();
+  failure_count += check_moved_member();
+  failure_count += check_detached_rest();
+  failure_count += check_destroyed_children();
+  failure_count += check_long_array(1);
+  failure_count += check_long_array(0);
+  failure_count += check_deep_trees();
+  return (failure_count == 0) ? EXIT_SUCCESS : EXIT_FAILURE;
 }

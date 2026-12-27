@@ -437,24 +437,28 @@ static const char *find_string_end(const char *text) {
 }
 
 /** {@inheritdoc} */
-char *json_read_string(struct string_tokenizer *tokenizer, const char **reason_out) {
-  const char *start = &tokenizer->string[tokenizer->position + 1];
+char *json_read_string(struct json_decoder *decoder) {
+  const char *start = decoder->position + 1;
   const char *end = find_string_end(start);
   // A string that never closes is shown by its beginning, so the position stays.
   if (*end == '\0') {
-    *reason_out = "this string never closes";
+    decoder->reason = "this string never closes";
     return NULL;
   }
   if (*end != '"') {
-    *reason_out = "a control character in a string needs an escape";
-    tokenizer->position = (size_t)(end - tokenizer->string);
+    decoder->reason = "a control character in a string needs an escape";
+    decoder->position = end;
     return NULL;
   }
 
   struct string_reader reader = {.text = start, .end = end, .output = NULL, .reason = NULL};
   char *text = read_real_text(&reader);
-  *reason_out = reader.reason;
-  tokenizer->position = (size_t)(reader.text - tokenizer->string);
+  if (text == NULL) {
+    decoder->reason = reader.reason;
+    decoder->position = reader.text;
+    return NULL;
+  }
+  decoder->position = end + 1;
   return text;
 }
 
@@ -520,42 +524,32 @@ static size_t write_character(char *output, char character) {
 }
 
 /**
- * Append a part of a string to the text, and empty the part.
+ * Append a part of a string to the buffer, and empty the part.
  *
- * @param struct string_tokenizer *tokenizer
- *   The tokenizer whose text grows.
+ * @param struct st_buffer *buffer
+ *   The buffer.
  * @param struct string_part *part
  *   The part, with room for its closing NUL.
- *
- * @return int
- *   0 on success, or 1 when the memory is missing.
  */
-static int append_part(struct string_tokenizer *tokenizer, struct string_part *part) {
+static void append_part(struct st_buffer *buffer, struct string_part *part) {
   part->text[part->length] = '\0';
   part->length = 0;
-  return st_append_string(tokenizer, part->text);
+  (void)st_buffer_append(buffer, part->text); // The buffer remembers when it refuses a piece.
 }
 
 /** {@inheritdoc} */
-int json_write_string(struct string_tokenizer *tokenizer, const char *string) {
-  // Make room for the whole string at once, so a long one doesn't grow the text part by
-  // part.
-  size_t string_length = strlen(string);
-  if (st_expand_string(tokenizer, string_length) != 0) {
-    return 1;
-  }
-
+void json_write_string(struct st_buffer *buffer, const char *text) {
   struct string_part part;
   part.text[0] = '"';
   part.length = 1;
-  for (size_t i = 0; i < string_length; i++) {
+  for (size_t i = 0; text[i] != '\0'; i++) {
     // Append the part while one more escape and the end still fit.
-    if (part.length > PART_SIZE - PART_RESERVE && append_part(tokenizer, &part) != 0) {
-      return 1;
+    if (part.length > PART_SIZE - PART_RESERVE) {
+      append_part(buffer, &part);
     }
-    part.length += write_character(&part.text[part.length], string[i]);
+    part.length += write_character(&part.text[part.length], text[i]);
   }
   part.text[part.length] = '"';
   part.length++;
-  return append_part(tokenizer, &part);
+  append_part(buffer, &part);
 }

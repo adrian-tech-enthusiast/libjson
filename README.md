@@ -11,8 +11,10 @@ nodes, builds and searches that tree, and writes it back as text.
 
 - **Reading and writing:** `json_decode()` and `json_encode()` for a text, `json_open()` and
   `json_save()` for a file.
-- **Building:** one function for each type of value, and `json_push()` to put one node into another.
-- **Searching:** find a node by its path, such as `employee.name`, or by its place in an array.
+- **Building:** one function for each type of value, and `json_array_add()` and `json_object_add()`
+  to put one node into another.
+- **Searching:** find a node by its path, such as `employee.name`, or by its place in an array, or
+  walk through all children with `json_first_child()` and `json_next()`.
 - **Strings as JSON defines them:** an escape such as `\n` or `\u00e9` becomes its character when a
   text is read, and a character that needs an escape gets one when it is written.
 - **Wrong input is refused, with the reason and its place:** a text that isn't valid JSON gives NULL.
@@ -46,9 +48,9 @@ You need a C compiler, such as `gcc` or `clang`. These libraries come first:
 
 | Library | Version | What it does here |
 |---|---|---|
-| [liballocator](https://github.com/adrian-tech-enthusiast/liballocator#installation) | [1.0.0](https://github.com/adrian-tech-enthusiast/liballocator/releases/tag/v1.0.0) or later | gives the memory, and lets your program replace where it comes from |
-| [libstr](https://github.com/adrian-tech-enthusiast/libstr#installation) | [4.0.0](https://github.com/adrian-tech-enthusiast/libstr/releases/tag/v4.0.0) or later | reads and builds texts |
-| [libfile](https://github.com/adrian-tech-enthusiast/libfile#installation) | [2.0.0](https://github.com/adrian-tech-enthusiast/libfile/releases/tag/v2.0.0) or later | reads and writes files |
+| [liballocator](https://github.com/adrian-tech-enthusiast/liballocator#installation) | [2.1.0](https://github.com/adrian-tech-enthusiast/liballocator/releases/tag/v2.1.0) or later | gives the memory, and lets your program replace where it comes from |
+| [libstr](https://github.com/adrian-tech-enthusiast/libstr#installation) | [5.1.0](https://github.com/adrian-tech-enthusiast/libstr/releases/tag/v5.1.0) or later | reads and builds texts |
+| [libfile](https://github.com/adrian-tech-enthusiast/libfile#installation) | [3.0.0](https://github.com/adrian-tech-enthusiast/libfile/releases/tag/v3.0.0) or later | reads and writes files |
 
 ## Installation
 
@@ -90,22 +92,21 @@ It builds an object, writes it as text, and reads one value back from the text:
 
 int main(void) {
   // Build {"employee": {"name": "John", "age": 30, "city": "New York"}}.
-  struct json *employee = json_object("employee", NULL);
-  if (employee == NULL) {
-    return EXIT_FAILURE;
-  }
-  // json_push() refuses a node that could not be made, and returns 1.
-  int refused_count = json_push(employee, json_object_string("name", "John"));
-  refused_count += json_push(employee, json_object_number("age", 30));
-  refused_count += json_push(employee, json_object_string("city", "New York"));
-  if (refused_count != 0) {
-    json_destroy(employee);
+  struct json *employee = json_object();
+  int failure_count = json_object_add(employee, "name", json_string("John"));
+  failure_count += json_object_add(employee, "age", json_number(30));
+  failure_count += json_object_add(employee, "city", json_string("New York"));
+  struct json *document = json_object();
+  failure_count += json_object_add(document, "employee", employee);
+  // A node that could not be made is refused here too, so one look at the sum is enough.
+  if (failure_count != 0) {
+    json_destroy(document);
     return EXIT_FAILURE;
   }
 
   // The text is the caller's to free.
-  char *text = json_encode(employee);
-  json_destroy(employee);
+  char *text = json_encode(document);
+  json_destroy(document);
   if (text == NULL) {
     return EXIT_FAILURE;
   }
@@ -114,12 +115,14 @@ int main(void) {
   // Read the text, and find a value by its path.
   struct json *decoded = json_decode(text);
   allocator_free(text);
-  struct json *city = json_find_node(decoded, "employee.city", '.');
-  if (city != NULL) {
-    printf("The city is %s.\n", (char *)city->value);
+  const char *city = json_node_to_text(json_find_node(decoded, "employee.city", '.'));
+  if (city == NULL) {
+    json_destroy(decoded);
+    return EXIT_FAILURE;
   }
+  printf("The city is %s.\n", city);
   json_destroy(decoded);
-  return city == NULL ? EXIT_FAILURE : EXIT_SUCCESS;
+  return EXIT_SUCCESS;
 }
 ```
 
@@ -176,14 +179,14 @@ Each function is described in [`include/json.h`](include/json.h):
 | `json_open()`, `json_save()` | the same, for a file |
 | `json_decode_with_error()`, `json_open_with_error()`, `json_error_text()` | read a text or a file, and say why and where it was refused |
 | `json_string()`, `json_number()`, `json_bool()`, `json_null()`, `json_array()`, `json_object()` | make a node of each type |
-| `json_object_string()`, `json_object_number()`, `json_object_number_string()` | make a member: a key with its value |
-| `json_push()`, `json_push_multiple()` | put nodes into an object or an array |
+| `json_array_add()`, `json_object_add()` | put a node into an array, or into an object under a key |
+| `json_detach()` | take a node out of its array or object |
 | `json_find_node()`, `json_find_node_by_index()` | find a node by its path or its place |
-| `json_count()` | count the elements of an array or the entries of an object |
-| `json_get_object()`, `json_get_array()`, `json_get_number()`, `json_get_number_string()` | find a node of one type by its path |
-| `json_node_to_double()`, `json_node_to_int()`, `json_node_to_long_double()` | read a node's number, or refuse the node |
-| `json_value_to_double()`, `json_number_value_to_int()`, `json_number_string_value_to_long_double()` | convert a value to a number without checking its type |
-| `json_destroy()`, `json_destroy_multiple()` | free a tree with all its nodes |
+| `json_count()` | count the elements of an array or the members of an object |
+| `json_get_object()`, `json_get_array()` | find an object or an array by its path |
+| `json_type()`, `json_key()`, `json_first_child()`, `json_next()` | tell what a node is and what it is called, and walk through a tree |
+| `json_node_to_text()`, `json_node_to_double()`, `json_node_to_int()`, `json_node_to_bool()` | read a node's value, or refuse the node |
+| `json_destroy()` | free a node with everything in it |
 
 ## Contributing
 
