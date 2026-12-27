@@ -1,3 +1,8 @@
+/**
+ * @file encoder.h
+ * @brief Write the nodes of a tree as JSON.
+ */
+
 #ifndef ENCODER_H
 #define ENCODER_H
 
@@ -5,12 +10,12 @@
 #include "../include/json.h"
 
 /**
- * Encodes the given JSON object, and appends its text to the string of the tokenizer.
+ * Append the text of a node, with everything in it, to the text of a tokenizer.
  *
  * @param struct json *json_object
- *   The JSON object to encode.
+ *   The node to encode.
  * @param struct string_tokenizer *tokenizer
- *   The string tokenizer instance.
+ *   The tokenizer whose text grows.
  * @param size_t level
  *   The number of arrays and objects around the value: 0 for the text's own one.
  *

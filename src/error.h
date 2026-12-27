@@ -1,3 +1,8 @@
+/**
+ * @file error.h
+ * @brief Write down why a text or a file was refused.
+ */
+
 #ifndef ERROR_H
 #define ERROR_H
 
@@ -5,7 +10,7 @@
 #include "../include/json.h"
 
 /**
- * Writes down why a text or a file was refused, and where.
+ * Write down a reason with its place.
  *
  * @param struct json_error *error
  *   Receives the reason; NULL when the caller doesn't want it.
@@ -19,7 +24,7 @@
 void json_set_error(struct json_error *error, const char *reason, size_t line, size_t column);
 
 /**
- * Writes down why a text was refused, and finds the line and the column.
+ * Write down a reason, and find the line and the column of its place in a text.
  *
  * @param struct json_error *error
  *   Receives the reason and its place; NULL when the caller doesn't want it.

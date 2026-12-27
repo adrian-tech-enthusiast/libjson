@@ -1,3 +1,8 @@
+/**
+ * @file decoder.h
+ * @brief Make the tree of a JSON text.
+ */
+
 #ifndef DECODER_H
 #define DECODER_H
 
@@ -32,7 +37,7 @@ struct json_decoder {
 };
 
 /**
- * Decodes a whole JSON text: one value, with white space around it or none.
+ * Decode a whole JSON text: one value, with white space around it or none.
  *
  * @param struct json_decoder *decoder
  *   The decoder, at the start of the text and without a reason.
