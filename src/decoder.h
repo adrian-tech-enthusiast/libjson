@@ -1,12 +1,10 @@
 /**
  * @file decoder.h
- * @brief A JSON text that is being read, and what makes a tree of it.
+ * @brief A JSON text that is being read: the place in it, and why it is refused.
  */
 
 #ifndef DECODER_H
 #define DECODER_H
-
-#include "../include/json.h"
 
 /**
  * A JSON text that is being decoded.
@@ -28,17 +26,5 @@ struct json_decoder {
    */
   const char *reason;
 };
-
-/**
- * Decode a whole JSON text: one value, with white space around it or none.
- *
- * @param struct json_decoder *decoder
- *   The decoder, at the start of the text and without a reason.
- *
- * @return struct json*
- *   The tree. NULL when the text is refused, with the reason in the decoder, or
- *   when the memory is missing.
- */
-struct json *json_decode_text(struct json_decoder *decoder);
 
 #endif // DECODER_H

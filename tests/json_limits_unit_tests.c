@@ -172,7 +172,7 @@ static int check_bytes_between_parts(void) {
  * @return char*
  *   The text, which the caller frees with allocator_free(). NULL when the memory is missing.
  */
-static char *write_nested_text(const char *opening, size_t level_count, const char *middle, const char *closing) {
+static char* write_nested_text(const char *opening, size_t level_count, const char *middle, const char *closing) {
   struct st_buffer *buffer = st_buffer_create(0);
   // The buffer remembers when it refuses a piece, and then it gives no text.
   for (size_t i = 0; i < level_count; i++) {
@@ -214,8 +214,11 @@ static int check_depth(const char *opening, size_t level_count, const char *midd
 
   text = write_nested_text(opening, level_count + 1, middle, closing);
   (void)snprintf(name, sizeof(name), "%zu times '%s' around '%s' is refused", level_count + 1, opening, middle);
-  failure_count += check_document(name, text, NULL);
   failure_count += unit_test_report(name, text != NULL, "there is such a text");
+  // json_encode() refuses such a tree too, so only the tree says what json_decode() does.
+  tree = json_decode(text);
+  failure_count += unit_test_report(name, tree == NULL, "json_decode() gives no tree");
+  json_destroy(tree);
   allocator_free(text);
   return failure_count;
 }
@@ -238,7 +241,9 @@ static int check_depth_of_texts(void) {
   failure_count += check_depth("[[[[1]]],", limit - 3, "1", "]");
   char *text = write_nested_text("[", VERY_DEEP_TEXT_LEVELS, "", "");
   failure_count += unit_test_report("json_decode()", text != NULL, "there is a text of ten million levels");
-  failure_count += check_document("a text of ten million levels is refused", text, NULL);
+  struct json *tree = json_decode(text);
+  failure_count += unit_test_report("json_decode()", tree == NULL, "a text of ten million levels is refused");
+  json_destroy(tree);
   allocator_free(text);
   return failure_count;
 }

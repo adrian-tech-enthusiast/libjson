@@ -54,7 +54,7 @@ int is_same_after_reading(const struct json *tree) {
 }
 
 /** {@inheritdoc} */
-struct json *build_nested_tree(enum json_type type, size_t level_count) {
+struct json* build_nested_tree(enum json_type type, size_t level_count) {
   struct json *tree = (type == JSON_ARRAY) ? json_array() : json_object();
   for (size_t i = 1; i < level_count; i++) {
     struct json *outer = (type == JSON_ARRAY) ? json_array() : json_object();
@@ -69,7 +69,7 @@ struct json *build_nested_tree(enum json_type type, size_t level_count) {
 }
 
 /** {@inheritdoc} */
-char *join_texts(const char *first, const char *second, const char *third) {
+char* join_texts(const char *first, const char *second, const char *third) {
   struct st_buffer *buffer = st_buffer_create(0);
   // The buffer remembers when it refuses one, and then it gives no text.
   (void)st_buffer_append(buffer, first);

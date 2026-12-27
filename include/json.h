@@ -160,7 +160,7 @@ struct json_error {
  *   The tree, which json_destroy() frees. NULL when the text is NULL or refused, or
  *   when the memory is missing. json_decode_with_error() says which.
  */
-struct json *json_decode(const char *text);
+struct json* json_decode(const char *text);
 
 /**
  * Read a JSON text like json_decode(), and say why and where when it fails.
@@ -173,7 +173,7 @@ struct json *json_decode(const char *text);
  * @return struct json*
  *   The tree, or NULL, as json_decode() gives it.
  */
-struct json *json_decode_with_error(const char *text, struct json_error *error);
+struct json* json_decode_with_error(const char *text, struct json_error *error);
 
 /**
  * Read a file into a tree.
@@ -193,7 +193,7 @@ struct json *json_decode_with_error(const char *text, struct json_error *error);
  *   can't be read, it has a zero byte, json_decode() refuses its text, or the
  *   memory is missing. json_open_with_error() says which.
  */
-struct json *json_open(const char *path);
+struct json* json_open(const char *path);
 
 /**
  * Read a file like json_open(), and say why and where when it fails.
@@ -209,7 +209,7 @@ struct json *json_open(const char *path);
  * @return struct json*
  *   The tree, or NULL, as json_open() gives it.
  */
-struct json *json_open_with_error(const char *path, struct json_error *error);
+struct json* json_open_with_error(const char *path, struct json_error *error);
 
 /**
  * Make one text of a reason and its place, for a message.
@@ -250,7 +250,7 @@ int json_error_text(const struct json_error *error, char *text, size_t size);
  *   and objects lie deeper inside each other than JSON_MAX_DEPTH levels, because
  *   json_decode() couldn't read the text again.
  */
-char *json_encode(const struct json *node);
+char* json_encode(const struct json *node);
 
 /**
  * Write a tree to a file, and keep an earlier file when something fails.
@@ -286,7 +286,7 @@ int json_save(const struct json *node, const char *path);
  * @return struct json*
  *   The node. NULL when the text is NULL or the memory is missing.
  */
-struct json *json_string(const char *text);
+struct json* json_string(const char *text);
 
 /**
  * Create a number.
@@ -301,7 +301,7 @@ struct json *json_string(const char *text);
  *   The node. NULL when the number is NaN or infinite, because JSON has neither (RFC 8259,
  *   section 6), or when the memory is missing.
  */
-struct json *json_number(double number);
+struct json* json_number(double number);
 
 /**
  * Create true or false.
@@ -312,7 +312,7 @@ struct json *json_number(double number);
  * @return struct json*
  *   The node. NULL when the memory is missing.
  */
-struct json *json_bool(int value);
+struct json* json_bool(int value);
 
 /**
  * Create a null.
@@ -320,7 +320,7 @@ struct json *json_bool(int value);
  * @return struct json*
  *   The node. NULL when the memory is missing.
  */
-struct json *json_null(void);
+struct json* json_null(void);
 
 /**
  * Create an array without elements.
@@ -328,7 +328,7 @@ struct json *json_null(void);
  * @return struct json*
  *   The node. NULL when the memory is missing.
  */
-struct json *json_array(void);
+struct json* json_array(void);
 
 /**
  * Create an object without members.
@@ -336,7 +336,7 @@ struct json *json_array(void);
  * @return struct json*
  *   The node. NULL when the memory is missing.
  */
-struct json *json_object(void);
+struct json* json_object(void);
 
 /**
  * Add an element to the end of an array.
@@ -414,7 +414,7 @@ int json_object_add(struct json *object, const char *key, struct json *child);
  * @return struct json*
  *   The same node, which json_destroy() frees or another container takes; NULL for NULL.
  */
-struct json *json_detach(struct json *node);
+struct json* json_detach(struct json *node);
 
 /**
  * Free a node with everything in it.
@@ -449,7 +449,7 @@ enum json_type json_type(const struct json *node);
  * @return const char*
  *   The key, which stays the node's. NULL for a node that isn't directly in an object.
  */
-const char *json_key(const struct json *node);
+const char* json_key(const struct json *node);
 
 /**
  * Give the first element of an array, or the value of the first member of an object.
@@ -473,7 +473,7 @@ const char *json_key(const struct json *node);
  * @return struct json*
  *   The child. NULL when there is none, or the node is no container.
  */
-struct json *json_first_child(const struct json *container);
+struct json* json_first_child(const struct json *container);
 
 /**
  * Give the node that follows in the same array or object.
@@ -484,7 +484,7 @@ struct json *json_first_child(const struct json *container);
  * @return struct json*
  *   The node behind it. NULL for the last one, and for a node that isn't inside another one.
  */
-struct json *json_next(const struct json *node);
+struct json* json_next(const struct json *node);
 
 /**
  * Count the elements of an array, or the members of an object.
@@ -522,7 +522,7 @@ size_t json_count(const struct json *container);
  * @return struct json*
  *   The value, which stays in the tree. NULL when there is none, or a pointer is NULL.
  */
-struct json *json_find_node(const struct json *node, const char *path, char delimiter);
+struct json* json_find_node(const struct json *node, const char *path, char delimiter);
 
 /**
  * Find an element of an array by its place.
@@ -539,7 +539,7 @@ struct json *json_find_node(const struct json *node, const char *path, char deli
  *   The element, which stays in the array. NULL when the array has no such place, or the
  *   node isn't an array.
  */
-struct json *json_find_node_by_index(const struct json *array, size_t index);
+struct json* json_find_node_by_index(const struct json *array, size_t index);
 
 /**
  * Find an array by its path.
@@ -552,7 +552,7 @@ struct json *json_find_node_by_index(const struct json *array, size_t index);
  * @return struct json*
  *   The array, also an empty one. NULL when there is nothing, or something else.
  */
-struct json *json_get_array(const struct json *node, const char *path);
+struct json* json_get_array(const struct json *node, const char *path);
 
 /**
  * Find an object by its path.
@@ -565,7 +565,7 @@ struct json *json_get_array(const struct json *node, const char *path);
  * @return struct json*
  *   The object, also an empty one. NULL when there is nothing, or something else.
  */
-struct json *json_get_object(const struct json *node, const char *path);
+struct json* json_get_object(const struct json *node, const char *path);
 
 /**
  * Give the characters of a string.
@@ -576,7 +576,7 @@ struct json *json_get_object(const struct json *node, const char *path);
  * @return const char*
  *   The characters, which stay the node's. NULL when the node isn't a string.
  */
-const char *json_node_to_text(const struct json *node);
+const char* json_node_to_text(const struct json *node);
 
 /**
  * Read the number of a node, or refuse the node.

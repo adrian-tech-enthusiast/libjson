@@ -97,7 +97,7 @@ struct json {
  *   The node, which owns the characters. NULL when the memory is missing, and they are freed
  *   then.
  */
-struct json *json_create_string(char *text);
+struct json* json_internal_create_string(char *text);
 
 /**
  * Link a node to the end of a container. Nobody asks whether that is allowed.
@@ -107,6 +107,6 @@ struct json *json_create_string(char *text);
  * @param struct json *child
  *   The node, the root of its own tree. In an object it has its key already.
  */
-void json_append_child(struct json *container, struct json *child);
+void json_internal_append_child(struct json *container, struct json *child);
 
 #endif // NODE_H

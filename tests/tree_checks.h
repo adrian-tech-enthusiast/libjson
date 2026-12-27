@@ -80,7 +80,7 @@ int is_same_after_reading(const struct json *tree);
  * @return struct json*
  *   The outer one, which json_destroy() frees. NULL when one couldn't be added.
  */
-struct json *build_nested_tree(enum json_type type, size_t level_count);
+struct json* build_nested_tree(enum json_type type, size_t level_count);
 
 /**
  * Write three texts behind each other.
@@ -96,6 +96,6 @@ struct json *build_nested_tree(enum json_type type, size_t level_count);
  *   The whole text, which the caller frees with allocator_free(). NULL when the memory is
  *   missing.
  */
-char *join_texts(const char *first, const char *second, const char *third);
+char* join_texts(const char *first, const char *second, const char *third);
 
 #endif // TREE_CHECKS_H

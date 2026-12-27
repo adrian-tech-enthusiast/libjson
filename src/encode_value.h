@@ -1,10 +1,10 @@
 /**
- * @file encoder.h
+ * @file encode_value.h
  * @brief Write the nodes of a tree as JSON.
  */
 
-#ifndef ENCODER_H
-#define ENCODER_H
+#ifndef ENCODE_VALUE_H
+#define ENCODE_VALUE_H
 
 #include <strutils.h>
 #include "../include/json.h"
@@ -22,6 +22,6 @@
  * @return int
  *   0 on success. 1 when something lies deeper than JSON_MAX_DEPTH allows.
  */
-int json_encode_node(struct st_buffer *buffer, const struct json *node, size_t level);
+int json_internal_encode_value(struct st_buffer *buffer, const struct json *node, size_t level);
 
-#endif // ENCODER_H
+#endif // ENCODE_VALUE_H

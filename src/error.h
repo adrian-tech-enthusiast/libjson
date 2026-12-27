@@ -21,7 +21,7 @@
  * @param size_t column
  *   The byte in that line, from 1, or 0 when the reason has no place.
  */
-void json_set_error(struct json_error *error, const char *reason, size_t line, size_t column);
+void json_internal_set_error(struct json_error *error, const char *reason, size_t line, size_t column);
 
 /**
  * Write down a reason, and find the line and the column of its place in a text.
@@ -35,6 +35,6 @@ void json_set_error(struct json_error *error, const char *reason, size_t line, s
  * @param size_t position
  *   The byte of the text that the reason belongs to, from 0.
  */
-void json_set_error_in_text(struct json_error *error, const char *reason, const char *text, size_t position);
+void json_internal_set_error_in_text(struct json_error *error, const char *reason, const char *text, size_t position);
 
 #endif // ERROR_H

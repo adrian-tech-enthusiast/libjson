@@ -34,7 +34,7 @@ static int end_cut_text(char *text, size_t size, int length) {
 }
 
 /** {@inheritdoc} */
-void json_set_error(struct json_error *error, const char *reason, size_t line, size_t column) {
+void json_internal_set_error(struct json_error *error, const char *reason, size_t line, size_t column) {
   if (error == NULL) {
     return;
   }
@@ -46,7 +46,7 @@ void json_set_error(struct json_error *error, const char *reason, size_t line, s
 }
 
 /** {@inheritdoc} */
-void json_set_error_in_text(struct json_error *error, const char *reason, const char *text, size_t position) {
+void json_internal_set_error_in_text(struct json_error *error, const char *reason, const char *text, size_t position) {
   size_t line = 1;
   size_t line_start = 0;
   for (size_t i = 0; i < position; i++) {
@@ -55,7 +55,7 @@ void json_set_error_in_text(struct json_error *error, const char *reason, const 
       line_start = i + 1;
     }
   }
-  json_set_error(error, reason, line, position - line_start + 1);
+  json_internal_set_error(error, reason, line, position - line_start + 1);
 }
 
 /** {@inheritdoc} */

@@ -1,42 +1,31 @@
 /**
  * @file escape.h
- * @brief Read and write the strings of a JSON text, with their escapes.
+ * @brief The short escapes of a JSON string (RFC 8259, section 7).
  */
 
 #ifndef ESCAPE_H
 #define ESCAPE_H
 
-#include <strutils.h>
-#include "decoder.h"
+/**
+ * Find the character that a short escape stands for.
+ *
+ * @param char letter
+ *   What follows the backslash, such as 'n'.
+ *
+ * @return char
+ *   The character, such as a line feed. The NUL character when JSON has no such escape.
+ */
+char json_internal_find_escaped_character(char letter);
 
 /**
- * Read the string at the position of the decoder, and move behind it.
+ * Find the short escape of a character.
  *
- * The result holds the real characters: each escape becomes its character, and
- * \uXXXX becomes UTF-8.
+ * @param char character
+ *   The character, such as a line feed.
  *
- * @param struct json_decoder *decoder
- *   The decoder, on the opening quote. When the string is refused, it gets the reason and
- *   its place.
- *
- * @return char*
- *   The characters, which the caller frees with allocator_free(). NULL when the
- *   string never closes, or it has a wrong escape or a control character that
- *   isn't escaped, and NULL without a reason when the memory is missing.
+ * @return char
+ *   What follows the backslash, such as 'n'. The NUL character when there is no short escape.
  */
-char *json_read_string(struct json_decoder *decoder);
-
-/**
- * Append a text as a JSON string, between two quotes.
- *
- * A quote, a backslash and each control character are written as an escape. All
- * other characters stay as they are.
- *
- * @param struct st_buffer *buffer
- *   The buffer. It remembers when the memory is missing.
- * @param const char *text
- *   The characters of the string.
- */
-void json_write_string(struct st_buffer *buffer, const char *text);
+char json_internal_find_escape_letter(char character);
 
 #endif // ESCAPE_H
