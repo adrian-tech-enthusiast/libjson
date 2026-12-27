@@ -216,8 +216,9 @@ struct json *json_open_with_error(const char *path, struct json_error *error);
  *   The number of bytes at text. JSON_ERROR_TEXT_SIZE is always enough.
  *
  * @return int
- *   0 when the whole text is written. 1 when there was room for its beginning
- *   only. 1 also when a pointer is NULL or size is 0, and nothing is written then.
+ *   0 when the whole text is written. 1 when there was room for its beginning only, which
+ *   ends with a whole letter of UTF-8. 1 also when a pointer is NULL or size is 0, and
+ *   nothing is written then.
  */
 int json_error_text(const struct json_error *error, char *text, size_t size);
 
@@ -242,7 +243,15 @@ int json_error_text(const struct json_error *error, char *text, size_t size);
 char *json_encode(const struct json *node);
 
 /**
- * Write a tree to a file.
+ * Write a tree to a file, and keep an earlier file when something fails.
+ *
+ * The text goes to "<path>.unfinished" first, and gets its name when it is complete. So the
+ * program needs the right to create a file in this folder. A symbolic link at the path is
+ * replaced by the new file, and the file that it leads to stays as it was.
+ *
+ * It waits until the text is on the disk, so a power cut leaves the earlier file or the new
+ * one. That takes a few milliseconds for each file. Who writes thousands of small files gives
+ * the text of json_encode() to file_replace_contents() of libfile, with FILE_NOT_SYNCED.
  *
  * @param const struct json *node
  *   The root of the tree, or any node in it, as json_encode() takes it.
@@ -250,10 +259,10 @@ char *json_encode(const struct json *node);
  *   The path of the file.
  *
  * @return int
- *   0 when the whole text is in the file. 1 with the reason in errno: the one of
- *   json_encode(), and no file is written then; or EINVAL when the path is NULL; or
- *   what the system said, such as ENOENT for a folder that isn't there. The file
- *   may then hold a part of the text.
+ *   0 when the whole text is in the file. 1 with the reason in errno, and an earlier file is
+ *   as it was: the reason of json_encode(); EINVAL when the path is NULL, or leads to a pipe
+ *   or a device; or what the system said, such as ENOENT for a folder that isn't there, and
+ *   ENOSPC for a full disk.
  */
 int json_save(const struct json *node, const char *path);
 
@@ -554,7 +563,8 @@ int json_node_to_double(const struct json *node, double *value_out);
 /**
  * Read the number of a node as an int, or refuse the node.
  *
- * The decimals are cut off: 2.75 gives 2, and -2.75 gives -2.
+ * A number with decimals, such as 2.75, is refused, and 3.0 gives 3. For another rounding,
+ * read the number with json_node_to_double().
  *
  * @param const struct json *node
  *   The node, such as json_find_node() returns it, or NULL.
@@ -562,7 +572,8 @@ int json_node_to_double(const struct json *node, double *value_out);
  *   Receives the number, on success only.
  *
  * @return int
- *   0 on success. 1 when a pointer is NULL, the node isn't a number, or no int holds it.
+ *   0 on success. 1 when a pointer is NULL, the node isn't a number, or no int is the same
+ *   number.
  */
 int json_node_to_int(const struct json *node, int *value_out);
 

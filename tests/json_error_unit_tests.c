@@ -386,6 +386,31 @@ static int check_room(void) {
 }
 
 /**
+ * Check that a text which is cut ends with a whole letter of UTF-8.
+ *
+ * @return int
+ *   The number of failures.
+ */
+static int check_cut_letters(void) {
+  // One letter with two bytes, one with three, and one with four.
+  const struct json_error error = {.line = 0, .column = 0, .reason = "a\xc3\xa9\xe2\x82\xac\xf0\x9f\x98\x80"};
+  const char *const starts[] = {"", "a", "a", "a\xc3\xa9", "a\xc3\xa9", "a\xc3\xa9", "a\xc3\xa9\xe2\x82\xac", "a\xc3\xa9\xe2\x82\xac", "a\xc3\xa9\xe2\x82\xac", "a\xc3\xa9\xe2\x82\xac"};
+  int failure_count = 0;
+  for (size_t size = 1; size <= sizeof(starts) / sizeof(starts[0]); size++) {
+    char text[JSON_ERROR_TEXT_SIZE];
+    memset(text, '*', sizeof(text));
+    int status = json_error_text(&error, text, size);
+    failure_count += unit_test_report("json_error_text()", status == 1, "a text without room is cut");
+    failure_count += unit_test_text("the start of the text", text, starts[size - 1]);
+  }
+  char whole_text[JSON_ERROR_TEXT_SIZE] = "";
+  size_t length = strlen(error.reason);
+  int status = json_error_text(&error, whole_text, length + 1);
+  failure_count += unit_test_report("json_error_text()", status == 0, "with room for its last letter, the text is whole");
+  return failure_count + unit_test_text("the whole text", whole_text, error.reason);
+}
+
+/**
  * Checks the reason that json_encode() leaves in errno, and json_save() with it.
  *
  * @return int
@@ -429,5 +454,6 @@ int run_json_error_unit_tests(void) {
   failures += check_mistakes_beside_zero_bytes();
   failures += check_room();
   failures += check_encoding();
+  failures += check_cut_letters();
   return (failures == 0) ? EXIT_SUCCESS : EXIT_FAILURE;
 }

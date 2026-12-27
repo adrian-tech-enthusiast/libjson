@@ -4,7 +4,34 @@
  */
 
 #include <stdio.h>
+#include <strutils.h>
 #include "error.h"
+
+/**
+ * Tell whether snprintf() has cut a text, and take away what is left of a cut letter.
+ *
+ * @param char *text
+ *   What snprintf() wrote.
+ * @param size_t size
+ *   The number of bytes that it had.
+ * @param int length
+ *   What it returned: the length of the whole text.
+ *
+ * @return int
+ *   1 when the text is cut; otherwise 0.
+ */
+static int end_cut_text(char *text, size_t size, int length) {
+  if ((size_t)length < size) {
+    return 0;
+  }
+
+  // With a size of 0, snprintf() wrote nothing, and there is no place for a NUL.
+  if (size > 0) {
+    size_t start_length = st_text_start(text, size - 1);
+    text[start_length] = '\0';
+  }
+  return 1;
+}
 
 /** {@inheritdoc} */
 void json_set_error(struct json_error *error, const char *reason, size_t line, size_t column) {
@@ -14,7 +41,8 @@ void json_set_error(struct json_error *error, const char *reason, size_t line, s
 
   error->line = line;
   error->column = column;
-  (void)snprintf(error->reason, sizeof(error->reason), "%s", reason); // A reason that is too long loses its end.
+  int length = snprintf(error->reason, sizeof(error->reason), "%s", reason);
+  (void)end_cut_text(error->reason, sizeof(error->reason), length); // A reason that is too long loses its end.
 }
 
 /** {@inheritdoc} */
@@ -36,13 +64,11 @@ int json_error_text(const struct json_error *error, char *text, size_t size) {
     return 1;
   }
 
-  // snprintf() writes as much as there is room for, nothing when the size is 0, and gives
-  // the length of the whole text.
   int length = 0;
   if (error->line == 0) {
     length = snprintf(text, size, "%s", error->reason);
   } else {
     length = snprintf(text, size, "line %zu, column %zu: %s", error->line, error->column, error->reason);
   }
-  return (size_t)length >= size;
+  return end_cut_text(text, size, length);
 }
