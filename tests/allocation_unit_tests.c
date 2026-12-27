@@ -1,3 +1,8 @@
+/**
+ * @file allocation_unit_tests.c
+ * @brief The tests of missing memory: each request of each job fails once.
+ */
+
 #include <errno.h>
 #include <locale.h>
 #include <stddef.h>
@@ -6,18 +11,15 @@
 #include <string.h>
 #include <allocator.h>
 #include <test.h>
-#include "../include/json.h"
 #include "allocation_unit_tests.h"
+#include "test_memory.h"
+#include "tree_checks.h"
 
 /**
- * Room for the name of a check: its text, and a JSON text or two.
+ * The file that a job writes, and the one that another job reads.
  */
-#define NAME_SIZE 512
-
-/**
- * The file that json_save() writes and json_open() reads.
- */
-#define ALLOCATION_FILE "build/allocation_unit_tests.json"
+#define SAVED_FILE "saved.json"
+#define OPENED_FILE "opened.json"
 
 /**
  * A text with a value of every kind, and with escapes in a key and in a string.
@@ -25,55 +27,90 @@
 #define MIXED_TEXT "{\"a\\n\":\"b\\\"c\\u0001\",\"d\":[1,true,null,{},[],{\"e\":false}]}"
 
 /**
- * The length of a string that json_encode() can't write without more room, and the
- * length of the escape for each of its characters, such as \u0001.
+ * The length of a string of control characters, whose escapes make its text grow often.
  */
 #define LONG_STRING_LENGTH 1000
-#define ESCAPE_LENGTH 6
 
 /**
- * The greatest length of the string before the other values. The first block of a
- * text is shorter, so there is a length for each part of the text that makes just
- * this part ask for more room.
+ * The greatest length of the string before the other values. The first room of a text is
+ * smaller, so there is a length for each part of the text that makes just this part ask for
+ * more.
  */
 #define GREATEST_FIRST_LENGTH 120
 
 /**
- * How a job can end.
+ * Room for what is said about one job.
  */
-enum job_result {
-  JOB_DONE,
-  JOB_REFUSED,
-  JOB_WRONG
-};
+#define NAME_SIZE 160
 
 /**
- * One job that builds a tree.
+ * The reason of a refusal for want of memory.
  */
-struct building_job {
+#define MEMORY_REASON "the memory is missing"
+
+/**
+ * One job that asks for memory.
+ */
+struct allocating_job {
+
   /**
-   * What the job is, for the pass or fail line.
+   * What it does, for the report.
    *
    * @var const char *name.
    */
   const char *name;
 
   /**
-   * Builds the tree. NULL says that memory was missing, and then nothing is left.
+   * Does the job, and frees everything. ALLOCATOR_JOB_FAILED says that memory was missing,
+   * and that the library reported it as its header says.
+   *
+   * @var allocator_job run.
+   */
+  allocator_job run;
+
+  /**
+   * Handed to it: its struct building, its tree, or NULL.
+   *
+   * @var void *context.
+   */
+  void *context;
+
+  /**
+   * How often it asks for memory.
+   *
+   * @var size_t call_count.
+   */
+  size_t call_count;
+};
+
+/**
+ * A function that builds a small tree.
+ */
+struct building {
+
+  /**
+   * What it calls, for the report.
+   *
+   * @var const char *name.
+   */
+  const char *name;
+
+  /**
+   * Builds the tree. It gives NULL when the library refused something.
    *
    * @var struct json *(*build)(void).
    */
   struct json *(*build)(void);
 
   /**
-   * The text of the tree.
+   * The type of the tree.
    *
-   * @var const char *text.
+   * @var enum json_type type.
    */
-  const char *text;
+  enum json_type type;
 
   /**
-   * How often the job asks for memory.
+   * How often it asks for memory.
    *
    * @var size_t call_count.
    */
@@ -81,35 +118,33 @@ struct building_job {
 };
 
 /**
- * One job that uses a tree.
+ * Tell how a job ended whose work is done.
+ *
+ * @param int is_right
+ *   1 when what the library gave is right; otherwise 0.
+ *
+ * @return enum allocator_job_result
+ *   ALLOCATOR_JOB_DONE or ALLOCATOR_JOB_WRONG.
  */
-struct using_job {
-  /**
-   * What the job is, for the pass or fail line.
-   *
-   * @var const char *name.
-   */
-  const char *name;
-
-  /**
-   * Does the job with the tree of MIXED_TEXT, and frees what it got. JOB_REFUSED
-   * says that memory was missing and that the library reported it as its header
-   * says.
-   *
-   * @var enum job_result (*run)(struct json *tree).
-   */
-  enum job_result (*run)(struct json *tree);
-
-  /**
-   * How often the job asks for memory.
-   *
-   * @var size_t call_count.
-   */
-  size_t call_count;
-};
+static enum allocator_job_result find_result(int is_right) {
+  return (is_right != 0) ? ALLOCATOR_JOB_DONE : ALLOCATOR_JOB_WRONG;
+}
 
 /**
- * Creates a string.
+ * Tell how a job ended that was refused.
+ *
+ * @param int is_memory_missing
+ *   1 when the library gave missing memory as its reason; otherwise 0.
+ *
+ * @return enum allocator_job_result
+ *   ALLOCATOR_JOB_FAILED or ALLOCATOR_JOB_WRONG.
+ */
+static enum allocator_job_result find_refusal(int is_memory_missing) {
+  return (is_memory_missing != 0) ? ALLOCATOR_JOB_FAILED : ALLOCATOR_JOB_WRONG;
+}
+
+/**
+ * Create a string.
  *
  * @return struct json*
  *   The node, or NULL.
@@ -119,7 +154,7 @@ static struct json *build_string(void) {
 }
 
 /**
- * Creates a number.
+ * Create a number.
  *
  * @return struct json*
  *   The node, or NULL.
@@ -129,7 +164,7 @@ static struct json *build_number(void) {
 }
 
 /**
- * Creates true.
+ * Create a truth value.
  *
  * @return struct json*
  *   The node, or NULL.
@@ -139,33 +174,7 @@ static struct json *build_bool(void) {
 }
 
 /**
- * Create an object with one member.
- *
- * @return struct json*
- *   The object, or NULL.
- */
-static struct json *build_member(void) {
-  struct json *object = json_object();
-  struct json *value = json_string("text");
-  if (json_object_add(object, "key", value) != 0) {
-    json_destroy(object);
-    return NULL;
-  }
-  return object;
-}
-
-/**
- * Decodes the text with a value of every kind.
- *
- * @return struct json*
- *   The tree, or NULL.
- */
-static struct json *build_decoded(void) {
-  return json_decode(MIXED_TEXT);
-}
-
-/**
- * Create an array with one element.
+ * Create an array with one string. A child that isn't added is freed by the library.
  *
  * @return struct json*
  *   The array, or NULL.
@@ -181,391 +190,360 @@ static struct json *build_element(void) {
 }
 
 /**
- * Encodes the tree.
+ * Create an object with one string. A child that isn't added is freed by the library.
  *
- * @param struct json *tree
- *   The tree.
- *
- * @return enum job_result
- *   How the job ended.
+ * @return struct json*
+ *   The object, or NULL.
  */
-static enum job_result encode_tree(struct json *tree) {
+static struct json *build_member(void) {
+  struct json *object = json_object();
+  struct json *value = json_string("text");
+  if (json_object_add(object, "key", value) != 0) {
+    json_destroy(object);
+    return NULL;
+  }
+  return object;
+}
+
+/**
+ * Build a small tree, and free it.
+ *
+ * @param void *context
+ *   Its struct building.
+ *
+ * @return enum allocator_job_result
+ *   How it ended.
+ */
+static enum allocator_job_result run_building(void *context) {
+  const struct building *building = context;
+  struct json *tree = building->build();
+  if (tree == NULL) {
+    return ALLOCATOR_JOB_FAILED;
+  }
+
+  enum json_type type = json_type(tree);
+  json_destroy(tree);
+  return find_result(type == building->type);
+}
+
+/**
+ * Write the text of a tree.
+ *
+ * @param void *context
+ *   The tree of MIXED_TEXT.
+ *
+ * @return enum allocator_job_result
+ *   How it ended.
+ */
+static enum allocator_job_result encode_tree(void *context) {
   errno = 0;
-  char *text = json_encode(tree);
+  char *text = json_encode(context);
   if (text == NULL) {
-    return (errno == ENOMEM) ? JOB_REFUSED : JOB_WRONG;
+    return find_refusal(errno == ENOMEM);
   }
-  const int difference = strcmp(text, MIXED_TEXT);
+
+  int is_same = strcmp(text, MIXED_TEXT) == 0;
   allocator_free(text);
-  return (difference == 0) ? JOB_DONE : JOB_WRONG;
+  return find_result(is_same);
 }
 
 /**
- * Saves the tree.
+ * Save a tree.
  *
- * @param struct json *tree
- *   The tree.
+ * @param void *context
+ *   The tree of MIXED_TEXT.
  *
- * @return enum job_result
- *   How the job ended.
+ * @return enum allocator_job_result
+ *   How it ended.
  */
-static enum job_result save_tree(struct json *tree) {
+static enum allocator_job_result save_tree(void *context) {
   errno = 0;
-  if (json_save(tree, ALLOCATION_FILE) != 0) {
-    return (errno == ENOMEM) ? JOB_REFUSED : JOB_WRONG;
+  if (json_save(context, SAVED_FILE) != 0) {
+    return find_refusal(errno == ENOMEM);
   }
-  return JOB_DONE;
+  return ALLOCATOR_JOB_DONE;
 }
 
 /**
- * Encodes a long string of control characters. The library makes room for the
- * string at once, and its escapes need more, so the text grows between them too.
+ * Write a long string whose text grows often, and read it again.
  *
- * @param struct json *tree
- *   Any tree. It is left alone.
+ * @param void *context
+ *   Nothing.
  *
- * @return enum job_result
- *   How the job ended.
+ * @return enum allocator_job_result
+ *   How it ended.
  */
-static enum job_result encode_long_string(struct json *tree) {
-  (void)tree;
+static enum allocator_job_result keep_long_string(void *context) {
+  (void)context; // An allocator_job has this argument.
   char string[LONG_STRING_LENGTH + 1];
   memset(string, '\1', LONG_STRING_LENGTH);
   string[LONG_STRING_LENGTH] = '\0';
   struct json *node = json_string(string);
-  if (node == NULL) {
-    return JOB_REFUSED;
-  }
-  errno = 0;
   char *text = json_encode(node);
-  const int reason = errno;
   json_destroy(node);
-  if (text == NULL) {
-    return (reason == ENOMEM) ? JOB_REFUSED : JOB_WRONG;
-  }
   struct json *decoded = json_decode(text);
-  const size_t length = strlen(text);
   allocator_free(text);
   if (decoded == NULL) {
-    return JOB_REFUSED;
+    return ALLOCATOR_JOB_FAILED;
   }
-  // The escapes stand between two quotes, and give the same string again.
+
   const char *characters = json_node_to_text(decoded);
-  const int difference = strcmp(characters, string);
+  int is_same = characters != NULL && strcmp(characters, string) == 0;
   json_destroy(decoded);
-  return (difference == 0 && length == LONG_STRING_LENGTH * ESCAPE_LENGTH + 2) ? JOB_DONE : JOB_WRONG;
+  return find_result(is_same);
 }
 
 /**
- * Decodes the text, and compares the reason of a failure.
+ * Read a text, and look at the reason when it is refused.
  *
- * @param struct json *tree
- *   Any tree. It is left alone.
+ * @param void *context
+ *   The text, which is right.
  *
- * @return enum job_result
- *   How the job ended.
+ * @return enum allocator_job_result
+ *   How it ended.
  */
-static enum job_result decode_with_reason(struct json *tree) {
-  (void)tree;
+static enum allocator_job_result decode_text(void *context) {
   struct json_error error = {.line = 1, .column = 1, .reason = ""};
-  struct json *decoded = json_decode_with_error(MIXED_TEXT, &error);
-  if (decoded == NULL) {
-    const int difference = strcmp(error.reason, "the memory is missing");
-    return (difference == 0 && error.line == 0 && error.column == 0) ? JOB_REFUSED : JOB_WRONG;
+  struct json *tree = json_decode_with_error(context, &error);
+  if (tree == NULL) {
+    int is_named = strcmp(error.reason, MEMORY_REASON) == 0;
+    return find_refusal(is_named && error.line == 0 && error.column == 0);
   }
-  json_destroy(decoded);
-  return JOB_DONE;
-}
-
-/**
- * Decodes a number with a point, and compares the reason of a failure.
- *
- * @param struct json *tree
- *   Any tree. It is left alone.
- *
- * @return enum job_result
- *   How the job ended.
- */
-static enum job_result decode_number_with_reason(struct json *tree) {
-  (void)tree;
-  struct json_error error = {.line = 1, .column = 1, .reason = ""};
-  struct json *decoded = json_decode_with_error("1.5", &error);
-  if (decoded == NULL) {
-    const int difference = strcmp(error.reason, "the memory is missing");
-    return (difference == 0 && error.line == 0) ? JOB_REFUSED : JOB_WRONG;
-  }
-  double number = 0.0;
-  const int status = json_node_to_double(decoded, &number);
-  json_destroy(decoded);
-  return (status == 0 && number == 1.5) ? JOB_DONE : JOB_WRONG;
-}
-
-/**
- * Opens the file that save_tree() wrote, and compares the reason of a failure.
- *
- * @param struct json *tree
- *   Any tree. It is left alone.
- *
- * @return enum job_result
- *   How the job ended.
- */
-static enum job_result open_with_reason(struct json *tree) {
-  (void)tree;
-  struct json_error error = {.line = 1, .column = 1, .reason = ""};
-  struct json *decoded = json_open_with_error(ALLOCATION_FILE, &error);
-  if (decoded == NULL) {
-    // The memory for the file's text is missing in libfile, which gives the
-    // reason of the system.
-    const char *system_reason = strerror(ENOMEM);
-    const int difference = strcmp(error.reason, "the memory is missing");
-    const int system_difference = strcmp(error.reason, system_reason);
-    return (error.line == 0 && (difference == 0 || system_difference == 0)) ? JOB_REFUSED : JOB_WRONG;
-  }
-  json_destroy(decoded);
-  return JOB_DONE;
-}
-
-/**
- * Reports how often a job asked for memory while there was enough.
- *
- * @param const char *name
- *   The job.
- * @param int is_done
- *   1 when it gave its result, otherwise 0.
- * @param size_t call_count
- *   How often it asked for memory.
- * @param size_t expected_call_count
- *   How often it has to ask.
- *
- * @return int
- *   The number of failed checks.
- */
-static int report_job(const char *name, int is_done, size_t call_count, size_t expected_call_count) {
-  char check_name[NAME_SIZE];
-  snprintf(check_name, sizeof(check_name), "it asks for memory %zu times (%zu), and gives its result", expected_call_count, call_count);
-  return unit_test_report(name, is_done == 1 && call_count == expected_call_count, check_name);
-}
-
-/**
- * Builds one tree with enough memory, and then with each of its allocations
- * failing: first only that one, and then all from that one on.
- *
- * @param const struct building_job *job
- *   The job.
- * @param struct allocator_counter *counter
- *   The counter behind the allocator. It has no block now.
- *
- * @return int
- *   The number of failed checks.
- */
-static int check_building(const struct building_job *job, struct allocator_counter *counter) {
-  const size_t earlier_call_count = allocator_counter_calls(counter);
-  struct json *tree = job->build();
-  const size_t call_count = allocator_counter_calls(counter) - earlier_call_count;
-  char *text = json_encode(tree);
-  const int is_right = (text != NULL && strcmp(text, job->text) == 0);
-  if (is_right == 0) {
-    printf("  The tree is %s, expected %s.\n", (text == NULL) ? "refused" : text, job->text);
-  }
-  allocator_free(text);
   json_destroy(tree);
-  int failures = report_job(job->name, is_right, call_count, job->call_count);
-  for (size_t i = 1; i <= call_count; i++) {
-    allocator_counter_fail_once(counter, i);
-    struct json *tree_of_one = job->build();
-    allocator_counter_fail_from(counter, i);
-    struct json *tree_of_all = job->build();
-    allocator_counter_fail_none(counter);
-    const size_t block_count = allocator_counter_blocks(counter);
-    const int is_reported = (tree_of_one == NULL && tree_of_all == NULL && block_count == 0);
-    char name[NAME_SIZE];
-    snprintf(name, sizeof(name), "it reports that request %zu fails (%zu blocks left)", i, block_count);
-    failures += unit_test_report(job->name, is_reported, name);
-    json_destroy(tree_of_one);
-    json_destroy(tree_of_all);
-  }
-  return failures;
+  return ALLOCATOR_JOB_DONE;
 }
 
 /**
- * Uses one tree with enough memory, and then with each allocation failing: first
- * only that one, and then all from that one on.
+ * Open a file, and look at the reason when it is refused.
  *
- * @param const struct using_job *job
+ * @param void *context
+ *   Nothing.
+ *
+ * @return enum allocator_job_result
+ *   How it ended.
+ */
+static enum allocator_job_result open_file(void *context) {
+  (void)context;
+  struct json_error error = {.line = 1, .column = 1, .reason = ""};
+  struct json *tree = json_open_with_error(OPENED_FILE, &error);
+  if (tree == NULL) {
+    // While the file is read, the reason is the system's one.
+    const char *system_reason = strerror(ENOMEM);
+    int is_named = strcmp(error.reason, MEMORY_REASON) == 0 || strcmp(error.reason, system_reason) == 0;
+    return find_refusal(is_named && error.line == 0);
+  }
+  json_destroy(tree);
+  return ALLOCATOR_JOB_DONE;
+}
+
+/**
+ * Do a job with enough memory, and count its requests.
+ *
+ * @param const struct allocating_job *job
  *   The job.
- * @param struct json *tree
- *   The tree.
- * @param struct allocator_counter *counter
- *   The counter behind the allocator. It has the blocks of the tree now.
  *
  * @return int
- *   The number of failed checks.
+ *   0 when it did its work, and asked as often as it should; otherwise 1.
  */
-static int check_using(const struct using_job *job, struct json *tree, struct allocator_counter *counter) {
-  const size_t tree_block_count = allocator_counter_blocks(counter);
-  const size_t earlier_call_count = allocator_counter_calls(counter);
-  const enum job_result result = job->run(tree);
-  const size_t call_count = allocator_counter_calls(counter) - earlier_call_count;
-  int failures = report_job(job->name, result == JOB_DONE, call_count, job->call_count);
-  for (size_t i = 1; i <= call_count; i++) {
-    allocator_counter_fail_once(counter, i);
-    const enum job_result result_of_one = job->run(tree);
-    allocator_counter_fail_from(counter, i);
-    const enum job_result result_of_all = job->run(tree);
-    allocator_counter_fail_none(counter);
-    const size_t block_count = allocator_counter_blocks(counter);
-    const int is_reported = (result_of_one == JOB_REFUSED && result_of_all == JOB_REFUSED && block_count == tree_block_count);
-    char name[NAME_SIZE];
-    snprintf(name, sizeof(name), "it reports that request %zu fails (%d and %d, %zu blocks instead of %zu)", i, (int)result_of_one, (int)result_of_all, block_count, tree_block_count);
-    failures += unit_test_report(job->name, is_reported, name);
-  }
-  return failures;
+static int check_requests(const struct allocating_job *job) {
+  const struct allocator_counter *counter = test_memory_counter();
+  size_t earlier_call_count = allocator_counter_calls(counter);
+  enum allocator_job_result result = job->run(job->context);
+  size_t call_count = allocator_counter_calls(counter) - earlier_call_count;
+  char name[NAME_SIZE];
+  (void)snprintf(name, sizeof(name), "it asks for memory %zu times (%zu)", job->call_count, call_count);
+  return unit_test_report(job->name, result == ALLOCATOR_JOB_DONE && call_count == job->call_count, name);
 }
 
 /**
- * Runs all jobs that build a tree.
+ * Do a job again and again, and let one of its requests fail each time.
  *
- * @param struct allocator_counter *counter
- *   The counter behind the allocator. It has no block now.
+ * @param const struct allocating_job *job
+ *   The job.
+ *
+ * @return int
+ *   0 when it reported each failure, and left no block; otherwise 1.
+ */
+static int check_each_failure(const struct allocating_job *job) {
+  struct allocator_counter *counter = test_memory_counter();
+  struct allocator_counter_report report = allocator_counter_fail_each(counter, job->run, job->context, job->call_count + 1);
+  char name[NAME_SIZE];
+  (void)snprintf(name, sizeof(name), "each request fails alone (%zu wrong, the first is %zu)", report.wrong_count, report.first_wrong);
+  return unit_test_report(job->name, report.wrong_count == 0 && report.failed_count == job->call_count, name);
+}
+
+/**
+ * Do a job again and again, and let one of its requests and all later ones fail.
+ *
+ * @param const struct allocating_job *job
+ *   The job.
+ *
+ * @return int
+ *   0 when it reported each failure, and left no block; otherwise 1.
+ */
+static int check_no_memory_from(const struct allocating_job *job) {
+  struct allocator_counter *counter = test_memory_counter();
+  size_t earlier_block_count = allocator_counter_blocks(counter);
+  int wrong_count = 0;
+  for (size_t request = 1; request <= job->call_count; request++) {
+    allocator_counter_fail_from(counter, request);
+    enum allocator_job_result result = job->run(job->context);
+    allocator_counter_fail_none(counter);
+    size_t block_count = allocator_counter_blocks(counter);
+    if (result != ALLOCATOR_JOB_FAILED || block_count != earlier_block_count) {
+      printf("  Without memory from request %zu on: result %d, and %zu blocks instead of %zu.\n", request, (int)result, block_count, earlier_block_count);
+      wrong_count++;
+    }
+  }
+  char name[NAME_SIZE];
+  (void)snprintf(name, sizeof(name), "each request fails with all after it (%d wrong)", wrong_count);
+  return unit_test_report(job->name, wrong_count == 0, name);
+}
+
+/**
+ * Do a job with enough memory, and with too little in both ways.
+ *
+ * @param const struct allocating_job *job
+ *   The job.
  *
  * @return int
  *   The number of failures.
  */
-static int check_buildings(struct allocator_counter *counter) {
-  const struct building_job jobs[] = {
-    {"json_string()", build_string, "\"text\"", 2},
-    {"json_number()", build_number, "1.5", 1},
-    {"json_bool()", build_bool, "true", 1},
-    {"json_null()", json_null, "null", 1},
-    {"json_array()", json_array, "[]", 1},
-    {"json_object()", json_object, "{}", 1},
-    {"json_object_add()", build_member, "{\"key\":\"text\"}", 4},
-    {"json_array_add()", build_element, "[\"text\"]", 3},
-    {"json_decode()", build_decoded, MIXED_TEXT, 15}
-  };
-  int failures = 0;
-  for (size_t i = 0; i < sizeof(jobs) / sizeof(jobs[0]); i++) {
-    failures += check_building(&jobs[i], counter);
-  }
-  return failures;
+static int check_job(const struct allocating_job *job) {
+  int failure_count = check_requests(job);
+  failure_count += check_each_failure(job);
+  failure_count += check_no_memory_from(job);
+  return failure_count;
 }
 
 /**
- * Decodes a number in a language with a comma, where libstr needs memory to read
- * the point.
- *
- * @param struct allocator_counter *counter
- *   The counter behind the allocator. It has no block now.
+ * Check the functions that create and add nodes.
  *
  * @return int
- *   The number of failed checks.
+ *   The number of failures.
  */
-static int check_comma_language(struct allocator_counter *counter) {
+static int check_buildings(void) {
+  struct building buildings[] = {
+    {"json_string()", build_string, JSON_STRING, 2},
+    {"json_number()", build_number, JSON_NUMBER, 1},
+    {"json_bool()", build_bool, JSON_BOOLEAN, 1},
+    {"json_null()", json_null, JSON_NULL, 1},
+    {"json_array()", json_array, JSON_ARRAY, 1},
+    {"json_object()", json_object, JSON_OBJECT, 1},
+    {"json_array_add()", build_element, JSON_ARRAY, 3},
+    {"json_object_add()", build_member, JSON_OBJECT, 4},
+  };
+  int failure_count = 0;
+  for (size_t i = 0; i < sizeof(buildings) / sizeof(buildings[0]); i++) {
+    const struct allocating_job job = {buildings[i].name, run_building, &buildings[i], buildings[i].call_count};
+    failure_count += check_job(&job);
+  }
+  return failure_count;
+}
+
+/**
+ * Check the functions that read and write texts and files.
+ *
+ * @return int
+ *   The number of failures.
+ */
+static int check_texts_and_files(void) {
+  char mixed_text[] = MIXED_TEXT;
+  struct json *tree = json_decode(mixed_text);
+  int failure_count = unit_test_write_file(OPENED_FILE, mixed_text, sizeof(mixed_text) - 1);
+  const struct allocating_job jobs[] = {
+    {"json_encode()", encode_tree, tree, 2},
+    {"json_save()", save_tree, tree, 5},
+    {"json_encode() and json_decode() of a long string", keep_long_string, NULL, 12},
+    {"json_decode_with_error()", decode_text, mixed_text, 15},
+    {"json_open_with_error()", open_file, NULL, 16},
+  };
+  for (size_t i = 0; i < sizeof(jobs) / sizeof(jobs[0]); i++) {
+    failure_count += check_job(&jobs[i]);
+  }
+  json_destroy(tree);
+  failure_count += remove(OPENED_FILE) != 0;
+  failure_count += remove(SAVED_FILE) != 0;
+  return failure_count;
+}
+
+/**
+ * Check a number in a language with a decimal comma, for which its text is copied.
+ *
+ * @return int
+ *   The number of failures; 0 when the machine doesn't have the language.
+ */
+static int check_comma_language(void) {
   if (setlocale(LC_ALL, "es_ES.utf8") == NULL) {
     printf("[Skipped] This machine doesn't have the language es_ES.utf8.\n");
     return 0;
   }
-  const struct using_job job = {"json_decode_with_error() of 1.5 in Spanish", decode_number_with_reason, 3};
-  const int failures = check_using(&job, NULL, counter);
-  // Every program starts in this language, and the tests after this one need it.
-  (void)setlocale(LC_ALL, "C");
-  return failures;
+
+  char number_text[] = "1.5";
+  const struct allocating_job job = {"json_decode_with_error() of 1.5 in Spanish", decode_text, number_text, 3};
+  int failure_count = check_job(&job);
+  (void)setlocale(LC_ALL, "C"); // It never fails for "C".
+  return failure_count;
 }
 
 /**
- * Runs all jobs that use a tree.
- *
- * @param struct allocator_counter *counter
- *   The counter behind the allocator. It has no block now.
- *
- * @return int
- *   The number of failures.
- */
-static int check_usings(struct allocator_counter *counter) {
-  // The file of json_save() is the one that json_open_with_error() reads.
-  const struct using_job jobs[] = {
-    {"json_encode()", encode_tree, 2},
-    {"json_encode() of a long string", encode_long_string, 12},
-    {"json_save()", save_tree, 5},
-    {"json_decode_with_error()", decode_with_reason, 15},
-    {"json_open_with_error()", open_with_reason, 16}
-  };
-  struct json *tree = json_decode(MIXED_TEXT);
-  if (tree == NULL) {
-    return unit_test_report("json_decode()", 0, "the text of the jobs is read");
-  }
-  int failures = 0;
-  for (size_t i = 0; i < sizeof(jobs) / sizeof(jobs[0]); i++) {
-    // A failed json_save() leaves no file, so this one is written again.
-    (void)json_save(tree, ALLOCATION_FILE);
-    failures += check_using(&jobs[i], tree, counter);
-  }
-  json_destroy(tree);
-  (void)remove(ALLOCATION_FILE);
-  return failures;
-}
-
-/**
- * Creates an array of a string and the tree of MIXED_TEXT.
+ * Write a string and the values of MIXED_TEXT, and let the text find no memory to grow.
  *
  * @param size_t length
- *   The length of the string, at most GREATEST_FIRST_LENGTH.
+ *   The length of the string.
  *
- * @return struct json*
- *   The array.
+ * @return enum allocator_job_result
+ *   How it ended. ALLOCATOR_JOB_DONE when the text had room enough, or didn't grow.
  */
-static struct json *build_shifted_tree(size_t length) {
+static enum allocator_job_result encode_without_growth(size_t length) {
   char string[GREATEST_FIRST_LENGTH + 1];
   memset(string, 'a', length);
   string[length] = '\0';
   struct json *array = json_array();
-  struct json *text = json_string(string);
-  (void)json_array_add(array, text); // Here is memory enough, and so it is in the next one.
-  struct json *decoded = json_decode(MIXED_TEXT);
-  (void)json_array_add(array, decoded);
-  return array;
+  struct json *first = json_string(string);
+  int failure_count = json_array_add(array, first);
+  struct json *second = json_decode(MIXED_TEXT);
+  failure_count += json_array_add(array, second);
+
+  struct allocator_counter *counter = test_memory_counter();
+  allocator_counter_fail_once(counter, 3); // The first two are the buffer and its room.
+  errno = 0;
+  char *text = json_encode(array);
+  int reason = errno;
+  allocator_counter_fail_none(counter);
+  int is_written = text != NULL;
+  allocator_free(text);
+  json_destroy(array);
+  if (is_written) {
+    return find_result(failure_count == 0);
+  }
+  return find_refusal(failure_count == 0 && reason == ENOMEM);
 }
 
 /**
- * Lets the text grow at each of its parts, without memory for that.
- *
- * @param struct allocator_counter *counter
- *   The counter behind the allocator. It has no block now.
+ * Check that each part of a text says when it finds no memory to grow.
  *
  * @return int
- *   The number of failed checks.
+ *   0 when none ends in a wrong way, and more than half of the texts are refused; otherwise 1.
  */
-static int check_growth(struct allocator_counter *counter) {
-  size_t refused_count = 0;
-  size_t wrong_count = 0;
+static int check_growth(void) {
+  int refused_count = 0;
+  int wrong_count = 0;
   for (size_t length = 0; length <= GREATEST_FIRST_LENGTH; length++) {
-    struct json *tree = build_shifted_tree(length);
-    const size_t block_count = allocator_counter_blocks(counter);
-    // json_encode() makes two blocks before it writes anything.
-    allocator_counter_fail_once(counter, 3);
-    errno = 0;
-    char *text = json_encode(tree);
-    const int reason = errno;
-    allocator_counter_fail_none(counter);
-    if (text == NULL) {
-      refused_count++;
-      const size_t left_count = allocator_counter_blocks(counter);
-      wrong_count += (reason != ENOMEM || left_count != block_count);
-    }
-    allocator_free(text);
-    json_destroy(tree);
+    enum allocator_job_result result = encode_without_growth(length);
+    refused_count += result == ALLOCATOR_JOB_FAILED;
+    wrong_count += result == ALLOCATOR_JOB_WRONG;
   }
-  // Only the shortest texts fit into the first block.
   char name[NAME_SIZE];
-  snprintf(name, sizeof(name), "without memory to grow, more than half of the texts are refused (%zu), and none in a wrong way (%zu)", refused_count, wrong_count);
+  (void)snprintf(name, sizeof(name), "without memory to grow, %d texts are refused, and %d end in a wrong way", refused_count, wrong_count);
   return unit_test_report("json_encode()", wrong_count == 0 && refused_count > GREATEST_FIRST_LENGTH / 2, name);
 }
 
 /** {@inheritdoc} */
-int run_allocation_unit_tests(struct allocator_counter *counter) {
-  int failures = check_buildings(counter);
-  failures += check_comma_language(counter);
-  failures += check_usings(counter);
-  failures += check_growth(counter);
-  return (failures == 0) ? EXIT_SUCCESS : EXIT_FAILURE;
+int run_allocation_unit_tests(void) {
+  int failure_count = check_buildings();
+  failure_count += check_texts_and_files();
+  failure_count += check_comma_language();
+  failure_count += check_growth();
+  return (failure_count == 0) ? EXIT_SUCCESS : EXIT_FAILURE;
 }

@@ -288,7 +288,7 @@ static int check_deep_tree_from_outside(void) {
  *   The number of failures.
  */
 static int check_deep_tree_from_inside(void) {
-  struct json *tree = build_nested_arrays(DEEP_TREE_LEVELS);
+  struct json *tree = build_nested_tree(JSON_ARRAY, DEEP_TREE_LEVELS);
   int failure_count = unit_test_report("json_array_add()", tree != NULL, "100,000 arrays are built from the inner one");
   failure_count += check_tree_text("a tree that is too deep for a text", tree, NULL);
   json_destroy(tree);

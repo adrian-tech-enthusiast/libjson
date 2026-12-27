@@ -24,16 +24,57 @@
  * The file that a tree is saved to, one in a folder that isn't there, and one for a tree
  * that has no text.
  */
-#define SAVED_FILE "build/json_save_unit_tests.json"
-#define MISSING_FOLDER_FILE "build/json_save_unit_tests_missing/output.json"
-#define REFUSED_FILE "build/json_save_unit_tests_refused.json"
+#define SAVED_FILE "json_save_unit_tests.json"
+#define MISSING_FOLDER_FILE "json_save_unit_tests_missing/output.json"
+#define REFUSED_FILE "json_save_unit_tests_refused.json"
 
 /**
  * A symbolic link, the name that it leads to in the same folder, and the path of that file.
  */
-#define LINK_FILE "build/json_save_unit_tests_link.json"
+#define LINK_FILE "json_save_unit_tests_link.json"
 #define LINKED_NAME "json_save_unit_tests_linked.json"
-#define LINKED_FILE "build/" LINKED_NAME
+#define LINKED_FILE LINKED_NAME
+
+/**
+ * What json_save() has asked of libfile last: whether to wait for the disk.
+ */
+static enum file_sync last_sync;
+
+/**
+ * Write a file as libfile does it, under the name that the linker gives its function.
+ *
+ * @param const char *path
+ *   The path of the file.
+ * @param const char *text
+ *   The text.
+ * @param enum file_sync sync
+ *   Whether to wait until the text is on the disk.
+ *
+ * @return int
+ *   0 when the whole text is in the file; otherwise 1, with the reason in errno.
+ */
+int __real_file_replace_contents(const char *path, const char *text, enum file_sync sync);
+
+/**
+ * Take the place of file_replace_contents(): it keeps the last argument, and does the same.
+ *
+ * @param const char *path
+ *   The path of the file.
+ * @param const char *text
+ *   The text.
+ * @param enum file_sync sync
+ *   Whether to wait until the text is on the disk.
+ *
+ * @return int
+ *   0 when the whole text is in the file; otherwise 1, with the reason in errno.
+ */
+int __wrap_file_replace_contents(const char *path, const char *text, enum file_sync sync);
+
+/** {@inheritdoc} */
+int __wrap_file_replace_contents(const char *path, const char *text, enum file_sync sync) {
+  last_sync = sync;
+  return __real_file_replace_contents(path, text, sync);
+}
 
 /**
  * Check that the file holds the text of the tree, also in place of a longer one.
@@ -53,8 +94,24 @@ static int check_saved_text(void) {
     allocator_free(saved);
     json_destroy(tree);
   }
-  (void)remove(SAVED_FILE); // Only the next run would see it, and writes it anew.
+  (void)remove(SAVED_FILE); // A file that stays is noticed at the end of the program.
   return failure_count;
+}
+
+/**
+ * Check that a file is on the disk when json_save() comes back, so that a power cut can't
+ * take it.
+ *
+ * @return int
+ *   The number of failures.
+ */
+static int check_wait_for_disk(void) {
+  struct json *tree = json_decode("[1]");
+  last_sync = FILE_NOT_SYNCED;
+  int status = json_save(tree, SAVED_FILE);
+  json_destroy(tree);
+  (void)remove(SAVED_FILE); // A file that stays is noticed at the end of the program.
+  return unit_test_report("json_save()", status == 0 && last_sync == FILE_SYNCED, "it waits until the text is on the disk");
 }
 
 /**
@@ -69,7 +126,7 @@ static int check_refusals(void) {
   int failure_count = unit_test_report("json_save()", status == 1, "a missing folder gives 1");
   json_destroy(tree);
 
-  tree = build_nested_arrays(JSON_MAX_DEPTH + 1);
+  tree = build_nested_tree(JSON_ARRAY, JSON_MAX_DEPTH + 1);
   status = json_save(tree, REFUSED_FILE);
   failure_count += unit_test_report("json_save()", tree != NULL && status == 1, "a tree that is too deep gives 1");
   json_destroy(tree);
@@ -123,7 +180,7 @@ static int check_full_disk(void) {
   char *saved = file_get_contents(SAVED_FILE);
   failure_count += unit_test_text("the earlier file after that", saved, "[1]");
   allocator_free(saved);
-  (void)remove(SAVED_FILE); // Only the next run would see it, and writes it anew.
+  (void)remove(SAVED_FILE); // A file that stays is noticed at the end of the program.
   FILE *unfinished = fopen(SAVED_FILE ".unfinished", "rb");
   failure_count += unit_test_report("json_save()", unfinished == NULL, "it leaves no unfinished file");
   if (unfinished != NULL) {
@@ -155,7 +212,7 @@ static int check_symbolic_link(void) {
   saved = file_get_contents(LINKED_FILE);
   failure_count += unit_test_text("the file that the link led to", saved, "[1]");
   allocator_free(saved);
-  (void)remove(LINK_FILE); // A file that stays makes the next run fail at symlink().
+  (void)remove(LINK_FILE); // A file that stays is noticed at the end of the program.
   (void)remove(LINKED_FILE);
   return failure_count;
 }
@@ -163,6 +220,7 @@ static int check_symbolic_link(void) {
 /** {@inheritdoc} */
 int run_json_save_unit_tests(void) {
   int failure_count = check_saved_text();
+  failure_count += check_wait_for_disk();
   failure_count += check_refusals();
   failure_count += check_full_disk();
   failure_count += check_symbolic_link();

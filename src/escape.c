@@ -227,7 +227,7 @@ static uint32_t join_halves(uint32_t first_half, uint32_t second_half) {
  * @param struct string_reader *reader
  *   The reader, on the character behind the first half.
  * @param uint32_t *half_out
- *   Receives the second half, on success only.
+ *   Receives the second half. After a refusal, what is there has no meaning.
  *
  * @return int
  *   0 on success, or 1 with the reason when no second half follows.

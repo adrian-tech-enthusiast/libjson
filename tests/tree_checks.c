@@ -1,9 +1,12 @@
 /**
  * @file tree_checks.c
- * @brief What several test files check about a tree.
+ * @brief What several test files check about a tree, and the trees that they build.
  */
 
+#include <stddef.h>
+#include <string.h>
 #include <allocator.h>
+#include <strutils.h>
 #include <test.h>
 #include "tree_checks.h"
 
@@ -16,15 +19,60 @@ int check_tree_text(const char *name, const struct json *tree, const char *expec
 }
 
 /** {@inheritdoc} */
-struct json *build_nested_arrays(size_t level_count) {
-  struct json *tree = json_array();
+int check_document(const char *name, const char *document, const char *expected) {
+  struct json *tree = json_decode(document);
+  int failure_count = check_tree_text(name, tree, expected);
+  json_destroy(tree);
+  return failure_count;
+}
+
+/** {@inheritdoc} */
+int check_refused_documents(const char *const *documents, size_t document_count) {
+  int failure_count = 0;
+  for (size_t i = 0; i < document_count; i++) {
+    failure_count += check_document(documents[i], documents[i], NULL);
+  }
+  return failure_count;
+}
+
+/** {@inheritdoc} */
+int is_same_after_reading(const struct json *tree) {
+  char *text = json_encode(tree);
+  struct json *second_tree = json_decode(text);
+  char *second_text = json_encode(second_tree);
+  json_destroy(second_tree);
+  int is_same = 0;
+  if (text != NULL && second_text != NULL) {
+    is_same = strcmp(text, second_text) == 0;
+  }
+  allocator_free(text);
+  allocator_free(second_text);
+  return is_same;
+}
+
+/** {@inheritdoc} */
+struct json *build_nested_tree(enum json_type type, size_t level_count) {
+  struct json *tree = (type == JSON_ARRAY) ? json_array() : json_object();
   for (size_t i = 1; i < level_count; i++) {
-    struct json *outer = json_array();
-    if (json_array_add(outer, tree) != 0) {
+    struct json *outer = (type == JSON_ARRAY) ? json_array() : json_object();
+    int status = (type == JSON_ARRAY) ? json_array_add(outer, tree) : json_object_add(outer, "a", tree);
+    if (status != 0) {
       json_destroy(outer);
       return NULL;
     }
     tree = outer;
   }
   return tree;
+}
+
+/** {@inheritdoc} */
+char *join_texts(const char *first, const char *second, const char *third) {
+  struct st_buffer *buffer = st_buffer_create(0);
+  // The buffer remembers when it refuses one, and then it gives no text.
+  (void)st_buffer_append(buffer, first);
+  (void)st_buffer_append(buffer, second);
+  (void)st_buffer_append(buffer, third);
+  char *text = st_buffer_take_text(buffer);
+  st_buffer_destroy(buffer);
+  return text;
 }

@@ -1,6 +1,6 @@
 /**
  * @file tree_checks.h
- * @brief What several test files check about a tree.
+ * @brief What several test files check about a tree, and the trees that they build.
  */
 
 #ifndef TREE_CHECKS_H
@@ -24,14 +24,71 @@
 int check_tree_text(const char *name, const struct json *tree, const char *expected);
 
 /**
- * Build arrays that lie inside each other, from the inner one to the outer one.
+ * Check the tree that json_decode() makes of a text, by the text that it gives again.
  *
+ * @param const char *name
+ *   What is checked, for the report.
+ * @param const char *document
+ *   The text.
+ * @param const char *expected
+ *   What json_encode() writes of the tree; NULL when the text has to be refused.
+ *
+ * @return int
+ *   0 when it is right; otherwise 1.
+ */
+int check_document(const char *name, const char *document, const char *expected);
+
+/**
+ * Check that json_decode() refuses each text of a list.
+ *
+ * @param const char *const *documents
+ *   The texts, which can be printed as they are.
+ * @param size_t document_count
+ *   Their number.
+ *
+ * @return int
+ *   The number of texts that were accepted.
+ */
+int check_refused_documents(const char *const *documents, size_t document_count);
+
+/**
+ * Tell whether a tree gives the same text again after its text was read.
+ *
+ * @param const struct json *tree
+ *   The tree.
+ *
+ * @return int
+ *   1 when it does; 0 when it doesn't, or when a text is refused.
+ */
+int is_same_after_reading(const struct json *tree);
+
+/**
+ * Build arrays or objects that lie inside each other, from the inner one to the outer one.
+ *
+ * @param enum json_type type
+ *   JSON_ARRAY, or JSON_OBJECT for objects with one member "a".
  * @param size_t level_count
  *   Their number, from 1.
  *
  * @return struct json*
- *   The outer one, which json_destroy() frees. NULL when an array couldn't be added.
+ *   The outer one, which json_destroy() frees. NULL when one couldn't be added.
  */
-struct json *build_nested_arrays(size_t level_count);
+struct json *build_nested_tree(enum json_type type, size_t level_count);
+
+/**
+ * Write three texts behind each other.
+ *
+ * @param const char *first
+ *   The first one.
+ * @param const char *second
+ *   The second one.
+ * @param const char *third
+ *   The third one.
+ *
+ * @return char*
+ *   The whole text, which the caller frees with allocator_free(). NULL when the memory is
+ *   missing.
+ */
+char *join_texts(const char *first, const char *second, const char *third);
 
 #endif // TREE_CHECKS_H

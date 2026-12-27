@@ -179,11 +179,11 @@ static int check_long_array(int goes_forward) {
  *   The number of failures.
  */
 static int check_deep_trees(void) {
-  struct json *tree = build_nested_arrays(LARGE_COUNT);
+  struct json *tree = build_nested_tree(JSON_ARRAY, LARGE_COUNT);
   int failure_count = unit_test_report("json_destroy()", tree != NULL, "it frees 100,000 levels");
   json_destroy(tree);
 
-  tree = build_nested_arrays(LARGE_COUNT);
+  tree = build_nested_tree(JSON_ARRAY, LARGE_COUNT);
   struct json *middle = tree;
   for (int i = 0; i < LARGE_COUNT / 2; i++) {
     middle = json_first_child(middle);

@@ -13,8 +13,8 @@
 /**
  * The file that is read, and one that isn't there.
  */
-#define DOCUMENT_FILE "build/json_open_unit_tests.json"
-#define MISSING_FILE "build/json_open_unit_tests_missing.json"
+#define DOCUMENT_FILE "json_open_unit_tests.json"
+#define MISSING_FILE "json_open_unit_tests_missing.json"
 
 /**
  * Check the tree of a file.
@@ -33,7 +33,7 @@ static int check_file(const char *text, const char *expected) {
   struct json *tree = json_open(DOCUMENT_FILE);
   failure_count += check_tree_text("json_open()", tree, expected);
   json_destroy(tree);
-  (void)remove(DOCUMENT_FILE); // Only the next run would see it, and writes it anew.
+  (void)remove(DOCUMENT_FILE); // A file that stays is noticed at the end of the program.
   return failure_count;
 }
 
