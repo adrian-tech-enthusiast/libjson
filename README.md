@@ -17,8 +17,8 @@ nodes, builds and searches that tree, and writes it back as text.
   walk through all children with `json_first_child()` and `json_next()`.
 - **Strings as JSON defines them:** an escape such as `\n` or `\u00e9` becomes its character when a
   text is read, and a character that needs an escape gets one when it is written.
-- **Wrong input is refused, with the reason and its place:** a text that isn't valid JSON gives NULL.
-  So does one where arrays and objects lie inside each other more than 512 levels deep
+- **Wrong input is refused, with the reason and its place:** a text that isn't valid JSON gives
+  NULL. So does one where arrays and objects lie inside each other more than 512 levels deep
   (`JSON_MAX_DEPTH`).
 - **No surprises for your program:** the library prints nothing, and its memory comes from
   liballocator, so your program decides about both.
@@ -34,10 +34,10 @@ nodes, builds and searches that tree, and writes it back as text.
 RFC 8259 leaves some things open, or allows a limit (section 9). This is what the library does:
 
 - **Depth:** arrays and objects lie inside each other at most 512 levels deep.
-- **Numbers:** each one becomes a `double`. One that is too large for it, such as `1e400`, is refused,
-  and one that is too small becomes 0 or the nearest number that a `double` has.
-- **Strings:** `\u0000` is refused, because a C text can't hold it. So is half of a surrogate pair. The
-  library doesn't check that the other bytes of a string are UTF-8.
+- **Numbers:** each one becomes a `double`. One that is too large for it, such as `1e400`, is
+  refused, and one that is too small becomes 0 or the nearest number that a `double` has.
+- **Strings:** `\u0000` is refused, because a C text can't hold it. So is half of a surrogate pair.
+  The library doesn't check that the other bytes of a string are UTF-8.
 - **A name that stands twice in one object:** both members stay in the tree and are written again.
   `json_find_node()` gives the first one.
 - **A byte order mark** at the start of a text is refused.
@@ -48,7 +48,7 @@ You need a C compiler, such as `gcc` or `clang`. These libraries come first:
 
 | Library | Version | What it does here |
 |---|---|---|
-| [liballocator](https://github.com/adrian-tech-enthusiast/liballocator#installation) | [2.1.0](https://github.com/adrian-tech-enthusiast/liballocator/releases/tag/v2.1.0) or later | gives the memory, and lets your program replace where it comes from |
+| [liballocator](https://github.com/adrian-tech-enthusiast/liballocator#installation) | [2.2.0](https://github.com/adrian-tech-enthusiast/liballocator/releases/tag/v2.2.0) or later | gives the memory, and lets your program replace where it comes from |
 | [libstr](https://github.com/adrian-tech-enthusiast/libstr#installation) | [5.1.0](https://github.com/adrian-tech-enthusiast/libstr/releases/tag/v5.1.0) or later | reads and builds texts |
 | [libfile](https://github.com/adrian-tech-enthusiast/libfile#installation) | [3.0.0](https://github.com/adrian-tech-enthusiast/libfile/releases/tag/v3.0.0) or later | reads and writes files |
 
@@ -73,10 +73,10 @@ version 4.0.3:
    ldconfig -p | grep libjson.so
    ```
 
-To put the library into your program instead, link `libjson.a` from the same release, and after it
-`libfile.a`, `libstr.a` and `liballocator.a`, in this order. To build both yourself, clone the
-repository, run `.github/build.sh`, and then `sudo .github/build.sh install`, which writes to
-`/usr/local`, or to the folder in `PREFIX`.
+To put the library into your program instead, take `libjson.a` from the same release;
+[Compiling](#compiling) has the command. To build both yourself, clone the repository, run
+`.github/build.sh`, and then `sudo .github/build.sh install`, which writes to `/usr/local`, or to
+the folder in `PREFIX`.
 
 ## Usage
 
@@ -91,14 +91,15 @@ It builds an object, writes it as text, and reads one value back from the text:
 #include <stdlib.h>
 
 int main(void) {
-  // Build {"employee": {"name": "John", "age": 30, "city": "New York"}}.
+  // Build {"employee": {"name": "John", "age": 30, "city": "New York"}}. Each call takes its node
+  // over, also when it refuses it, so only the document is left to free.
   struct json *employee = json_object();
   int failure_count = json_object_add(employee, "name", json_string("John"));
   failure_count += json_object_add(employee, "age", json_number(30));
   failure_count += json_object_add(employee, "city", json_string("New York"));
   struct json *document = json_object();
   failure_count += json_object_add(document, "employee", employee);
-  // A node that could not be made is refused here too, so one look at the sum is enough.
+  // A node that couldn't be made is refused too, so one look at the sum is enough.
   if (failure_count != 0) {
     json_destroy(document);
     return EXIT_FAILURE;
@@ -115,7 +116,8 @@ int main(void) {
   // Read the text, and find a value by its path.
   struct json *decoded = json_decode(text);
   allocator_free(text);
-  const char *city = json_node_to_text(json_find_node(decoded, "employee.city", '.'));
+  const struct json *city_node = json_find_node(decoded, "employee.city", '.');
+  const char *city = json_node_to_text(city_node);
   if (city == NULL) {
     json_destroy(decoded);
     return EXIT_FAILURE;
@@ -147,7 +149,7 @@ int main(void) {
   struct json *numbers = json_decode_with_error("[\n  1,\n  2\n  3\n]", &error);
   if (numbers == NULL) {
     char text[JSON_ERROR_TEXT_SIZE];
-    json_error_text(&error, text, sizeof(text));
+    (void)json_error_text(&error, text, sizeof(text)); // Each reason fits into this size.
     printf("The numbers can't be read: %s.\n", text);
   }
   json_destroy(numbers);
@@ -169,6 +171,13 @@ Save an example as `my_program.c`, and link it with the libraries:
 gcc -o my_program my_program.c -ljson -lallocator
 ```
 
+With the static libraries, the program needs none of them when it runs. Each one comes before those
+that it calls:
+
+```bash
+gcc -o my_program my_program.c libjson.a libfile.a libstr.a liballocator.a
+```
+
 ## API
 
 Each function is described in [`include/json.h`](include/json.h):
@@ -187,6 +196,69 @@ Each function is described in [`include/json.h`](include/json.h):
 | `json_type()`, `json_key()`, `json_first_child()`, `json_next()` | tell what a node is and what it is called, and walk through a tree |
 | `json_node_to_text()`, `json_node_to_double()`, `json_node_to_int()`, `json_node_to_bool()` | read a node's value, or refuse the node |
 | `json_destroy()` | free a node with everything in it |
+
+## From version 4 to version 5
+
+**Begin with each `json_push()`.** A refused child stayed yours in version 4. Now the library frees
+it, so a `json_destroy()` of your own behind a refused call would free it a second time:
+
+```c
+// Version 4
+if (json_push(array, child) != 0) {
+  json_destroy(child);
+}
+
+// Version 5
+int status = json_array_add(array, child);
+```
+
+The compiler finds each `json_push()`, and nothing tells you about the `json_destroy()` behind it.
+Only a child that is part of a tree already isn't freed: it stays where it is.
+
+The compiler doesn't find these two either:
+
+- **`json_destroy()` frees the node that it gets, with what is in it.** Version 4 freed the nodes
+  behind it too. A chain of nodes that you kept without an array now needs one call for each. A node
+  inside a tree is taken out first, so the tree stays whole.
+- **An empty part of a path is the empty name.** Version 4 left it out, so that `a..b` found what
+  `a.b` finds.
+
+Version 4 kept a member of an object as an object with one child, or as a value with a key, and some
+functions took only one of the two. Now an object is one node, and its children are its values, each
+with its key. Only the library fills a node, so `struct json` has no fields for you any more. The
+compiler finds each of these places:
+
+| Version 4 | Version 5 |
+|---|---|
+| `json_push(array, child)` | `json_array_add(array, child)` |
+| `json_push(object, json_object_string("a", "b"))` | `json_object_add(object, "a", json_string("b"))` |
+| `json_object("a", value)`, `json_object_number()` | `json_object()`, and `json_object_add()` for each member |
+| `json_empty_object()` | `json_object()` |
+| `json_push_multiple()`, `json_destroy_multiple()` | a loop over `json_array_add()`, or over `json_destroy()` |
+| `json_create(type, value)` | the function for the type, such as `json_string()` |
+| `node->type`, `node->key` | `json_type(node)`, `json_key(node)` |
+| `node->value` of an array or an object, `node->next` | `json_first_child(node)`, `json_next(node)` |
+| `node->value` of a string, a number or a truth value | `json_node_to_text()`, `json_node_to_double()`, `json_node_to_bool()` |
+| `json_value_to_double()`, `json_number_value_to_int()` | `json_node_to_double()`, `json_node_to_int()` |
+| `json_get_number(root, "a.b")` | `json_find_node(root, "a.b", '.')`, and `json_node_to_double()` |
+| `json_number_string()`, and all other functions with a number in a string | gone: `json_number()` writes every `double` so that it is the same when it is read |
+
+The library also does something else in these calls, and the compiler finds none of them:
+
+- **`json_get_object()` and `json_get_array()` give the object or the array itself, also an empty
+  one.** Version 4 gave NULL for an empty one, and the first member of an object that was read.
+- **`json_find_node_by_index()` refuses an object.** Version 4 looked for a member with the number
+  as its name.
+- **`json_node_to_int()` refuses 2.75.** Version 4 cut the decimals off.
+- **`json_number()` refuses "not a number" and the infinities.** Version 4 made a node that
+  `json_encode()` refused later.
+- **`json_save()` keeps the earlier file when something fails,** also after a power cut. It writes
+  `<path>.unfinished` first, so your program needs the right to create a file in the folder. It
+  waits for the disk, which takes a few milliseconds, and it refuses a pipe and a device.
+- **`json_save()` replaces a symbolic link** by the new file. Version 4 wrote into the file that the
+  link leads to. To write there, give the path of that file.
+- **0 is `JSON_NONE` in `enum json_type`,** the answer of `json_type()` for NULL. It was
+  `JSON_STRING`, and each type has the next number now.
 
 ## Contributing
 

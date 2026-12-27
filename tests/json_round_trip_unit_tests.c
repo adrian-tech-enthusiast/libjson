@@ -1,788 +1,339 @@
+/**
+ * @file json_round_trip_unit_tests.c
+ * @brief The tests with random trees and random texts.
+ */
+
+#include <ctype.h>
+#include <stddef.h>
+#include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <allocator.h>
 #include <prng.h>
 #include <test.h>
-#include "../include/json.h"
 #include "json_round_trip_unit_tests.h"
+#include "tree_checks.h"
 
 /**
- * The generator of the random numbers, and its start. It draws the same documents
- * and inputs in every run, so a failure comes back.
+ * How many random trees are tried, and how many random texts.
  */
-static struct prng *generator = NULL;
-#define RANDOM_SEED 1
+#define TREE_COUNT 50
+#define TEXT_COUNT 200
 
 /**
- * The document string alphabet: printable ASCII 0x20 to 0x7E, with the quote
- * and the backslash, which the encoder writes as escapes.
+ * The most levels of a random tree below its root, and the most children of a node.
  */
-static const char document_alphabet[] = " !\"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{|}~";
+#define MOST_LEVELS 4
+#define MOST_CHILDREN 3
 
 /**
- * The pool of tricky finite doubles the random numbers draw from: the two
- * zeroes, the whole numbers, one tenth, which the encoder writes with its
- * full precision, and the two exponent forms. The encoder refuses NaN and
- * infinity (RFC 8259, section 6), so no generated number is one of them.
+ * The most characters of a random string in a tree, and of a random text.
  */
-static const double number_pool[] = {0.0, -0.0, 1.0, -1.0, 0.5, 0.1, 2.5, 100.0, 1e300, 1e-300};
+#define MOST_STRING_CHARACTERS 8
+#define MOST_TEXT_CHARACTERS 80
 
 /**
- * The powers of ten the random numbers divide by: 10 to the power 0 to 6.
+ * The first printable character of ASCII, and how many there are.
  */
-static const unsigned long long decimal_divisors[] = {1ULL, 10ULL, 100ULL, 1000ULL, 10000ULL, 100000ULL, 1000000ULL};
+#define FIRST_PRINTABLE 32
+#define PRINTABLE_COUNT 95
 
 /**
- * The greatest length a document string reaches.
+ * What became of a text.
  */
-static const size_t max_document_string_length = 8;
-
-/**
- * The greatest depth a document's containers reach: the root plus three
- * levels below it.
- */
-static const size_t max_depth = 4;
-
-/**
- * The greatest number of children a container holds.
- */
-static const size_t max_children = 3;
-
-/**
- * The number of random valid documents the round-trip check runs.
- */
-static const size_t document_count = 50;
-
-/**
- * The number of random inputs the random-input check runs.
- */
-static const size_t input_count = 200;
-
-/**
- * The greatest length a random input reaches.
- */
-static const size_t max_input_length = 80;
-
-/**
- * The JSON whitespace characters: space, tab, line feed and carriage return
- * (RFC 8259, section 2), the characters a JSON text may carry around its one
- * value.
- */
-static const char json_whitespace[] = {' ', '\t', '\n', '\r'};
-
-/**
- * The number of JSON whitespace characters.
- */
-static const size_t json_whitespace_count = sizeof(json_whitespace) / sizeof(json_whitespace[0]);
-
-/**
- * The trailing character's range: printable ASCII 0x21 to 0x7E, space
- * (0x20), the only printable whitespace, excluded.
- */
-static const size_t trailing_character_count = 94;
-
-/**
- * The buffer sizes the generated text is built in. Enum constants, so the
- * buffers are fixed-size arrays: the build's -Wvla flag refuses
- * variable-length ones.
- */
-enum round_trip_buffer_size {
-  /**
-   * The buffer of a document string: the greatest length of 8 characters
-   * plus the terminating NUL.
-   */
-  DOCUMENT_STRING_BUFFER = 9,
+enum reading {
 
   /**
-   * The buffer of a random input: the greatest length of 80 characters plus
-   * the terminating NUL.
+   * It was refused.
    */
-  RANDOM_INPUT_BUFFER = 81
+  READING_REFUSED,
+
+  /**
+   * It gave a tree that is the same after it was written and read.
+   */
+  READING_KEPT,
+
+  /**
+   * It gave another tree.
+   */
+  READING_WRONG,
+
+  /**
+   * How many answers there are.
+   */
+  READING_COUNT
 };
 
 /**
- * Checks whether a character is a digit.
+ * Write random printable characters.
  *
- * @param const char character
- *   The character to check.
- *
- * @return int
- *   Returns 1 if the character is one of '0' to '9', otherwise 0.
- */
-static int is_digit(const char character) {
-  if (character >= '0' && character <= '9') {
-    return 1;
-  }
-  return 0;
-}
-
-/**
- * Fills a buffer with a random document string's text.
- *
- * The text is 0 to max_document_string_length characters of the document
- * alphabet. The round-trip reads it back unchanged.
- *
+ * @param struct prng *prng
+ *   The generator.
  * @param char *text
- *   The buffer to fill; at least DOCUMENT_STRING_BUFFER bytes.
+ *   Receives them, with a NUL behind them.
+ * @param size_t most_characters
+ *   Their greatest number.
  */
-static void fill_document_string(char *text) {
-  // The text's length: 0 to the greatest length.
-  const size_t length = (size_t)prng_next_below(generator, max_document_string_length + 1);
-  // The alphabet's length, without the closing NUL.
-  const size_t alphabet_length = sizeof(document_alphabet) - 1;
-  // Loop through the characters.
-  for (size_t i = 0; i < length; ++i) {
-    // The next alphabet character.
-    const size_t position = (size_t)prng_next_below(generator, alphabet_length);
-    text[i] = document_alphabet[position];
+static void fill_random_text(struct prng *prng, char *text, size_t most_characters) {
+  size_t length = prng_next_below(prng, most_characters + 1);
+  for (size_t i = 0; i < length; i++) {
+    text[i] = (char)(FIRST_PRINTABLE + prng_next_below(prng, PRINTABLE_COUNT));
   }
-  // End the text.
   text[length] = '\0';
 }
 
 /**
- * Builds a random string node.
+ * Draw a number: a special one, or one with up to six decimals. The library writes each of
+ * them so that it is the same number when it is read.
  *
- * @return struct json*
- *   Returns the string node, or NULL when the allocation fails.
- */
-static struct json *build_random_string(void) {
-  // The string's text.
-  char text[DOCUMENT_STRING_BUFFER];
-  fill_document_string(text);
-  return json_string(text);
-}
-
-/**
- * Draws a random finite double.
- *
- * Every third number comes from the pool of tricky values; the rest are a
- * random integer from 0 to 9999 divided by a power of ten from 1 to
- * 1000000, with a random sign. The encoder writes any finite double with
- * 17 significant digits, which reads back bit for bit, so every drawn
- * number round-trips through its text.
+ * @param struct prng *prng
+ *   The generator.
  *
  * @return double
- *   Returns the drawn number.
+ *   The number.
  */
-static double build_random_number(void) {
-  // Every third number comes from the pool.
-  if (prng_next_below(generator, 3) == 0) {
-    // The pool's size.
-    const size_t pool_count = sizeof(number_pool) / sizeof(number_pool[0]);
-    // The drawn pool entry.
-    const size_t pool_position = (size_t)prng_next_below(generator, pool_count);
-    return number_pool[pool_position];
+static double draw_number(struct prng *prng) {
+  const double special_numbers[] = {0.0, -0.0, 1.0, -1.0, 0.5, 0.1, 2.5, 100.0, 1e300, 1e-300};
+  if (prng_next_below(prng, 3) == 0) {
+    uint64_t position = prng_next_below(prng, sizeof(special_numbers) / sizeof(special_numbers[0]));
+    return special_numbers[position];
   }
-  // Otherwise a random integer over a power of ten.
-  // The numerator: 0 to 9999.
-  const size_t numerator = (size_t)prng_next_below(generator, 10000);
-  // The exponent's power: 0 to 6.
-  const size_t exponent = (size_t)prng_next_below(generator, 7);
-  // The divisor as a double.
-  const double divisor = (double)decimal_divisors[exponent];
-  // The numerator as a double.
-  double number = (double)numerator;
-  // Divide by the power of ten.
-  number = number / divisor;
-  // Give the number a random sign.
-  if (prng_next_below(generator, 2) == 0) {
-    number = -number;
-  }
-  return number;
+
+  const double divisors[] = {1.0, 1e1, 1e2, 1e3, 1e4, 1e5, 1e6};
+  uint64_t position = prng_next_below(prng, sizeof(divisors) / sizeof(divisors[0]));
+  uint64_t digits = prng_next_below(prng, 10000);
+  double sign = (prng_next_below(prng, 2) == 0) ? -1.0 : 1.0;
+  return sign * (double)digits / divisors[position];
 }
 
 /**
- * Builds a random leaf node: a string, a number, a boolean, or null.
+ * Build a random node that has no children.
+ *
+ * @param struct prng *prng
+ *   The generator.
  *
  * @return struct json*
- *   Returns the leaf node, or NULL when the allocation fails.
+ *   The node, or NULL when the memory is missing.
  */
-static struct json *build_random_leaf(void) {
-  // The leaf's kind: string, number, boolean, or null.
-  const size_t kind = (size_t)prng_next_below(generator, 4);
+static struct json *build_random_value(struct prng *prng) {
+  uint64_t kind = prng_next_below(prng, 4);
   if (kind == 0) {
-    return build_random_string();
+    char text[MOST_STRING_CHARACTERS + 1];
+    fill_random_text(prng, text, MOST_STRING_CHARACTERS);
+    return json_string(text);
   }
   if (kind == 1) {
-    // The number node carries one heap double.
-    const double number = build_random_number();
+    double number = draw_number(prng);
     return json_number(number);
   }
   if (kind == 2) {
-    // The boolean node carries one heap int.
-    const int flag = (int)prng_next_below(generator, 2);
-    return json_bool(flag);
+    int is_true = (int)prng_next_below(prng, 2);
+    return json_bool(is_true);
   }
   return json_null();
 }
 
 /**
- * The container builders draw their children with build_random_node(), and
- * build_random_node() picks the container kinds, so the two call each other
- * across the file; the prototypes below bridge the definitions further down.
- */
-
-/**
- * Builds a random array node with children one level down.
+ * Build a random tree.
  *
- * @param const size_t remaining_depth
- *   The depth the children build at.
+ * @param struct prng *prng
+ *   The generator.
+ * @param int level_count
+ *   The most levels below its root. With 0, it is a value without children.
  *
  * @return struct json*
- *   Returns the array node, or NULL when an allocation fails.
+ *   The tree, which json_destroy() frees. NULL when a node couldn't be added.
  */
-static struct json *build_random_array(const size_t remaining_depth);
+static struct json *build_random_tree(struct prng *prng, int level_count) {
+  uint64_t kind = prng_next_below(prng, 3);
+  if (level_count == 0 || kind == 0) {
+    return build_random_value(prng);
+  }
 
-/**
- * Builds a random object node with members one level down.
- *
- * @param const size_t remaining_depth
- *   The depth the members' values build at.
- *
- * @return struct json*
- *   Returns the object node, or NULL when an allocation fails.
- */
-static struct json *build_random_object(const size_t remaining_depth);
-
-/**
- * Builds a random node of the document.
- *
- * A node at the bottom of the depth is a leaf: a string, a number, a
- * boolean, or null. A node above it is an array, an object, or a leaf one
- * level up, so every shape appears inside the document's bounds.
- *
- * @param const size_t remaining_depth
- *   The depth left below this node.
- *
- * @return struct json*
- *   Returns the node, or NULL when an allocation fails.
- */
-static struct json *build_random_node(const size_t remaining_depth) {
-  // A leaf at the bottom of the depth.
-  if (remaining_depth == 0) {
-    return build_random_leaf();
-  }
-  // The node's kind: an array, an object, or a leaf one level up.
-  const size_t kind = (size_t)prng_next_below(generator, 6);
-  if (kind <= 1) {
-    return build_random_array(remaining_depth - 1);
-  }
-  if (kind <= 3) {
-    return build_random_object(remaining_depth - 1);
-  }
-  return build_random_leaf();
-}
-
-/**
- * Builds a random array node.
- *
- * The array holds 0 to max_children elements, each one level down, so the
- * empty array appears too. At depth 0 it is always empty. A failed element
- * build fails the whole array, and the caller destroys what it built.
- *
- * @param const size_t remaining_depth
- *   The depth the elements build at.
- *
- * @return struct json*
- *   Returns the array node, or NULL when an allocation fails.
- */
-static struct json *build_random_array(const size_t remaining_depth) {
-  // The array container, without elements.
-  struct json *array = json_array();
-  if (array == NULL) {
-    return NULL;
-  }
-  // No element fits below the last level.
-  if (remaining_depth == 0) {
-    return array;
-  }
-  // The element count: 0 to the greatest count.
-  const size_t children = (size_t)prng_next_below(generator, max_children + 1);
-  // Loop through the elements.
-  for (size_t i = 0; i < children; ++i) {
-    // Build the element one level down.
-    struct json *child = build_random_node(remaining_depth);
-    if (child == NULL) {
-      // The failed element build fails the array.
-      json_destroy(array);
-      return NULL;
-    }
-    // Link the element; the container takes ownership of it.
-    if (json_array_add(array, child) != 0) {
-      json_destroy(array);
+  struct json *tree = (kind == 1) ? json_array() : json_object();
+  uint64_t child_count = prng_next_below(prng, MOST_CHILDREN + 1);
+  for (uint64_t i = 0; i < child_count; i++) {
+    char key[MOST_STRING_CHARACTERS + 1];
+    fill_random_text(prng, key, MOST_STRING_CHARACTERS);
+    struct json *child = build_random_tree(prng, level_count - 1);
+    int status = (kind == 1) ? json_array_add(tree, child) : json_object_add(tree, key, child);
+    if (status != 0) {
+      json_destroy(tree);
       return NULL;
     }
   }
-  return array;
+  return tree;
 }
 
 /**
- * Builds a random object node.
+ * Write the text of a random tree.
  *
- * The object holds 0 to max_children members, so the empty object appears
- * too. The keys 'k0' to 'k2' are unique within the object, so the decoder
- * keeps every member. A member's value is a nested container when the depth
- * allows, else a string or a number. A failed member build fails the whole
- * object.
+ * @param struct prng *prng
+ *   The generator.
  *
- * @param const size_t remaining_depth
- *   The depth the members' values build at.
- *
- * @return struct json*
- *   Returns the object node, or NULL when an allocation fails.
+ * @return char*
+ *   The text, which the caller frees with allocator_free(). NULL when the memory is missing.
  */
-static struct json *build_random_object(const size_t remaining_depth) {
-  // The object container, without members.
-  struct json *object = json_object();
-  if (object == NULL) {
-    return NULL;
-  }
-  // The member count: 0 to the greatest count.
-  const size_t members = (size_t)prng_next_below(generator, max_children + 1);
-  // Loop through the members.
-  for (size_t i = 0; i < members; ++i) {
-    // The member's key: 'k' plus the index's digit.
-    char key[] = "k0";
-    key[1] = (char)('0' + i);
-    // The value: a nested container, a string, or a number.
-    struct json *value = NULL;
-    if (remaining_depth > 0 && prng_next_below(generator, 3) == 0) {
-      value = build_random_node(remaining_depth);
-    } else if (prng_next_below(generator, 2) == 0) {
-      value = build_random_string();
-    } else {
-      double number = build_random_number();
-      value = json_number(number);
-    }
-    // A value that is missing is refused, and the object fails with it.
-    if (json_object_add(object, key, value) != 0) {
-      json_destroy(object);
-      return NULL;
-    }
-  }
-  return object;
+static char *write_random_tree(struct prng *prng) {
+  struct json *tree = build_random_tree(prng, MOST_LEVELS);
+  char *text = json_encode(tree);
+  json_destroy(tree);
+  return text;
 }
 
 /**
- * Fills a buffer with a random input string.
+ * Check that a text with random white space on both sides gives the same tree.
  *
- * The input is 0 to max_input_length characters of printable ASCII
- * 0x20 to 0x7E, quotes and backslashes included: the input must exercise
- * the decoder's whole grammar, valid runs and invalid ones alike.
- *
- * @param char *input
- *   The buffer to fill; at least RANDOM_INPUT_BUFFER bytes.
- */
-static void fill_random_input(char *input) {
-  // The input's length: 0 to the greatest length.
-  const size_t length = (size_t)prng_next_below(generator, max_input_length + 1);
-  // The printable ASCII range's size: 0x20 to 0x7E.
-  const size_t printable_count = 95;
-  // Loop through the characters.
-  for (size_t i = 0; i < length; ++i) {
-    // The character's offset into the range.
-    const size_t offset = (size_t)prng_next_below(generator, printable_count);
-    input[i] = (char)(0x20 + offset);
-  }
-  // End the input.
-  input[length] = '\0';
-}
-
-/**
- * Checks that one document's encoded text round-trips through its tree.
- *
- * The check decodes the text back to a tree, encodes that tree again, and
- * requires the second encoding to be byte for byte the same text, the
- * round-trip the issue asks for. The check then destroys the tree and frees
- * the second text, so the memory checks that run the tests fail the run
- * while any block leaks.
- *
- * @param const char *encoded
- *   The document's encoded text.
- * @param const size_t number
- *   The document's number in the run, for the error messages.
+ * @param struct prng *prng
+ *   The generator.
+ * @param const char *text
+ *   What json_encode() wrote of a tree.
  *
  * @return int
- *   EXIT_SUCCESS if the text round-trips, otherwise EXIT_FAILURE.
+ *   0 when it does; otherwise 1.
  */
-static int check_encoded_text_round_trips(const char *encoded, const size_t number) {
-  // Decode the text back to a tree.
-  struct json *decoded = json_decode(encoded);
-  if (decoded == NULL) {
-    fprintf(stderr, "Error: the random document %zu's text failed to decode.\n", number);
-    return EXIT_FAILURE;
-  }
-  // Encode the decoded tree again.
-  char *reencoded = json_encode(decoded);
-  if (reencoded == NULL) {
-    fprintf(stderr, "Error: the random document %zu's decoded tree failed to re-encode.\n", number);
-    json_destroy(decoded);
-    return EXIT_FAILURE;
-  }
-  // The second encoding must be the same text as the first.
-  if (strcmp(reencoded, encoded) != 0) {
-    fprintf(stderr, "Error: the random document %zu round-tripped to '%s'; expected '%s'.\n", number, reencoded, encoded);
-    allocator_free(reencoded);
-    json_destroy(decoded);
-    return EXIT_FAILURE;
-  }
-  // Clean up: destroy the tree and free the second text.
-  json_destroy(decoded);
-  allocator_free(reencoded);
-  return EXIT_SUCCESS;
+static int check_white_space_around(struct prng *prng, const char *text) {
+  const char *const spaces[] = {"", " ", "\t", "\n", "\r"};
+  uint64_t first = prng_next_below(prng, sizeof(spaces) / sizeof(spaces[0]));
+  uint64_t last = prng_next_below(prng, sizeof(spaces) / sizeof(spaces[0]));
+  char *longer_text = join_texts(spaces[first], text, spaces[last]);
+  int failure_count = check_document("a random tree with white space around its text", longer_text, text);
+  allocator_free(longer_text);
+  return failure_count;
 }
 
 /**
- * Checks that one document followed by a random printable character other
- * than whitespace is refused.
+ * Check that a text with one more visible character is refused.
  *
- * A JSON text is one value (RFC 8259, section 2): the document's text with
- * one more character after it is not JSON, and json_decode() must refuse it
- * by returning NULL, instead of dropping the character and returning the
- * document's tree. The one exception is a digit drawn for a document whose
- * text ends in a digit: the two digits can form one number, as "1" and '5'
- * make "15", and the decode may return that number's tree. Every other
- * character cannot merge with the text, and the decode must refuse it.
- *
- * @param const char *encoded
- *   The document's encoded text.
- * @param const size_t number
- *   The document's number in the run, for the error messages.
+ * @param struct prng *prng
+ *   The generator.
+ * @param const char *text
+ *   What json_encode() wrote of a tree.
  *
  * @return int
- *   EXIT_SUCCESS if the text is refused, otherwise EXIT_FAILURE.
+ *   0 when it is; otherwise 1.
  */
-static int check_trailing_character_is_refused(const char *encoded, const size_t number) {
-  // The appended character: printable ASCII 0x21 to 0x7E, space excluded.
-  const char trailing = (char)(0x21 + prng_next_below(generator, trailing_character_count));
-  // The document's text's length, never zero: every tree encodes to at
-  // least one character.
-  const size_t encoded_length = strlen(encoded);
-  // The text with the character appended: the text's length, plus the
-  // character and the closing NUL.
-  char *padded = allocator_allocate(encoded_length + 2, sizeof(char));
-  if (padded == NULL) {
-    fprintf(stderr, "Error: the random document %zu's padded text failed to allocate.\n", number);
-    return EXIT_FAILURE;
+static int check_character_behind(struct prng *prng, const char *text) {
+  const char character[] = {(char)(FIRST_PRINTABLE + 1 + prng_next_below(prng, PRINTABLE_COUNT - 1)), '\0'};
+  unsigned char last_character = (unsigned char)text[strlen(text) - 1];
+  if (isdigit(last_character) && isdigit((unsigned char)character[0])) {
+    return 0; // Together they are another number.
   }
-  // Copy the text, append the character, and end the text.
-  memcpy(padded, encoded, encoded_length);
-  padded[encoded_length] = trailing;
-  padded[encoded_length + 1] = '\0';
-  // A digit drawn for a text ending in a digit can merge with it into one
-  // number, as "1" and '5' make "15": the decode is not required to refuse
-  // that text. Every other appended character is text after the value.
-  const int merges_into_a_number = is_digit(encoded[encoded_length - 1]) && is_digit(trailing);
-  if (merges_into_a_number == 0) {
-    // Decode the text with the trailing character; the decode must refuse it.
-    struct json *decoded = json_decode(padded);
-    if (decoded != NULL) {
-      // The text decoded; free the tree it decoded, so the run reports the
-      // failure and leaks nothing of its own.
-      json_destroy(decoded);
-      fprintf(stderr, "Error: the random document %zu's text with the trailing character '%c' decoded.\n", number, trailing);
-      allocator_free(padded);
-      return EXIT_FAILURE;
-    }
-  }
-  // Clean up the padded text.
-  allocator_free(padded);
-  return EXIT_SUCCESS;
+
+  char *longer_text = join_texts(text, character, "");
+  int failure_count = unit_test_report("join_texts()", longer_text != NULL, "there is a text with one more character");
+  failure_count += check_document("a random tree with one more character", longer_text, NULL);
+  allocator_free(longer_text);
+  return failure_count;
 }
 
 /**
- * Checks that one document with whitespace before and after it decodes to
- * the same text.
+ * Check random trees.
  *
- * A JSON text is one value with optional whitespace around it: space, tab,
- * line feed and carriage return (RFC 8259, section 2). The check builds the
- * document's text with one random whitespace character before it and one
- * after, decodes it, and requires the decoded tree to encode back to the
- * document's text: the whitespace changes nothing about the value. The
- * check then destroys the tree and frees both texts, so the memory checks
- * that run the tests fail the run while any block leaks.
- *
- * @param const char *encoded
- *   The document's encoded text.
- * @param const size_t number
- *   The document's number in the run, for the error messages.
+ * @param struct prng *prng
+ *   The generator.
  *
  * @return int
- *   EXIT_SUCCESS if the padded text decodes to the same text, otherwise
- *   EXIT_FAILURE.
+ *   The number of failures.
  */
-static int check_whitespace_padding_decodes_to_the_same_text(const char *encoded, const size_t number) {
-  // The whitespace character before the text and the one after it, drawn
-  // from the four JSON whitespace characters (RFC 8259, section 2).
-  const char before = json_whitespace[prng_next_below(generator, json_whitespace_count)];
-  const char after = json_whitespace[prng_next_below(generator, json_whitespace_count)];
-  // The document's text's length.
-  const size_t encoded_length = strlen(encoded);
-  // The padded text: the text's length, plus the two whitespace characters
-  // and the closing NUL.
-  char *padded = allocator_allocate(encoded_length + 3, sizeof(char));
-  if (padded == NULL) {
-    fprintf(stderr, "Error: the random document %zu's padded text failed to allocate.\n", number);
-    return EXIT_FAILURE;
-  }
-  // Build the padded text: the whitespace character, the text, the
-  // whitespace character, and the closing NUL.
-  padded[0] = before;
-  memcpy(padded + 1, encoded, encoded_length);
-  padded[encoded_length + 1] = after;
-  padded[encoded_length + 2] = '\0';
-  // Decode the padded text; the decode must succeed.
-  struct json *decoded = json_decode(padded);
-  if (decoded == NULL) {
-    fprintf(stderr, "Error: the random document %zu's text with whitespace around it failed to decode.\n", number);
-    allocator_free(padded);
-    return EXIT_FAILURE;
-  }
-  // The decoded tree must encode.
-  char *reencoded = json_encode(decoded);
-  if (reencoded == NULL) {
-    fprintf(stderr, "Error: the random document %zu's decoded tree failed to encode.\n", number);
-    json_destroy(decoded);
-    allocator_free(padded);
-    return EXIT_FAILURE;
-  }
-  // The re-encoding must be the same text as the document's.
-  if (strcmp(reencoded, encoded) != 0) {
-    fprintf(stderr, "Error: the random document %zu's text with whitespace around it decoded to '%s'; expected '%s'.\n", number, reencoded, encoded);
-    allocator_free(reencoded);
-    json_destroy(decoded);
-    allocator_free(padded);
-    return EXIT_FAILURE;
-  }
-  // Clean up: destroy the tree and free the texts.
-  json_destroy(decoded);
-  allocator_free(reencoded);
-  allocator_free(padded);
-  return EXIT_SUCCESS;
-}
-
-/**
- * Checks that one random document round-trips through its text.
- *
- * The check builds the document and encodes it, then checks the three
- * properties a JSON text must keep: its text round-trips through a decode
- * and an encode; its text with one random printable character other than
- * whitespace appended is refused; and its text with whitespace before and
- * after it decodes to the same text. The check then destroys the document
- * and frees its text, so the memory checks that run the tests fail the run
- * while any block leaks.
- *
- * @param const size_t number
- *   The document's number in the run, for the error messages.
- *
- * @return int
- *   EXIT_SUCCESS if the document round-trips, otherwise EXIT_FAILURE.
- */
-static int check_one_random_document(const size_t number) {
-  // Build the document.
-  struct json *document = build_random_node(max_depth);
-  if (document == NULL) {
-    fprintf(stderr, "Error: the random document %zu failed to build.\n", number);
-    return EXIT_FAILURE;
-  }
-  // Encode the document.
-  char *encoded = json_encode(document);
-  if (encoded == NULL) {
-    fprintf(stderr, "Error: the random document %zu failed to encode.\n", number);
-    json_destroy(document);
-    return EXIT_FAILURE;
-  }
-  // The document's text must round-trip through a decode and an encode.
-  if (check_encoded_text_round_trips(encoded, number) == EXIT_FAILURE) {
-    json_destroy(document);
-    allocator_free(encoded);
-    return EXIT_FAILURE;
-  }
-  // The document's text followed by one random printable character other
-  // than whitespace must be refused.
-  if (check_trailing_character_is_refused(encoded, number) == EXIT_FAILURE) {
-    json_destroy(document);
-    allocator_free(encoded);
-    return EXIT_FAILURE;
-  }
-  // The document's text with whitespace before and after it must decode to
-  // the same text.
-  if (check_whitespace_padding_decodes_to_the_same_text(encoded, number) == EXIT_FAILURE) {
-    json_destroy(document);
-    allocator_free(encoded);
-    return EXIT_FAILURE;
-  }
-  // Clean up: destroy the document and free its text.
-  json_destroy(document);
-  allocator_free(encoded);
-  return EXIT_SUCCESS;
-}
-
-/**
- * Checks that random valid documents round-trip through their text.
- *
- * The check runs document_count documents, each a random tree within the
- * depth, width and string-length bounds: nested objects and arrays, arrays
- * of objects, and every value type appear inside them.
- *
- * @return int
- *   EXIT_SUCCESS if every document round-trips, otherwise EXIT_FAILURE.
- */
-static int check_round_trip_of_random_documents(void) {
-  // Loop through the documents.
-  for (size_t i = 0; i < document_count; ++i) {
-    // The document's number in the run.
-    const size_t number = i;
-    if (check_one_random_document(number) == EXIT_FAILURE) {
-      return EXIT_FAILURE;
-    }
-  }
-  // Print results.
-  printf("%zu random documents encoded, decoded and encoded back to the same text.\n", document_count);
-  return EXIT_SUCCESS;
-}
-
-/**
- * Checks that one random input is refused or decodes to a stable tree.
- *
- * The decode of any input must not crash, and it may refuse the input by
- * returning NULL. A tree that decodes must encode, the encoding must decode
- * back to a tree, and that tree must encode back to the same text: the
- * decoded tree is stable under another round-trip. The check then destroys
- * both trees and frees both texts, so the memory checks that run the tests
- * fail the run while any block leaks.
- *
- * @param const char *input
- *   The random input text; a NUL-terminated printable-ASCII string.
- * @param size_t *accepted_count
- *   The number of inputs that were JSON. This one is added when it is.
- *
- * @return int
- *   EXIT_SUCCESS if the input is refused or its tree is stable, otherwise
- *   EXIT_FAILURE.
- */
-static int check_one_random_input(const char *input, size_t *accepted_count) {
-  // Decode the input; the decode may refuse it.
-  struct json *decoded = json_decode(input);
-  if (decoded == NULL) {
-    // The decode refused the input: nothing else to check.
-    return EXIT_SUCCESS;
-  }
-  *accepted_count += 1;
-  // The decoded tree must encode.
-  char *encoded = json_encode(decoded);
-  if (encoded == NULL) {
-    fprintf(stderr, "Error: the tree decoded from '%s' failed to encode.\n", input);
-    json_destroy(decoded);
-    return EXIT_FAILURE;
-  }
-  // The encoded text must decode back to a tree.
-  struct json *redecoded = json_decode(encoded);
-  if (redecoded == NULL) {
-    fprintf(stderr, "Error: the encoding '%s' of the input '%s' failed to decode.\n", encoded, input);
-    allocator_free(encoded);
-    json_destroy(decoded);
-    return EXIT_FAILURE;
-  }
-  // The re-decoded tree must encode again.
-  char *reencoded = json_encode(redecoded);
-  if (reencoded == NULL) {
-    fprintf(stderr, "Error: the input '%s' decoded to a tree that failed to re-encode.\n", input);
-    allocator_free(encoded);
-    json_destroy(decoded);
-    json_destroy(redecoded);
-    return EXIT_FAILURE;
-  }
-  // The second encoding must be the same text as the first.
-  if (strcmp(reencoded, encoded) != 0) {
-    fprintf(stderr, "Error: the input '%s' decoded to an unstable tree: '%s', not '%s'.\n", input, reencoded, encoded);
-    allocator_free(encoded);
-    allocator_free(reencoded);
-    json_destroy(decoded);
-    json_destroy(redecoded);
-    return EXIT_FAILURE;
-  }
-  // Clean up: destroy both trees and free both texts.
-  json_destroy(decoded);
-  json_destroy(redecoded);
-  allocator_free(encoded);
-  allocator_free(reencoded);
-  return EXIT_SUCCESS;
-}
-
-/**
- * Checks that random inputs are refused or decode to a stable tree.
- *
- * The check runs input_count inputs of printable ASCII, each at most
- * max_input_length characters. The decode of every input must not crash;
- * the inputs that decode must hold trees that survive another round-trip
- * unchanged.
- *
- * @return int
- *   EXIT_SUCCESS if every input is refused or stable, otherwise
- *   EXIT_FAILURE.
- */
-static int check_random_inputs(void) {
-  size_t accepted_count = 0;
-  // Loop through the inputs.
-  for (size_t i = 0; i < input_count; ++i) {
-    // The input text.
-    char input[RANDOM_INPUT_BUFFER];
-    fill_random_input(input);
-    if (check_one_random_input(input, &accepted_count) == EXIT_FAILURE) {
-      return EXIT_FAILURE;
-    }
-  }
-  // Print results.
-  printf("%zu random inputs were refused or decoded to a stable tree.\n", input_count);
-  return EXIT_SUCCESS;
-}
-
-/**
- * Checks random documents in which one character is another one: each is refused
- * or decodes to a stable tree.
- *
- * Hardly any input of random characters is JSON, and many of these are. Without
- * inputs of both kinds, the check says nothing.
- *
- * @return int
- *   EXIT_SUCCESS if every document is refused or stable, and both happened;
- *   otherwise EXIT_FAILURE.
- */
-static int check_changed_documents(void) {
-  size_t accepted_count = 0;
-  for (size_t i = 0; i < input_count; ++i) {
-    struct json *document = build_random_node(max_depth);
-    char *text = json_encode(document);
-    json_destroy(document);
+static int check_random_trees(struct prng *prng) {
+  int failure_count = 0;
+  for (int i = 0; i < TREE_COUNT; i++) {
+    char *text = write_random_tree(prng);
     if (text == NULL) {
-      return unit_test_report("json_encode()", 0, "a random document has a text");
+      return failure_count + unit_test_report("json_encode()", 0, "a random tree has a text");
     }
-    // Any printable character takes the place of one in the text.
-    const size_t length = strlen(text);
-    const size_t place = (size_t)prng_next_below(generator, length);
-    text[place] = (char)(0x20 + prng_next_below(generator, 95));
-    const int status = check_one_random_input(text, &accepted_count);
+
+    failure_count += check_white_space_around(prng, text);
+    failure_count += check_character_behind(prng, text);
     allocator_free(text);
-    if (status == EXIT_FAILURE) {
-      return EXIT_FAILURE;
-    }
   }
-  const int has_both = (accepted_count > 0 && accepted_count < input_count);
-  return unit_test_report("json_decode()", has_both, "documents with one other character are refused or stable");
+  return failure_count;
+}
+
+/**
+ * Read a text, and look what became of it.
+ *
+ * @param const char *text
+ *   The text.
+ *
+ * @return enum reading
+ *   The answer.
+ */
+static enum reading read_text(const char *text) {
+  struct json *tree = json_decode(text);
+  if (tree == NULL) {
+    return READING_REFUSED;
+  }
+
+  int is_same = is_same_after_reading(tree);
+  json_destroy(tree);
+  return (is_same != 0) ? READING_KEPT : READING_WRONG;
+}
+
+/**
+ * Check texts of random characters. Nearly all are refused.
+ *
+ * @param struct prng *prng
+ *   The generator.
+ *
+ * @return int
+ *   0 when none is read in a wrong way; otherwise 1.
+ */
+static int check_random_texts(struct prng *prng) {
+  int counts[READING_COUNT] = {0};
+  for (int i = 0; i < TEXT_COUNT; i++) {
+    char text[MOST_TEXT_CHARACTERS + 1];
+    fill_random_text(prng, text, MOST_TEXT_CHARACTERS);
+    enum reading reading = read_text(text);
+    counts[reading]++;
+  }
+  return unit_test_report("json_decode()", counts[READING_WRONG] == 0, "random texts are refused or kept");
+}
+
+/**
+ * Check the texts of random trees in which one character is another one. Some are still right,
+ * and without texts of both kinds the check would say nothing.
+ *
+ * @param struct prng *prng
+ *   The generator.
+ *
+ * @return int
+ *   0 when none is read in a wrong way, and there are some of both kinds; otherwise 1.
+ */
+static int check_changed_texts(struct prng *prng) {
+  int counts[READING_COUNT] = {0};
+  for (int i = 0; i < TEXT_COUNT; i++) {
+    char *text = write_random_tree(prng);
+    if (text == NULL) {
+      return unit_test_report("json_encode()", 0, "a random tree has a text");
+    }
+
+    size_t length = strlen(text);
+    uint64_t place = prng_next_below(prng, length);
+    text[place] = (char)(FIRST_PRINTABLE + prng_next_below(prng, PRINTABLE_COUNT));
+    enum reading reading = read_text(text);
+    counts[reading]++;
+    allocator_free(text);
+  }
+  printf("  Of the changed texts, %d are refused, and %d are kept.\n", counts[READING_REFUSED], counts[READING_KEPT]);
+  int has_both = counts[READING_REFUSED] > 0 && counts[READING_KEPT] > 0;
+  return unit_test_report("json_decode()", has_both && counts[READING_WRONG] == 0, "texts with one other character are refused or kept");
 }
 
 /** {@inheritdoc} */
 int run_json_round_trip_unit_tests(void) {
-  generator = prng_create(RANDOM_SEED);
-  if (generator == NULL) {
+  // It starts with the same number in each run, so that a failure comes back.
+  struct prng *prng = prng_create(1);
+  if (prng == NULL) {
+    (void)unit_test_report("prng_create()", 0, "there is a generator");
     return EXIT_FAILURE;
   }
-  int is_right = (check_round_trip_of_random_documents() == EXIT_SUCCESS);
-  is_right = (is_right != 0 && check_random_inputs() == EXIT_SUCCESS);
-  is_right = (is_right != 0 && check_changed_documents() == EXIT_SUCCESS);
-  prng_destroy(generator);
-  return (is_right != 0) ? EXIT_SUCCESS : EXIT_FAILURE;
+
+  int failure_count = check_random_trees(prng);
+  failure_count += check_random_texts(prng);
+  failure_count += check_changed_texts(prng);
+  prng_destroy(prng);
+  return (failure_count == 0) ? EXIT_SUCCESS : EXIT_FAILURE;
 }

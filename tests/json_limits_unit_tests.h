@@ -1,12 +1,16 @@
+/**
+ * @file json_limits_unit_tests.h
+ * @brief The tests of what may stand between the parts of a text, and of deep trees.
+ */
+
 #ifndef JSON_LIMITS_UNIT_TESTS_H
 #define JSON_LIMITS_UNIT_TESTS_H
 
 /**
- * Runs the checks of what may stand between the parts of a JSON text, and of how
- * deep arrays and objects may lie inside each other.
+ * Test every byte between two parts, and trees with more levels than a text may have.
  *
  * @return int
- *   EXIT_SUCCESS when every check passed, otherwise EXIT_FAILURE.
+ *   EXIT_SUCCESS when every test passed; otherwise EXIT_FAILURE.
  */
 int run_json_limits_unit_tests(void);
 
