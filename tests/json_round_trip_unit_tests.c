@@ -327,7 +327,7 @@ static int check_changed_texts(struct prng *prng) {
   }
   printf("  Of the changed texts, %d are refused, and %d are kept.\n", counts[READING_REFUSED], counts[READING_KEPT]);
   int has_both = counts[READING_REFUSED] > 0 && counts[READING_KEPT] > 0;
-  return unit_test_report("json_decode()", has_both && counts[READING_WRONG] == 0, "texts with one other character are refused or kept");
+  return unit_test_report("json_decode()", has_both != 0 && counts[READING_WRONG] == 0, "texts with one other character are refused or kept");
 }
 
 /** {@inheritdoc} */

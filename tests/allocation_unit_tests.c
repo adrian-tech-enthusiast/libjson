@@ -10,9 +10,9 @@
 #include <stdlib.h>
 #include <string.h>
 #include <allocator.h>
+#include <allocator_counter.h>
 #include <test.h>
 #include "allocation_unit_tests.h"
-#include "test_memory.h"
 #include "tree_checks.h"
 
 /**
@@ -59,9 +59,9 @@ struct allocating_job {
    * Do the job, and free everything. ALLOCATOR_JOB_FAILED says that memory was missing, and
    * that the library reported it as its header says.
    *
-   * @var allocator_job run.
+   * @var allocator_job_function run.
    */
-  allocator_job run;
+  allocator_job_function run;
 
   /**
    * What it gets: its struct building, its tree, or NULL.
@@ -269,7 +269,7 @@ static enum allocator_job_result save_tree(void *context) {
  *   How it ended.
  */
 static enum allocator_job_result keep_long_string(void *context) {
-  (void)context; // An allocator_job has this argument.
+  (void)context; // An allocator_job_function has this argument.
   char string[LONG_STRING_LENGTH + 1];
   memset(string, '\1', LONG_STRING_LENGTH);
   string[LONG_STRING_LENGTH] = '\0';
@@ -302,7 +302,7 @@ static enum allocator_job_result decode_text(void *context) {
   struct json *tree = json_decode_with_error(context, &error);
   if (tree == NULL) {
     int is_named = strcmp(error.reason, MEMORY_REASON) == 0;
-    return find_refusal(is_named && error.line == 0 && error.column == 0);
+    return find_refusal(is_named != 0 && error.line == 0 && error.column == 0);
   }
   json_destroy(tree);
   return ALLOCATOR_JOB_DONE;
@@ -325,7 +325,7 @@ static enum allocator_job_result open_file(void *context) {
     // While the file is read, the reason is the system's one.
     const char *system_reason = strerror(ENOMEM);
     int is_named = strcmp(error.reason, MEMORY_REASON) == 0 || strcmp(error.reason, system_reason) == 0;
-    return find_refusal(is_named && error.line == 0);
+    return find_refusal(is_named != 0 && error.line == 0);
   }
   json_destroy(tree);
   return ALLOCATOR_JOB_DONE;
@@ -341,7 +341,7 @@ static enum allocator_job_result open_file(void *context) {
  *   0 when it did its work, and asked as often as it should; otherwise 1.
  */
 static int check_requests(const struct allocating_job *job) {
-  const struct allocator_counter *counter = test_memory_counter();
+  const struct allocator_counter *counter = allocator_counter_of_program();
   size_t earlier_call_count = allocator_counter_calls(counter);
   enum allocator_job_result result = job->run(job->context);
   size_t call_count = allocator_counter_calls(counter) - earlier_call_count;
@@ -360,7 +360,7 @@ static int check_requests(const struct allocating_job *job) {
  *   0 when it reported each failure, and left no block; otherwise 1.
  */
 static int check_each_failure(const struct allocating_job *job) {
-  struct allocator_counter *counter = test_memory_counter();
+  struct allocator_counter *counter = allocator_counter_of_program();
   struct allocator_counter_report report = allocator_counter_fail_each(counter, job->run, job->context, job->call_count + 1);
   char name[NAME_SIZE];
   (void)snprintf(name, sizeof(name), "each request fails alone (%zu wrong, the first is %zu)", report.wrong_count, report.first_wrong);
@@ -377,7 +377,7 @@ static int check_each_failure(const struct allocating_job *job) {
  *   0 when it reported each failure, and left no block; otherwise 1.
  */
 static int check_no_memory_from(const struct allocating_job *job) {
-  struct allocator_counter *counter = test_memory_counter();
+  struct allocator_counter *counter = allocator_counter_of_program();
   size_t earlier_block_count = allocator_counter_blocks(counter);
   int wrong_count = 0;
   for (size_t request = 1; request <= job->call_count; request++) {
@@ -500,7 +500,7 @@ static enum allocator_job_result encode_without_growth(size_t length) {
   struct json *second = json_decode(MIXED_TEXT);
   failure_count += json_array_add(array, second);
 
-  struct allocator_counter *counter = test_memory_counter();
+  struct allocator_counter *counter = allocator_counter_of_program();
   allocator_counter_fail_once(counter, 3); // The first two are the buffer and its room.
   errno = 0;
   char *text = json_encode(array);
@@ -509,7 +509,7 @@ static enum allocator_job_result encode_without_growth(size_t length) {
   int is_written = text != NULL;
   allocator_free(text);
   json_destroy(array);
-  if (is_written) {
+  if (is_written != 0) {
     return find_result(failure_count == 0);
   }
   return find_refusal(failure_count == 0 && reason == ENOMEM);

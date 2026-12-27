@@ -5,6 +5,7 @@
 
 #include <stddef.h>
 #include <stdlib.h>
+#include <allocator_counter.h>
 #include <test.h>
 #include "allocation_unit_tests.h"
 #include "json_add_unit_tests.h"
@@ -21,7 +22,6 @@
 #include "json_round_trip_unit_tests.h"
 #include "json_save_unit_tests.h"
 #include "json_string_unit_tests.h"
-#include "test_memory.h"
 
 /**
  * The groups, in the order in which they run.
@@ -52,7 +52,9 @@ static const struct unit_test_group groups[] = {
  *   EXIT_SUCCESS when every test passed, and no file was left; otherwise EXIT_FAILURE.
  */
 int main(void) {
-  if (test_memory_start() != 0) {
+  struct allocator_counter *counter = allocator_counter_of_program();
+  if (allocator_counter_install(counter) != 0) {
+    // The program ends with a failure anyway.
     (void)unit_test_report("the counter", 0, "it stands before malloc()");
     return EXIT_FAILURE;
   }
@@ -61,8 +63,7 @@ int main(void) {
   }
 
   size_t group_count = sizeof(groups) / sizeof(groups[0]);
-  const struct allocator_counter *counter = test_memory_counter();
-  int status = unit_test_run_groups(groups, group_count, test_memory_blocks, counter);
+  int status = unit_test_run_groups(groups, group_count, allocator_counter_blocks_of_context, counter);
   if (unit_test_leave_folder() != 0) {
     return EXIT_FAILURE;
   }

@@ -46,6 +46,8 @@ int check_document(const char *name, const char *document, const char *expected)
 /**
  * Check that json_decode() refuses each text of a list.
  *
+ * @param const char *subject
+ *   What is wrong with all of them, for the report.
  * @param const char *const *documents
  *   The texts, which can be printed as they are.
  * @param size_t document_count
@@ -54,7 +56,7 @@ int check_document(const char *name, const char *document, const char *expected)
  * @return int
  *   The number of texts that were accepted.
  */
-int check_refused_documents(const char *const *documents, size_t document_count);
+int check_refused_documents(const char *subject, const char *const *documents, size_t document_count);
 
 /**
  * Tell whether a tree gives the same text again after its text was read.

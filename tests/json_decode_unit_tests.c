@@ -80,7 +80,7 @@ static int check_right_numbers(void) {
     double number = 99.0;
     int status = json_node_to_double(node, &number);
     int is_same = unit_test_is_same_number(number, numbers[i]);
-    failure_count += unit_test_report("json_decode() of a number", status == 0 && is_same == 1, documents[i]);
+    failure_count += unit_test_report("json_decode() of a number", status == 0 && is_same != 0, documents[i]);
     json_destroy(node);
   }
   return failure_count;
@@ -95,7 +95,7 @@ static int check_right_numbers(void) {
  */
 static int check_wrong_numbers(void) {
   const char *const documents[] = {"[-]", "[1.2.3]", "[1-2]", "[.5]", "[01]", "[+1]", "[1.]", "[-.5]", "[1e]", "[1e+]", "[-e5]", "[1.e5]", "[1ee5]", "[1e5e5]", "[1e999]", "[-1e999]"};
-  return check_refused_documents(documents, sizeof(documents) / sizeof(documents[0]));
+  return check_refused_documents("a wrong number", documents, sizeof(documents) / sizeof(documents[0]));
 }
 
 /**
@@ -106,11 +106,11 @@ static int check_wrong_numbers(void) {
  */
 static int check_wrong_structure(void) {
   const char *const keys[] = {"{1:2}", "{a\":1}", "{\"a\" 1}", "{\"a\"=1}", "{\"a\",1}", "{\"a\":1,\"b\"}", "{\"a\":1,\"b\":{\"c\":2,\"d\"}}"};
-  int failure_count = check_refused_documents(keys, sizeof(keys) / sizeof(keys[0]));
+  int failure_count = check_refused_documents("a wrong key", keys, sizeof(keys) / sizeof(keys[0]));
   const char *const values[] = {"t", "f", "[tru]", "{\"a\":fals}", "[,]", "[1,2,]", "[\"a\",]", "[{\"a\":1},]", "{\"a\":1,}", "{\"a\":1,\"b\":}"};
-  failure_count += check_refused_documents(values, sizeof(values) / sizeof(values[0]));
+  failure_count += check_refused_documents("a wrong value", values, sizeof(values) / sizeof(values[0]));
   const char *const open_containers[] = {"{\"a\":1", "[1,2", "[1,", "[[1,2],"};
-  return failure_count + check_refused_documents(open_containers, sizeof(open_containers) / sizeof(open_containers[0]));
+  return failure_count + check_refused_documents("an open array or object", open_containers, sizeof(open_containers) / sizeof(open_containers[0]));
 }
 
 /**
@@ -121,7 +121,7 @@ static int check_wrong_structure(void) {
  */
 static int check_more_behind_value(void) {
   const char *const documents[] = {"2y08b", "\"ab\" junk", "\"ab\"\"cd\"", "{}x", "{\"a\":1}}", "[1],[2]", "[1] ]", "true false", "nullx"};
-  return check_refused_documents(documents, sizeof(documents) / sizeof(documents[0]));
+  return check_refused_documents("more behind the value", documents, sizeof(documents) / sizeof(documents[0]));
 }
 
 /**

@@ -91,7 +91,9 @@ static int check_detached_children(void) {
     failure_count += unit_test_report(name, detached == child && next == NULL, "json_detach() gives the same node, alone");
     struct json *number = json_number(4);
     failure_count += json_array_add(array, number);
-    failure_count += check_tree_text(cases[i].array_text, array, cases[i].array_text);
+    char array_name[NAME_SIZE];
+    (void)snprintf(array_name, sizeof(array_name), "the array without %s", cases[i].child_text);
+    failure_count += check_tree_text(array_name, array, cases[i].array_text);
     // The child outlives the array.
     json_destroy(array);
     failure_count += check_tree_text(name, detached, cases[i].child_text);
