@@ -5,6 +5,7 @@
 
 #include <float.h>
 #include <stddef.h>
+#include <stdio.h>
 #include <stdlib.h>
 #include <allocator.h>
 #include <test.h>
@@ -28,7 +29,7 @@ static int check_documents(void) {
   int failure_count = 0;
   for (size_t i = 0; i < sizeof(documents) / sizeof(documents[0]); i++) {
     struct json *tree = json_decode(documents[i]);
-    failure_count += check_tree_text("json_encode() of a decoded text", tree, documents[i]);
+    failure_count += check_tree_text(documents[i], tree, documents[i]);
     json_destroy(tree);
   }
   return failure_count;
@@ -46,7 +47,9 @@ static int check_numbers(void) {
   int failure_count = 0;
   for (size_t i = 0; i < sizeof(numbers) / sizeof(numbers[0]); i++) {
     struct json *node = json_number(numbers[i]);
-    failure_count += check_tree_text("json_encode() of a number", node, texts[i]);
+    char name[NAME_SIZE];
+    (void)snprintf(name, sizeof(name), "the number %s", texts[i]);
+    failure_count += check_tree_text(name, node, texts[i]);
     json_destroy(node);
   }
   return failure_count;
@@ -68,7 +71,9 @@ static int check_same_numbers(void) {
     double number = 99.0;
     int status = json_node_to_double(decoded, &number);
     int is_same = unit_test_is_same_number(number, numbers[i]);
-    failure_count += unit_test_report("json_encode()", status == 0 && is_same == 1, "a number is the same after its text was read");
+    char name[NAME_SIZE];
+    (void)snprintf(name, sizeof(name), "the number %.17g", numbers[i]);
+    failure_count += unit_test_report(name, status == 0 && is_same == 1, "it is the same after its text was read");
     allocator_free(text);
     json_destroy(decoded);
     json_destroy(node);

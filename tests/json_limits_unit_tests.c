@@ -15,11 +15,6 @@
 #include "tree_checks.h"
 
 /**
- * Room for the name of a check: a few words, and a short text.
- */
-#define NAME_SIZE 160
-
-/**
  * Room for a text whose parts are joined.
  */
 #define JOINED_SIZE 128
@@ -213,14 +208,14 @@ static int check_depth(const char *opening, size_t level_count, const char *midd
   struct json *tree = json_decode(text);
   (void)snprintf(name, sizeof(name), "%zu times '%s' around '%s' is read and written", level_count, opening, middle);
   int failure_count = check_tree_text(name, tree, text);
-  failure_count += unit_test_report("json_decode()", text != NULL && tree != NULL, "there is a text, and a tree");
+  failure_count += unit_test_report(name, text != NULL && tree != NULL, "there is a text, and a tree");
   json_destroy(tree);
   allocator_free(text);
 
   text = write_nested_text(opening, level_count + 1, middle, closing);
   (void)snprintf(name, sizeof(name), "%zu times '%s' around '%s' is refused", level_count + 1, opening, middle);
   failure_count += check_document(name, text, NULL);
-  failure_count += unit_test_report("json_decode()", text != NULL, "there is a text that is too deep");
+  failure_count += unit_test_report(name, text != NULL, "there is such a text");
   allocator_free(text);
   return failure_count;
 }
@@ -258,19 +253,22 @@ static int check_depth_of_texts(void) {
  *   The number of failures.
  */
 static int check_depth_of_trees(enum json_type type) {
+  const char *levels = (type == JSON_ARRAY) ? "nested arrays" : "nested objects";
   struct json *tree = build_nested_tree(type, JSON_MAX_DEPTH);
   char *text = json_encode(tree);
-  int failure_count = unit_test_report("json_encode()", text != NULL, "it writes as many levels as json_decode() reads");
+  int failure_count = unit_test_report(levels, text != NULL, "json_encode() writes as many as json_decode() reads");
   allocator_free(text);
   json_destroy(tree);
 
   tree = build_nested_tree(type, JSON_MAX_DEPTH + 1);
-  failure_count += unit_test_report("json_encode()", tree != NULL, "there is a tree with one level more");
-  failure_count += check_tree_text("a tree with one level more has no text", tree, NULL);
+  failure_count += unit_test_report(levels, tree != NULL, "there is a tree with one level more");
+  char name[NAME_SIZE];
+  (void)snprintf(name, sizeof(name), "%s with one level more have no text", levels);
+  failure_count += check_tree_text(name, tree, NULL);
   json_destroy(tree);
 
   tree = build_nested_tree(type, VERY_DEEP_TREE_LEVELS);
-  failure_count += unit_test_report("json_destroy()", tree != NULL, "it frees a million levels");
+  failure_count += unit_test_report(levels, tree != NULL, "json_destroy() frees a million");
   json_destroy(tree);
   return failure_count;
 }

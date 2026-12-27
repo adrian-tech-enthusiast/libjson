@@ -12,6 +12,12 @@
 #include "node.h"
 
 /**
+ * The byte order mark of UTF-8, which some editors write at the start of a file. RFC 8259
+ * lets a parser refuse it (section 8.1).
+ */
+static const char byte_order_mark[] = "\xEF\xBB\xBF";
+
+/**
  * What an array and an object do differently, while their children are decoded.
  */
 struct container_form {
@@ -31,7 +37,7 @@ struct container_form {
   const char *missing_comma;
 
   /**
-   * Decodes one child, an element or a member, and appends it to the container. It returns 0
+   * Decode one child, an element or a member, and append it to the container. It returns 0
    * on success, and 1 when the text is refused or the memory is missing.
    *
    * @var int (*decode_child)(struct json_decoder *decoder, struct json *container, size_t level).
@@ -418,13 +424,13 @@ static int decode_children(struct json_decoder *decoder, struct json *container,
     return 0;
   }
 
-  int goes_on = 1;
-  while (goes_on != 0) {
+  int has_comma = 1;
+  while (has_comma != 0) {
     skip_white_space(decoder);
     if (form->decode_child(decoder, container, level) != 0) {
       return 1;
     }
-    goes_on = take_sign(decoder, ',') == 0;
+    has_comma = take_sign(decoder, ',') == 0;
   }
 
   if (take_sign(decoder, form->closing_bracket) != 0) {
@@ -482,6 +488,13 @@ static struct json *decode_value(struct json_decoder *decoder, size_t level) {
 
 /** {@inheritdoc} */
 struct json *json_decode_text(struct json_decoder *decoder) {
+  // An editor doesn't show the mark, so the usual reason would point at a right character.
+  size_t mark_length = strlen(byte_order_mark);
+  if (strncmp(decoder->position, byte_order_mark, mark_length) == 0) {
+    decoder->reason = "a byte order mark stands before the JSON text";
+    return NULL;
+  }
+
   skip_white_space(decoder);
   struct json *tree = decode_value(decoder, 0);
   if (tree == NULL) {

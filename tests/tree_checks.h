@@ -9,6 +9,11 @@
 #include "../include/json.h"
 
 /**
+ * Room for the name of a check: a few words, and a short text.
+ */
+#define NAME_SIZE 160
+
+/**
  * Check the text that json_encode() writes of a tree.
  *
  * @param const char *name

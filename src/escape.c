@@ -65,12 +65,19 @@ static const char missing_half[] = "the other half of a surrogate pair is missin
 struct string_reader {
 
   /**
-   * The next character of the text between the two quotes. After a refusal, the escape
-   * that is refused.
+   * The next character of the text between the two quotes.
    *
    * @var const char *text.
    */
   const char *text;
+
+  /**
+   * The backslash of the escape that is being read. After a refusal, the escape that is
+   * wrong.
+   *
+   * @var const char *escape.
+   */
+  const char *escape;
 
   /**
    * The closing quote.
@@ -237,8 +244,11 @@ static int read_second_half(struct string_reader *reader, uint32_t *half_out) {
     return refuse_escape(reader, missing_half);
   }
 
+  const char *second_escape = reader->text;
   reader->text += strlen("\\u");
   if (read_unit(reader, half_out) != 0) {
+    // The first escape is right, so this one is the place of the mistake.
+    reader->escape = second_escape;
     return 1;
   }
   if (!is_second_half(*half_out)) {
@@ -352,8 +362,8 @@ static void copy_plain_characters(struct string_reader *reader) {
  * Read all characters of a string.
  *
  * @param struct string_reader *reader
- *   The reader, at the start of the string. It ends on the closing quote or, after a
- *   refusal, on the escape that is refused.
+ *   The reader, at the start of the string. It ends on the closing quote. After a refusal,
+ *   its escape is the one that is wrong.
  *
  * @return int
  *   0 on success, or 1 with the reason when an escape is refused.
@@ -362,9 +372,8 @@ static int read_characters(struct string_reader *reader) {
   copy_plain_characters(reader);
   // Before the end, the reader stops on escapes only.
   while (reader->text < reader->end) {
-    const char *escape = reader->text;
+    reader->escape = reader->text;
     if (read_escape(reader) != 0) {
-      reader->text = escape;
       return 1;
     }
     copy_plain_characters(reader);
@@ -451,11 +460,11 @@ char *json_read_string(struct json_decoder *decoder) {
     return NULL;
   }
 
-  struct string_reader reader = {.text = start, .end = end, .output = NULL, .reason = NULL};
+  struct string_reader reader = {.text = start, .escape = start, .end = end, .output = NULL, .reason = NULL};
   char *text = read_real_text(&reader);
   if (text == NULL) {
     decoder->reason = reader.reason;
-    decoder->position = reader.text;
+    decoder->position = reader.escape;
     return NULL;
   }
   decoder->position = end + 1;

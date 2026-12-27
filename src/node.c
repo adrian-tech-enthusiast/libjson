@@ -122,7 +122,7 @@ static int is_or_holds(const struct json *node, const struct json *container) {
 }
 
 /**
- * Tell whether a node can't become a child, because it is part of a tree already.
+ * Tell whether a node is part of a tree already, so that it can't become a child.
  *
  * @param const struct json *child
  *   The node.
@@ -207,7 +207,8 @@ struct json *json_detach(struct json *node) {
  * Take all children away from a node.
  *
  * @param struct json *node
- *   The node. It has no children afterwards, but they still know it.
+ *   The node, which is freed next. Its first_child is NULL afterwards. Its last_child still
+ *   leads to a child, and the children still know the node.
  *
  * @return struct json*
  *   The first child, which leads to the others; NULL when there is none.

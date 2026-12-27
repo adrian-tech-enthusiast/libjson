@@ -35,12 +35,14 @@ RFC 8259 leaves some things open, or allows a limit (section 9). This is what th
 
 - **Depth:** arrays and objects lie inside each other at most 512 levels deep.
 - **Numbers:** each one becomes a `double`. One that is too large for it, such as `1e400`, is
-  refused, and one that is too small becomes 0 or the nearest number that a `double` has.
+  refused, and one that is too small becomes 0 or the nearest number that a `double` has. Whole
+  numbers up to 2^53 (9007199254740992) on both sides of 0 are exact. A longer one can become its
+  neighbour, so an id of that length belongs in a string (section 6).
 - **Strings:** `\u0000` is refused, because a C text can't hold it. So is half of a surrogate pair.
   The library doesn't check that the other bytes of a string are UTF-8.
 - **A name that stands twice in one object:** both members stay in the tree and are written again.
   `json_find_node()` gives the first one.
-- **A byte order mark** at the start of a text is refused.
+- **A byte order mark** at the start of a text is refused, and the reason names it (section 8.1).
 
 ## Requirements
 
@@ -80,7 +82,79 @@ the folder in `PREFIX`.
 
 ## Usage
 
-### Example 1: write a text and read it
+### Example 1: read a file
+
+It reads an array of objects, and prints one line for each of them:
+
+```c
+#include <json.h>
+#include <stdio.h>
+#include <stdlib.h>
+
+/**
+ * Print the name and the age of a person. It gives 1 when one of them is missing or wrong.
+ */
+static int print_person(const struct json *person) {
+  // What isn't there gives NULL, and the next function refuses it. So one look is enough.
+  const struct json *name_node = json_find_node(person, "name", '.');
+  const char *name = json_node_to_text(name_node);
+  const struct json *age_node = json_find_node(person, "age", '.');
+  int age = 0;
+  if (name == NULL || json_node_to_int(age_node, &age) != 0) {
+    return 1;
+  }
+
+  printf("%s is %d years old.\n", name, age);
+  return 0;
+}
+
+int main(void) {
+  struct json_error error;
+  struct json *people = json_open_with_error("people.json", &error);
+  if (people == NULL) {
+    char reason[JSON_ERROR_TEXT_SIZE];
+    (void)json_error_text(&error, reason, sizeof(reason)); // Each reason fits into this size.
+    fprintf(stderr, "people.json can't be read: %s.\n", reason);
+    return EXIT_FAILURE;
+  }
+
+  // Anything else than an array of such objects is a mistake in the file.
+  int failure_count = (json_type(people) == JSON_ARRAY) ? 0 : 1;
+  for (struct json *person = json_first_child(people); person != NULL; person = json_next(person)) {
+    failure_count += print_person(person);
+  }
+  json_destroy(people);
+  if (failure_count != 0) {
+    fprintf(stderr, "people.json must be an array of objects with a name and an age.\n");
+    return EXIT_FAILURE;
+  }
+  return EXIT_SUCCESS;
+}
+```
+
+With this file as `people.json`:
+
+```json
+[
+  {"name": "Ann", "age": 30},
+  {"name": "Bob", "age": 41}
+]
+```
+
+it prints:
+
+```text
+Ann is 30 years old.
+Bob is 41 years old.
+```
+
+Without the comma between the two objects, it prints this instead:
+
+```text
+people.json can't be read: line 3, column 3: a comma or ] is expected here.
+```
+
+### Example 2: write a text and read it
 
 It builds an object, writes it as text, and reads one value back from the text:
 
@@ -91,8 +165,9 @@ It builds an object, writes it as text, and reads one value back from the text:
 #include <stdlib.h>
 
 int main(void) {
-  // Build {"employee": {"name": "John", "age": 30, "city": "New York"}}. Each call takes its node
-  // over, also when it refuses it, so only the document is left to free.
+  // Build {"employee": {"name": "John", "age": 30, "city": "New York"}}. A node that is part of a
+  // tree already would stay where it is. Each call takes every other one over, also when it refuses
+  // it, so only the document is left to free.
   struct json *employee = json_object();
   int failure_count = json_object_add(employee, "name", json_string("John"));
   failure_count += json_object_add(employee, "age", json_number(30));
@@ -135,7 +210,7 @@ It prints:
 The city is New York.
 ```
 
-### Example 2: say what is wrong with a text
+### Example 3: say what is wrong with a text
 
 The comma after the second number is missing:
 

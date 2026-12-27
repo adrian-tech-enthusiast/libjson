@@ -80,8 +80,34 @@ struct wrong_file {
 };
 
 /**
+ * Name a wrong text for the report. A byte that isn't a visible character of ASCII stands
+ * there as its number, such as <9> for a tab.
+ *
+ * @param const char *text
+ *   The text, which is short: its name fits into NAME_SIZE.
+ * @param size_t length
+ *   The number of its bytes.
+ * @param char name[NAME_SIZE]
+ *   Receives the name.
+ */
+static void name_wrong_text(const char *text, size_t length, char name[NAME_SIZE]) {
+  int name_length = snprintf(name, NAME_SIZE, "the text ");
+  for (size_t i = 0; i < length; i++) {
+    char *place = &name[name_length];
+    size_t room = NAME_SIZE - (size_t)name_length;
+    if (text[i] >= ' ' && text[i] <= '~') {
+      name_length += snprintf(place, room, "%c", text[i]);
+    } else {
+      name_length += snprintf(place, room, "<%d>", (unsigned char)text[i]);
+    }
+  }
+}
+
+/**
  * Check a refusal: there is no tree, and the reason is right. The tree is freed.
  *
+ * @param const char *name
+ *   What was refused, for the report.
  * @param struct json *tree
  *   What the library gave.
  * @param const struct json_error *error
@@ -92,13 +118,13 @@ struct wrong_file {
  * @return int
  *   The number of failures.
  */
-static int check_refusal(struct json *tree, const struct json_error *error, const char *reason) {
-  int failure_count = unit_test_report("no tree", tree == NULL, reason);
+static int check_refusal(const char *name, struct json *tree, const struct json_error *error, const char *reason) {
+  int failure_count = unit_test_report(name, tree == NULL, "there is no tree");
   json_destroy(tree);
   char text[JSON_ERROR_TEXT_SIZE] = "";
   int status = json_error_text(error, text, sizeof(text));
-  failure_count += unit_test_report("json_error_text()", status == 0, "it has room for the reason");
-  return failure_count + unit_test_text("the reason", text, reason);
+  failure_count += unit_test_report(name, status == 0, "there is room for the reason");
+  return failure_count + unit_test_text(name, text, reason);
 }
 
 /**
@@ -115,11 +141,14 @@ static int check_refusal(struct json *tree, const struct json_error *error, cons
 static int check_wrong_texts(const struct wrong_text *texts, size_t text_count) {
   int failure_count = 0;
   for (size_t i = 0; i < text_count; i++) {
+    char name[NAME_SIZE];
+    size_t length = strlen(texts[i].text);
+    name_wrong_text(texts[i].text, length, name);
     struct json_error error = {.line = 0, .column = 0, .reason = ""};
     struct json *tree = json_decode_with_error(texts[i].text, &error);
-    failure_count += check_refusal(tree, &error, texts[i].reason);
+    failure_count += check_refusal(name, tree, &error, texts[i].reason);
     tree = json_decode(texts[i].right_text);
-    failure_count += unit_test_report("json_decode()", tree != NULL, "the text without the mistake is right");
+    failure_count += unit_test_report(name, tree != NULL, "without the mistake, the text is right");
     json_destroy(tree);
   }
   return failure_count;
@@ -135,10 +164,15 @@ static int check_structure(void) {
   const struct wrong_text texts[] = {
     {"", "1", "line 1, column 1: a value is expected here"},
     {" \n\t ", " \n\t 1", "line 2, column 3: a value is expected here"},
-    {"\xEF\xBB\xBF[1]", "[1]", "line 1, column 1: a value is expected here"},
+    {"\xEF\xBB\xBF[1]", "[1]", "line 1, column 1: a byte order mark stands before the JSON text"},
+    {"\xEF\xBB\xBF", "1", "line 1, column 1: a byte order mark stands before the JSON text"},
+    {" \xEF\xBB\xBF[1]", " [1]", "line 1, column 2: a value is expected here"},
+    {"\xEF\xBB[1]", "[1]", "line 1, column 1: a value is expected here"},
     {"[1,]", "[1,2]", "line 1, column 4: a value is expected here"},
+    {"[1,", "[1]", "line 1, column 4: a value is expected here"},
     {"[1,\n tru]", "[1,\n true]", "line 2, column 2: a value is expected here"},
     {"{\"a\":}", "{\"a\":1}", "line 1, column 6: a value is expected here"},
+    {"{\"a\":", "{\"a\":1}", "line 1, column 6: a value is expected here"},
     {"[1 2]", "[1,2]", "line 1, column 4: a comma or ] is expected here"},
     {"[1\r\n,2\r\n 3]", "[1\r\n,2\r\n]", "line 3, column 2: a comma or ] is expected here"},
     {"[[1,2]", "[[1,2]]", "line 1, column 7: a comma or ] is expected here"},
@@ -189,6 +223,11 @@ static int check_strings(void) {
     {"{\"a\\q\":1}", "{\"a\\\\q\":1}", "line 1, column 4: JSON has no such escape"},
     {"[\"a\\u12g4\"]", "[\"a\\u1234\"]", "line 1, column 4: four hexadecimal digits must follow \\u"},
     {"[\"\\u0000\"]", "[\"\\u0001\"]", "line 1, column 3: a C text can't hold \\u0000"},
+    {"[\"\\u12\"]", "[\"\\u1234\"]", "line 1, column 3: four hexadecimal digits must follow \\u"},
+    {"[\"\\ud8g3\\ude00\"]", "[\"\\ud83d\\ude00\"]", "line 1, column 3: four hexadecimal digits must follow \\u"},
+    {"[\"\\ud8\"]", "[\"\\ud83d\\ude00\"]", "line 1, column 3: four hexadecimal digits must follow \\u"},
+    {"[\"\\ud83d\\u12g4\"]", "[\"\\ud83d\\ude00\"]", "line 1, column 9: four hexadecimal digits must follow \\u"},
+    {"[\"\\ud83d\\ude\"]", "[\"\\ud83d\\ude00\"]", "line 1, column 9: four hexadecimal digits must follow \\u"},
     {"[\"\\ud83d\"]", "[\"\\ud83d\\ude00\"]", "line 1, column 3: the other half of a surrogate pair is missing"},
     {"[\"\\ud83dx\\ude00\"]", "[\"\\ud83d\\ude00\"]", "line 1, column 3: the other half of a surrogate pair is missing"},
     {"[\"\\ud83d\\u0041\"]", "[\"\\ud83d\\ude00\"]", "line 1, column 3: the other half of a surrogate pair is missing"},
@@ -209,7 +248,7 @@ static int check_depth(void) {
   text[JSON_MAX_DEPTH + 1] = '\0';
   struct json_error error = {.line = 0, .column = 0, .reason = ""};
   struct json *tree = json_decode_with_error(text, &error);
-  return check_refusal(tree, &error, "line 1, column 513: arrays and objects lie too deep inside each other");
+  return check_refusal("an array of 513 levels", tree, &error, "line 1, column 513: arrays and objects lie too deep inside each other");
 }
 
 /**
@@ -225,7 +264,7 @@ static int check_missing_reasons(void) {
   int failure_count = unit_test_report("json_decode_with_error()", tree != NULL && is_same, "a right text leaves the error alone");
   json_destroy(tree);
   tree = json_decode_with_error(NULL, &error);
-  failure_count += check_refusal(tree, &error, "there is no text");
+  failure_count += check_refusal("NULL", tree, &error, "there is no text");
   tree = json_decode_with_error("[1", NULL);
   failure_count += unit_test_report("json_decode_with_error()", tree == NULL, "a wrong text is refused without a place for the reason");
   json_destroy(tree);
@@ -265,14 +304,14 @@ static int check_files(void) {
   const char wrong_text[] = "{\n  \"a\": 1,\n  \"b\" 2\n}\n";
   struct json_error error = {.line = 0, .column = 0, .reason = ""};
   struct json *tree = open_bytes(wrong_text, sizeof(wrong_text) - 1, &error);
-  int failure_count = check_refusal(tree, &error, "line 3, column 7: a colon is expected here");
+  int failure_count = check_refusal("a file with a mistake", tree, &error, "line 3, column 7: a colon is expected here");
   const char right_text[] = "{\n  \"a\": 1,\n  \"b\": 2\n}\n";
   tree = open_bytes(right_text, sizeof(right_text) - 1, &error);
   failure_count += check_tree_text("the file without the mistake", tree, "{\"a\":1,\"b\":2}");
   json_destroy(tree);
   tree = json_open_with_error(MISSING_FILE, &error);
   const char *system_reason = strerror(ENOENT);
-  return failure_count + check_refusal(tree, &error, system_reason);
+  return failure_count + check_refusal("a missing file", tree, &error, system_reason);
 }
 
 /**
@@ -285,15 +324,17 @@ static int check_files(void) {
  *   The number of failures.
  */
 static int check_zero_byte(const struct wrong_file *file) {
+  char name[NAME_SIZE];
+  name_wrong_text(file->bytes, file->length, name);
   struct json_error error = {.line = 0, .column = 0, .reason = ""};
   struct json *tree = open_bytes(file->bytes, file->length, &error);
-  int failure_count = check_refusal(tree, &error, file->reason);
+  int failure_count = check_refusal(name, tree, &error, file->reason);
   char right_bytes[FILE_SIZE];
   for (size_t i = 0; i < file->length; i++) {
     right_bytes[i] = (file->bytes[i] == '\0') ? ' ' : file->bytes[i];
   }
   tree = open_bytes(right_bytes, file->length, &error);
-  failure_count += unit_test_report("json_open_with_error()", tree != NULL, "the same file with a space instead");
+  failure_count += unit_test_report(name, tree != NULL, "with a space instead, the file is right");
   json_destroy(tree);
   return failure_count;
 }
@@ -345,9 +386,11 @@ static int check_mistakes_beside_zero_bytes(void) {
   };
   int failure_count = 0;
   for (size_t i = 0; i < sizeof(files) / sizeof(files[0]); i++) {
+    char name[NAME_SIZE];
+    name_wrong_text(files[i].bytes, files[i].length, name);
     struct json_error error = {.line = 0, .column = 0, .reason = ""};
     struct json *tree = open_bytes(files[i].bytes, files[i].length, &error);
-    failure_count += check_refusal(tree, &error, files[i].reason);
+    failure_count += check_refusal(name, tree, &error, files[i].reason);
   }
   return failure_count;
 }
@@ -369,9 +412,11 @@ static int check_little_room(void) {
     memcpy(expected, reason, size - 1);
     int status = json_error_text(&error, text, size);
     int expected_status = (size < sizeof(reason)) ? 1 : 0;
-    failure_count += unit_test_report("json_error_text()", status == expected_status, "it says whether the reason is cut");
-    failure_count += unit_test_text("the start of the reason", text, expected);
-    failure_count += unit_test_report("json_error_text()", text[size] == '*', "the byte behind the room is as before");
+    char name[NAME_SIZE];
+    (void)snprintf(name, sizeof(name), "room for %zu bytes", size);
+    failure_count += unit_test_report(name, status == expected_status, "json_error_text() says whether the reason is cut");
+    failure_count += unit_test_text(name, text, expected);
+    failure_count += unit_test_report(name, text[size] == '*', "the byte behind it is as before");
   }
   return failure_count;
 }
@@ -443,8 +488,10 @@ static int check_cut_letters(void) {
     memset(text, '*', sizeof(text));
     int status = json_error_text(&error, text, i + 1);
     int expected_status = (strcmp(starts[i], error.reason) == 0) ? 0 : 1;
-    failure_count += unit_test_report("json_error_text()", status == expected_status, "it says whether the reason is cut");
-    failure_count += unit_test_text("the start of the reason", text, starts[i]);
+    char name[NAME_SIZE];
+    (void)snprintf(name, sizeof(name), "room for %zu bytes, and letters of more than one", i + 1);
+    failure_count += unit_test_report(name, status == expected_status, "json_error_text() says whether the reason is cut");
+    failure_count += unit_test_text(name, text, starts[i]);
   }
   return failure_count;
 }
@@ -459,12 +506,15 @@ static int check_errno(void) {
   errno = 0;
   const char *text = json_encode(NULL);
   int failure_count = unit_test_report("json_encode()", text == NULL && errno == EINVAL, "without a node");
+  errno = 0;
+  int status = json_save(NULL, ERROR_FILE);
+  failure_count += unit_test_report("json_save()", status == 1 && errno == EINVAL, "without a node");
   struct json *deep_tree = build_nested_tree(JSON_ARRAY, JSON_MAX_DEPTH + 1);
   errno = 0;
   text = json_encode(deep_tree);
   failure_count += unit_test_report("json_encode()", deep_tree != NULL && text == NULL && errno == EINVAL, "a tree that is too deep");
   errno = 0;
-  int status = json_save(deep_tree, ERROR_FILE);
+  status = json_save(deep_tree, ERROR_FILE);
   failure_count += unit_test_report("json_save()", status == 1 && errno == EINVAL, "a tree that is too deep");
   json_destroy(deep_tree);
 

@@ -6,6 +6,7 @@
  */
 
 #include <stddef.h>
+#include <stdio.h>
 #include <stdlib.h>
 #include <allocator.h>
 #include <test.h>
@@ -46,6 +47,32 @@ struct detach_case {
 };
 
 /**
+ * Check the loop that moves all children to another array.
+ *
+ * @return int
+ *   The number of failures.
+ */
+static int check_moved_children(void) {
+  struct json *array = json_decode("[1,[2],{\"a\":3}]");
+  struct json *other_array = json_decode("[0]");
+  int failure_count = 0;
+  size_t moved_count = 0;
+  struct json *child = json_first_child(array);
+  // Without the count, a json_detach() that leaves the child there would never end the loop.
+  while (child != NULL && moved_count < 3) {
+    struct json *detached = json_detach(child);
+    failure_count += json_array_add(other_array, detached);
+    moved_count++;
+    child = json_first_child(array);
+  }
+  failure_count += check_tree_text("the array whose children moved", array, "[]");
+  failure_count += check_tree_text("the array that they moved to", other_array, "[0,1,[2],{\"a\":3}]");
+  json_destroy(array);
+  json_destroy(other_array);
+  return failure_count;
+}
+
+/**
  * Check json_detach() for the first, the middle and the last child.
  *
  * @return int
@@ -59,13 +86,15 @@ static int check_detached_children(void) {
     struct json *child = json_find_node_by_index(array, cases[i].index);
     struct json *detached = json_detach(child);
     const struct json *next = json_next(detached);
-    failure_count += unit_test_report("json_detach()", detached == child && next == NULL, "it gives the same node, alone");
+    char name[NAME_SIZE];
+    (void)snprintf(name, sizeof(name), "the child %s", cases[i].child_text);
+    failure_count += unit_test_report(name, detached == child && next == NULL, "json_detach() gives the same node, alone");
     struct json *number = json_number(4);
     failure_count += json_array_add(array, number);
-    failure_count += check_tree_text("the array without its child", array, cases[i].array_text);
+    failure_count += check_tree_text(cases[i].array_text, array, cases[i].array_text);
     // The child outlives the array.
     json_destroy(array);
-    failure_count += check_tree_text("the child", detached, cases[i].child_text);
+    failure_count += check_tree_text(name, detached, cases[i].child_text);
     json_destroy(detached);
   }
   return failure_count;
@@ -132,6 +161,8 @@ static int check_destroyed_children(void) {
   struct json *member = json_find_node(tree, "d", '.');
   json_destroy(member);
   failure_count += check_tree_text("without the last member", tree, "{\"a\":[1,4],\"c\":\"text\"}");
+  // It is searched again: a wrong search before could have freed it.
+  list = json_get_array(tree, "a");
   json_destroy(list);
   failure_count += check_tree_text("without the first member", tree, "{\"c\":\"text\"}");
   member = json_find_node(tree, "c", '.');
@@ -152,6 +183,7 @@ static int check_destroyed_children(void) {
  *   The number of failures.
  */
 static int check_long_array(int goes_forward) {
+  const char *name = (goes_forward != 0) ? "a long array, freed from its first child on" : "a long array, freed from its last child on";
   struct json **children = allocator_allocate(LARGE_COUNT, sizeof(*children));
   if (children == NULL) {
     return unit_test_report("allocator_allocate()", 0, "there is memory for the children");
@@ -163,10 +195,11 @@ static int check_long_array(int goes_forward) {
     failure_count += json_array_add(array, children[i]);
   }
 
-  for (size_t i = 0; i < LARGE_COUNT; i++) {
+  // A child that was refused is freed already.
+  for (size_t i = 0; i < LARGE_COUNT && failure_count == 0; i++) {
     json_destroy((goes_forward != 0) ? children[i] : children[LARGE_COUNT - 1 - i]);
   }
-  failure_count += check_tree_text("a long array after all its children were freed", array, "[]");
+  failure_count += check_tree_text(name, array, "[]");
   json_destroy(array);
   allocator_free(children);
   return failure_count;
@@ -201,6 +234,7 @@ static int check_deep_trees(void) {
 /** {@inheritdoc} */
 int run_json_destroy_unit_tests(void) {
   int failure_count = check_detached_children();
+  failure_count += check_moved_children();
   failure_count += check_moved_member();
   failure_count += check_detached_rest();
   failure_count += check_destroyed_children();

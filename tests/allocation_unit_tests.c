@@ -39,11 +39,6 @@
 #define GREATEST_FIRST_LENGTH 120
 
 /**
- * Room for what is said about one job.
- */
-#define NAME_SIZE 160
-
-/**
  * The reason of a refusal for want of memory.
  */
 #define MEMORY_REASON "the memory is missing"
@@ -61,15 +56,15 @@ struct allocating_job {
   const char *name;
 
   /**
-   * Does the job, and frees everything. ALLOCATOR_JOB_FAILED says that memory was missing,
-   * and that the library reported it as its header says.
+   * Do the job, and free everything. ALLOCATOR_JOB_FAILED says that memory was missing, and
+   * that the library reported it as its header says.
    *
    * @var allocator_job run.
    */
   allocator_job run;
 
   /**
-   * Handed to it: its struct building, its tree, or NULL.
+   * What it gets: its struct building, its tree, or NULL.
    *
    * @var void *context.
    */
@@ -96,7 +91,7 @@ struct building {
   const char *name;
 
   /**
-   * Builds the tree. It gives NULL when the library refused something.
+   * Build the tree, or give NULL when the library refused something.
    *
    * @var struct json *(*build)(void).
    */

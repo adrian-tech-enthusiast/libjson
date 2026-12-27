@@ -6,6 +6,7 @@
 #include <float.h>
 #include <math.h>
 #include <stddef.h>
+#include <stdio.h>
 #include <stdlib.h>
 #include <test.h>
 #include "json_create_unit_tests.h"
@@ -76,7 +77,9 @@ static int check_other_truths(void) {
     struct json *node = json_bool(values[i]);
     int value = 0;
     int status = json_node_to_bool(node, &value);
-    failure_count += unit_test_report("json_bool()", status == 0 && value == 1, "any other number than 0 is true");
+    char name[NAME_SIZE];
+    (void)snprintf(name, sizeof(name), "json_bool(%d)", values[i]);
+    failure_count += unit_test_report(name, status == 0 && value == 1, "any other number than 0 is true");
     json_destroy(node);
   }
   return failure_count;
@@ -112,12 +115,16 @@ static int check_limits_of_numbers(void) {
     double number = 1.0;
     int status = json_node_to_double(node, &number);
     int is_same = unit_test_is_same_number(number, right_numbers[i]);
-    failure_count += unit_test_report("json_number()", status == 0 && is_same == 1, "a finite number is kept as it is");
+    char name[NAME_SIZE];
+    (void)snprintf(name, sizeof(name), "json_number(%g)", right_numbers[i]);
+    failure_count += unit_test_report(name, status == 0 && is_same == 1, "a finite number is kept as it is");
     json_destroy(node);
   }
   for (size_t i = 0; i < sizeof(wrong_numbers) / sizeof(wrong_numbers[0]); i++) {
     const struct json *node = json_number(wrong_numbers[i]);
-    failure_count += unit_test_report("json_number()", node == NULL, "NaN and the infinities are refused");
+    char name[NAME_SIZE];
+    (void)snprintf(name, sizeof(name), "json_number(%g)", wrong_numbers[i]);
+    failure_count += unit_test_report(name, node == NULL, "NaN and the infinities are refused");
   }
   return failure_count;
 }
