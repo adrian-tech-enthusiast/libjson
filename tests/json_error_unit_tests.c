@@ -1,5 +1,4 @@
 #include <errno.h>
-#include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -8,6 +7,7 @@
 #include <test.h>
 #include "../include/json.h"
 #include "json_error_unit_tests.h"
+#include "tree_checks.h"
 
 /**
  * The files that the checks write, and one that is never there.
@@ -144,6 +144,7 @@ static int check_structure(void) {
     {"{\"a\":1,}", "{\"a\":1}", "line 1, column 8: a key in double quotes is expected here"},
     {"{a:1}", "{\"a\":1}", "line 1, column 2: a key in double quotes is expected here"},
     {"{\"a\" 1}", "{\"a\" :1}", "line 1, column 6: a colon is expected here"},
+    {"{\"a\"=1}", "{\"a\":1}", "line 1, column 5: a colon is expected here"},
     {"[1] x", "[1] ", "line 1, column 5: nothing may follow the value"},
     {"{}\n{}", "{}\n", "line 2, column 1: nothing may follow the value"}
   };
@@ -234,12 +235,12 @@ static int check_files(void) {
   int status = file_put_contents(ERROR_FILE, "{\n  \"a\": 1,\n  \"b\" 2\n}\n");
   struct json *tree = json_open_with_error(ERROR_FILE, &error);
   int is_right = gives_text(&error, "line 3, column 7: a colon is expected here");
-  int failures = unit_test_report("json_open_with_error()", status == WRITE_SUCCESS && tree == NULL && is_right == 1, "a file with a mistake");
+  int failures = unit_test_report("json_open_with_error()", status == 0 && tree == NULL && is_right == 1, "a file with a mistake");
   json_destroy(tree);
 
   status = file_put_contents(ERROR_FILE, "{\n  \"a\": 1,\n  \"b\": 2\n}\n");
   tree = json_open_with_error(ERROR_FILE, &error);
-  failures += unit_test_report("json_open_with_error()", status == WRITE_SUCCESS && tree != NULL, "the file without the mistake");
+  failures += unit_test_report("json_open_with_error()", status == 0 && tree != NULL, "the file without the mistake");
   json_destroy(tree);
   (void)remove(ERROR_FILE);
 
@@ -391,17 +392,19 @@ static int check_room(void) {
  *   The number of failures.
  */
 static int check_encoding(void) {
-  struct json *number = json_number(NAN);
   errno = 0;
-  char *text = json_encode(number);
-  int failures = unit_test_report("json_encode()", text == NULL && errno == EINVAL, "a number that JSON doesn't have");
-  allocator_free(text);
+  const char *text = json_encode(NULL);
+  int failures = unit_test_report("json_encode()", text == NULL && errno == EINVAL, "without a node");
+  struct json *tree = build_nested_arrays(JSON_MAX_DEPTH + 1);
   errno = 0;
-  int status = json_save(number, ERROR_FILE);
-  failures += unit_test_report("json_save()", status == 1 && errno == EINVAL, "a number that JSON doesn't have");
-  json_destroy(number);
+  text = json_encode(tree);
+  failures += unit_test_report("json_encode()", tree != NULL && text == NULL && errno == EINVAL, "a tree that is too deep");
+  errno = 0;
+  int status = json_save(tree, ERROR_FILE);
+  failures += unit_test_report("json_save()", status == 1 && errno == EINVAL, "a tree that is too deep");
+  json_destroy(tree);
 
-  number = json_number(1.0);
+  struct json *number = json_number(1.0);
   errno = 0;
   status = json_save(number, MISSING_FOLDER_FILE);
   failures += unit_test_report("json_save()", status == 1 && errno == ENOENT, "into a folder that isn't there");

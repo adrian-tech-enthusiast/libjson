@@ -311,26 +311,22 @@ static int check_very_deep_text(void) {
 }
 
 /**
- * Builds a tree of arrays or of objects that lie inside each other.
+ * Build arrays or objects that lie inside each other, from the inner one to the outer one.
  *
  * @param int is_object
- *   1 for objects with one member each, 0 for arrays.
+ *   1 for objects, each with one member "a"; 0 for arrays.
  * @param size_t levels
- *   The number of levels, at least 1; the innermost one is empty.
+ *   Their number, from 1.
  *
  * @return struct json*
- *   The tree, or NULL when the memory is missing.
+ *   The outer one, or NULL when the memory is missing.
  */
 static struct json *build_nested_tree(int is_object, size_t levels) {
-  struct json *inner = (is_object == 1) ? json_empty_object() : json_array();
+  struct json *inner = (is_object == 1) ? json_object() : json_array();
   for (size_t i = 1; i < levels && inner != NULL; i++) {
-    struct json *outer = (is_object == 1) ? json_object("a", inner) : json_array();
-    if (outer == NULL) {
-      json_destroy(inner);
-      return NULL;
-    }
-    if (is_object == 0 && json_push(outer, inner) != 0) {
-      json_destroy(inner);
+    struct json *outer = (is_object == 1) ? json_object() : json_array();
+    int status = (is_object == 1) ? json_object_add(outer, "a", inner) : json_array_add(outer, inner);
+    if (status != 0) {
       json_destroy(outer);
       return NULL;
     }

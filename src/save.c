@@ -9,16 +9,16 @@
 #include "../include/json.h"
 
 /** {@inheritdoc} */
-int json_save(struct json *json_object, const char *filepath) {
-  char *text = json_encode(json_object);
+int json_save(const struct json *node, const char *path) {
+  char *text = json_encode(node);
   if (text == NULL) {
     return 1;
   }
 
-  int write_status = file_put_contents(filepath, text);
+  int status = file_put_contents(path, text);
   // Freeing the text can change errno, and the reason of the write is there.
   int reason = errno;
   allocator_free(text);
   errno = reason;
-  return write_status != WRITE_SUCCESS;
+  return status;
 }

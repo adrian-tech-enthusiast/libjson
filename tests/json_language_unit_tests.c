@@ -6,6 +6,7 @@
 #include <test.h>
 #include "../include/json.h"
 #include "json_language_unit_tests.h"
+#include "tree_checks.h"
 
 /**
  * Room for the text of 0.5 in each language.
@@ -107,7 +108,7 @@ static int check_refused_texts(const char *language) {
 }
 
 /**
- * Write a number into a string, and read it back.
+ * Write a number, and read it back.
  *
  * @param const char *language
  *   The language that the program has now.
@@ -115,20 +116,10 @@ static int check_refused_texts(const char *language) {
  * @return int
  *   The number of failed checks.
  */
-static int check_number_string(const char *language) {
-  struct json *node = json_number_string(-1.5);
-  long double number = 0.0L;
-  const int status = json_node_to_long_double(node, &number);
-  // The string has more decimals, so only its first four characters are compared.
-  const int has_point = (node != NULL && strncmp(node->value, "-1.5", 4) == 0);
+static int check_written_number(const char *language) {
+  struct json *node = json_number(-1.5);
+  int failures = check_tree_text(language, node, "-1.5");
   json_destroy(node);
-  int failures = unit_test_report(language, has_point, "json_number_string() writes a point");
-  failures += unit_test_report(language, status == 0 && number == -1.5L, "json_node_to_long_double() reads it back");
-
-  struct json *with_comma = json_string("1,5");
-  const int refused = json_node_to_long_double(with_comma, &number);
-  json_destroy(with_comma);
-  failures += unit_test_report(language, refused == 1, "json_node_to_long_double() refuses a comma");
   return failures;
 }
 
@@ -150,7 +141,7 @@ int run_json_language_unit_tests(void) {
     failures += unit_test_report(languages[i], difference == 0, "the language has the decimal sign that this test needs");
     failures += check_texts(languages[i]);
     failures += check_refused_texts(languages[i]);
-    failures += check_number_string(languages[i]);
+    failures += check_written_number(languages[i]);
   }
   // Every program starts in this language, and the tests after this one need it.
   (void)setlocale(LC_ALL, "C");

@@ -1,127 +1,70 @@
+/**
+ * @file json_save_unit_tests.c
+ * @brief The tests of json_save().
+ */
+
 #include <stdio.h>
 #include <stdlib.h>
-#include <string.h>
-#include <math.h>
 #include <allocator.h>
 #include <filehelper.h>
 #include <test.h>
-#include "../include/json.h"
 #include "json_save_unit_tests.h"
+#include "tree_checks.h"
 
 /**
- * The file the success test saves the JSON object into; build/ is the
- * repository's output directory, and the test app runs from the
- * repository root.
+ * The file that a tree is saved to, one in a folder that isn't there, and one for a tree
+ * that has no text.
  */
-static const char *save_file_path = "build/json_save_unit_tests.json";
+#define SAVED_FILE "build/json_save_unit_tests.json"
+#define MISSING_FOLDER_FILE "build/json_save_unit_tests_missing/output.json"
+#define REFUSED_FILE "build/json_save_unit_tests_refused.json"
 
 /**
- * The file the failure test saves into; its directory does not exist, so
- * the write fails.
- */
-static const char *missing_dir_file_path = "build/json_save_unit_tests_missing_dir/output.json";
-
-/**
- * The file the unencodable-object test saves into; the save must fail before
- * it writes, so no file may exist at this path.
- */
-static const char *unencodable_file_path = "build/json_save_unit_tests_unencodable.json";
-
-/**
- * Builds the object {"name":"John","age":30}.
+ * Check that the file holds the text of the tree, also in place of a longer one.
  *
- * @return struct json*
- *   The object, which the caller destroys, or NULL when the memory is missing.
+ * @return int
+ *   The number of failures.
  */
-static struct json *build_person(void) {
-  struct json *object = json_empty_object();
-  struct json *name_member = json_object_string("name", "John");
-  int refused_count = json_push(object, name_member);
-  struct json *age_member = json_object_number("age", 30);
-  refused_count += json_push(object, age_member);
-  if (refused_count != 0) {
-    json_destroy(object);
-    return NULL;
+static int check_saved_text(void) {
+  const char *const documents[] = {"{\"name\":\"John\",\"age\":30}", "[1]"};
+  int failure_count = 0;
+  for (size_t i = 0; i < sizeof(documents) / sizeof(documents[0]); i++) {
+    struct json *tree = json_decode(documents[i]);
+    int status = json_save(tree, SAVED_FILE);
+    failure_count += unit_test_report("json_save()", status == 0, "a tree is saved");
+    char *saved = file_get_contents(SAVED_FILE);
+    failure_count += unit_test_text("the text in the file", saved, documents[i]);
+    allocator_free(saved);
+    json_destroy(tree);
   }
-  return object;
+  (void)remove(SAVED_FILE); // Only the next run would see it, and writes it anew.
+  return failure_count;
 }
 
 /**
- * Check json_save's success path: the object is saved to the file, and
- * the file holds the object's JSON encoding.
+ * Check a folder that isn't there, and a tree that has no text.
  *
  * @return int
- *   The number of failed checks.
+ *   The number of failures.
  */
-static int check_save_to_file(void) {
-  struct json *object = build_person();
-  // Save the object; the write must succeed.
-  const int status = json_save(object, save_file_path);
-  int failures = unit_test_report("json_save()", object != NULL && status == 0, "an object is saved");
-  json_destroy(object);
+static int check_refusals(void) {
+  struct json *tree = json_decode("[1]");
+  int status = json_save(tree, MISSING_FOLDER_FILE);
+  int failure_count = unit_test_report("json_save()", status == 1, "a missing folder gives 1");
+  json_destroy(tree);
 
-  // The file must hold the object's JSON encoding.
-  char *saved = file_get_contents(save_file_path);
-  const int is_right = (saved != NULL && strcmp(saved, "{\"name\":\"John\",\"age\":30}") == 0);
-  failures += unit_test_report("json_save()", is_right, "the file holds the text of the object");
-  allocator_free(saved);
-
-  // Remove the test file; it is an output of the test run.
-  remove(save_file_path);
-  return failures;
-}
-
-/**
- * Check json_save's failure path: saving to a path under a directory
- * that does not exist reports the write failure.
- *
- * @return int
- *   The number of failed checks.
- */
-static int check_save_failure(void) {
-  struct json *object = build_person();
-  // Save to the missing directory; the write must fail.
-  const int status = json_save(object, missing_dir_file_path);
-  const int is_refused = (object != NULL && status == 1);
-  json_destroy(object);
-  return unit_test_report("json_save()", is_refused, "a missing folder gives 1");
-}
-
-/**
- * Check json_save's encode-failure path: saving a tree that holds a number
- * JSON has no text for reports the write failure and writes no file.
- *
- * JSON has no NaN (RFC 8259, section 6): the encode refuses a number
- * holding one, so the save must fail on the encode and must not write the
- * file. The check builds {"x": NAN}, saves it, and requires the failure
- * return and no file at the path.
- *
- * @return int
- *   The number of failed checks.
- */
-static int check_save_of_an_unencodable_object(void) {
-  // Build the object to save: {"x": NAN}.
-  struct json *object = json_empty_object();
-  struct json *member = json_object_number("x", NAN);
-  const int refused_count = json_push(object, member);
-
-  // Save the object; the save must fail, because the encode refuses the NaN.
-  const int status = json_save(object, unencodable_file_path);
-  int failures = unit_test_report("json_save()", refused_count == 0 && status == 1, "an object with NaN gives 1");
-  json_destroy(object);
-
-  // The failed save must not write the file: remove() succeeds when it
-  // removes a file, and fails when there is no file to remove, so a success
-  // here means the failed save wrote the file.
-  const int remove_status = remove(unencodable_file_path);
-  failures += unit_test_report("json_save()", remove_status != 0, "an object with NaN leaves no file");
-  return failures;
+  tree = build_nested_arrays(JSON_MAX_DEPTH + 1);
+  status = json_save(tree, REFUSED_FILE);
+  failure_count += unit_test_report("json_save()", tree != NULL && status == 1, "a tree that is too deep gives 1");
+  json_destroy(tree);
+  int remove_status = remove(REFUSED_FILE);
+  failure_count += unit_test_report("json_save()", remove_status != 0, "a tree that is too deep leaves no file");
+  return failure_count;
 }
 
 /** {@inheritdoc} */
 int run_json_save_unit_tests(void) {
-  int failures = check_save_to_file();
-  failures += check_save_failure();
-  failures += check_save_of_an_unencodable_object();
-  return (failures == 0) ? EXIT_SUCCESS : EXIT_FAILURE;
+  int failure_count = check_saved_text();
+  failure_count += check_refusals();
+  return (failure_count == 0) ? EXIT_SUCCESS : EXIT_FAILURE;
 }

@@ -153,13 +153,14 @@ static int check_read_string(const char *text, const char *expected) {
   // Read the string as the whole document.
   snprintf(document, sizeof(document), "\"%s\"", text);
   struct json *value = json_decode(document);
-  const char *characters = (value != NULL) ? (const char *)value->value : NULL;
+  const char *characters = json_node_to_text(value);
   failures += report_text("json_decode(): the value", text, expected, characters);
   json_destroy(value);
   // Read the same string as the key of a member.
   snprintf(document, sizeof(document), "{\"%s\":1}", text);
   struct json *member = json_decode(document);
-  const char *key = (member != NULL) ? member->key : NULL;
+  const struct json *first_member = json_first_child(member);
+  const char *key = json_key(first_member);
   failures += report_text("json_decode(): the key", text, expected, key);
   json_destroy(member);
   return failures;
@@ -249,7 +250,7 @@ static int check_wrong_escapes_are_refused(void) {
     "\\ud800", "\\udbff", "\\ud800a", "\\ud800\\n", "\\ud800\\u0041", "\\ud800\\ud800", "\\ud800\\ue000", "\\ud800\\udbff",
     "\\ud800\\udc0", "\\ud800u\\dc00", "\\ud800xudc00", "\\ud800\\ndc00",
     // The second half without its first one.
-    "\\udc00", "\\udfff", "\\udc00\\ud800"
+    "\\udc00", "\\udfff", "\\udc00\\ud800", "\\udc00\\udc00"
   };
   const size_t text_count = sizeof(texts) / sizeof(texts[0]);
   int failures = 0;
@@ -310,12 +311,12 @@ static int check_strings_inside_a_document(void) {
   int failures = 0;
   // The first member's value holds a quote and a closing brace.
   struct json *first = json_find_node(decoded, "a", '.');
-  const char *characters = (first != NULL) ? (const char *)first->value : NULL;
+  const char *characters = json_node_to_text(first);
   failures += report_text("json_find_node(): a", "the document", "\"}", characters);
   // The second member is found by its real key, with the line break.
   struct json *list = json_find_node(decoded, "b\n", '.');
   struct json *last = json_find_node_by_index(list, 1);
-  characters = (last != NULL) ? (const char *)last->value : NULL;
+  characters = json_node_to_text(last);
   failures += report_text("json_find_node_by_index(): the second element of b\\n", "the document", "\xc3\xa9", characters);
   json_destroy(decoded);
   return failures;
@@ -344,7 +345,9 @@ static int check_written_string(const char *characters, const char *expected) {
   json_destroy(value);
   // Write the same string as the key of a member.
   snprintf(expected_document, sizeof(expected_document), "{\"%s\":1}", expected);
-  struct json *member = json_object_number(characters, 1);
+  struct json *member = json_object();
+  struct json *number = json_number(1);
+  failures += json_object_add(member, characters, number);
   document = json_encode(member);
   failures += report_text("json_encode(): the text with the key", characters, expected_document, document);
   allocator_free(document);
@@ -433,7 +436,7 @@ static int check_saved_string(void) {
   json_destroy(value);
   int failures = unit_test_report("json_save()", status == 0, "a string with escapes is saved");
   struct json *opened = json_open(string_file_path);
-  const char *result = (opened != NULL) ? (const char *)opened->value : NULL;
+  const char *result = json_node_to_text(opened);
   failures += report_text("json_open(): the saved value", characters, characters, result);
   json_destroy(opened);
   return failures;
@@ -485,17 +488,19 @@ static void fill_random_string(struct prng *prng, const size_t piece_count, char
  *   0 when both are the same, otherwise 1.
  */
 static int check_string_round_trip(const char *string) {
-  struct json *member = json_object_string(string, string);
+  struct json *member = json_object();
+  struct json *text = json_string(string);
+  int refused_count = json_object_add(member, string, text);
   char *document = json_encode(member);
   json_destroy(member);
   struct json *decoded = json_decode(document);
   allocator_free(document);
+  const struct json *value = json_first_child(decoded);
+  const char *key = json_key(value);
+  const char *characters = json_node_to_text(value);
   int is_same = 0;
-  if (decoded != NULL) {
-    const struct json *value = (const struct json *)decoded->value;
-    const int same_key = (strcmp(decoded->key, string) == 0);
-    const int same_value = (value->type == JSON_STRING && strcmp((const char *)value->value, string) == 0);
-    is_same = (same_key == 1 && same_value == 1);
+  if (refused_count == 0 && key != NULL && characters != NULL) {
+    is_same = (strcmp(key, string) == 0 && strcmp(characters, string) == 0);
   }
   json_destroy(decoded);
   if (is_same == 1) {
@@ -513,18 +518,21 @@ static int check_string_round_trip(const char *string) {
  *   The number of failed checks.
  */
 static int check_random_strings(void) {
-  struct prng prng;
-  prng_seed(&prng, RANDOM_SEED);
+  struct prng *prng = prng_create(RANDOM_SEED);
+  if (prng == NULL) {
+    return unit_test_report("prng_create()", 0, "there is a generator");
+  }
   char string[TEXT_SIZE];
   int wrong_count = 0;
   for (size_t i = 0; i < RANDOM_STRING_COUNT; ++i) {
-    size_t piece_count = (size_t)prng_next_below(&prng, RANDOM_PIECE_COUNT + 1);
+    size_t piece_count = (size_t)prng_next_below(prng, RANDOM_PIECE_COUNT + 1);
     if (i % LONG_STRING_STEP == 0) {
       piece_count *= LONG_STRING_FACTOR;
     }
-    fill_random_string(&prng, piece_count, string);
+    fill_random_string(prng, piece_count, string);
     wrong_count += check_string_round_trip(string);
   }
+  prng_destroy(prng);
   char name[NAME_SIZE];
   snprintf(name, sizeof(name), "%d random strings are the same after they were written and read", RANDOM_STRING_COUNT);
   return unit_test_report("json_decode()", wrong_count == 0, name);
