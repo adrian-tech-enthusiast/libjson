@@ -29,7 +29,9 @@ static int check_documents(void) {
   int failure_count = 0;
   for (size_t i = 0; i < sizeof(documents) / sizeof(documents[0]); i++) {
     struct json *tree = json_decode(documents[i]);
-    failure_count += check_tree_text(documents[i], tree, documents[i]);
+    char name[NAME_SIZE];
+    (void)snprintf(name, sizeof(name), "json_encode() of %s", documents[i]);
+    failure_count += check_tree_text(name, tree, documents[i]);
     json_destroy(tree);
   }
   return failure_count;
@@ -73,7 +75,7 @@ static int check_same_numbers(void) {
     int is_same = unit_test_is_same_number(number, numbers[i]);
     char name[NAME_SIZE];
     (void)snprintf(name, sizeof(name), "the number %.17g", numbers[i]);
-    failure_count += unit_test_report(name, status == 0 && is_same == 1, "it is the same after its text was read");
+    failure_count += unit_test_report(name, status == 0 && is_same != 0, "it is the same after its text was read");
     allocator_free(text);
     json_destroy(decoded);
     json_destroy(node);

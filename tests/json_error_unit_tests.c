@@ -261,7 +261,7 @@ static int check_missing_reasons(void) {
   struct json_error error = {.line = 7, .column = 7, .reason = "as before"};
   struct json *tree = json_decode_with_error("[1]", &error);
   int is_same = error.line == 7 && error.column == 7 && strcmp(error.reason, "as before") == 0;
-  int failure_count = unit_test_report("json_decode_with_error()", tree != NULL && is_same, "a right text leaves the error alone");
+  int failure_count = unit_test_report("json_decode_with_error()", tree != NULL && is_same != 0, "a right text leaves the error alone");
   json_destroy(tree);
   tree = json_decode_with_error(NULL, &error);
   failure_count += check_refusal("NULL", tree, &error, "there is no text");
@@ -304,7 +304,7 @@ static int check_files(void) {
   const char wrong_text[] = "{\n  \"a\": 1,\n  \"b\" 2\n}\n";
   struct json_error error = {.line = 0, .column = 0, .reason = ""};
   struct json *tree = open_bytes(wrong_text, sizeof(wrong_text) - 1, &error);
-  int failure_count = check_refusal("a file with a mistake", tree, &error, "line 3, column 7: a colon is expected here");
+  int failure_count = check_refusal("json_open_with_error() of a file with a mistake", tree, &error, "line 3, column 7: a colon is expected here");
   const char right_text[] = "{\n  \"a\": 1,\n  \"b\": 2\n}\n";
   tree = open_bytes(right_text, sizeof(right_text) - 1, &error);
   failure_count += check_tree_text("the file without the mistake", tree, "{\"a\":1,\"b\":2}");

@@ -91,7 +91,9 @@ static int check_saved_text(void) {
     int status = json_save(tree, SAVED_FILE);
     failure_count += unit_test_report("json_save()", status == 0, documents[i]);
     char *saved = file_get_contents(SAVED_FILE);
-    failure_count += unit_test_text(documents[i], saved, documents[i]);
+    char name[NAME_SIZE];
+    (void)snprintf(name, sizeof(name), "the file with %s", documents[i]);
+    failure_count += unit_test_text(name, saved, documents[i]);
     allocator_free(saved);
     json_destroy(tree);
   }

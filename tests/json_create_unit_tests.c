@@ -117,7 +117,7 @@ static int check_limits_of_numbers(void) {
     int is_same = unit_test_is_same_number(number, right_numbers[i]);
     char name[NAME_SIZE];
     (void)snprintf(name, sizeof(name), "json_number(%g)", right_numbers[i]);
-    failure_count += unit_test_report(name, status == 0 && is_same == 1, "a finite number is kept as it is");
+    failure_count += unit_test_report(name, status == 0 && is_same != 0, "a finite number is kept as it is");
     json_destroy(node);
   }
   for (size_t i = 0; i < sizeof(wrong_numbers) / sizeof(wrong_numbers[0]); i++) {

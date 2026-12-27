@@ -4,6 +4,7 @@
  */
 
 #include <stddef.h>
+#include <stdio.h>
 #include <string.h>
 #include <allocator.h>
 #include <strutils.h>
@@ -27,10 +28,12 @@ int check_document(const char *name, const char *document, const char *expected)
 }
 
 /** {@inheritdoc} */
-int check_refused_documents(const char *const *documents, size_t document_count) {
+int check_refused_documents(const char *subject, const char *const *documents, size_t document_count) {
   int failure_count = 0;
   for (size_t i = 0; i < document_count; i++) {
-    failure_count += check_document(documents[i], documents[i], NULL);
+    char name[NAME_SIZE];
+    (void)snprintf(name, sizeof(name), "%s: %s", subject, documents[i]);
+    failure_count += check_document(name, documents[i], NULL);
   }
   return failure_count;
 }

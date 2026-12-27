@@ -264,9 +264,9 @@ static int check_raw_control_characters(void) {
  */
 static int check_open_strings(void) {
   const char *const values[] = {"\"", "\"a", "\"\\\"", "\"\\", "\"\\\\\\\"", "\"\\u00e9", "\"\\u00e", "\"\\ud800\\", "\"\\ud800\\udc00"};
-  int failure_count = check_refused_documents(values, sizeof(values) / sizeof(values[0]));
+  int failure_count = check_refused_documents("an open string", values, sizeof(values) / sizeof(values[0]));
   const char *const inner_strings[] = {"[\"a", "[\"a]", "{\"a", "{\"a\\\":1}", "{\"a\":\"b}", "{\"a\":\"b\\\"}"};
-  return failure_count + check_refused_documents(inner_strings, sizeof(inner_strings) / sizeof(inner_strings[0]));
+  return failure_count + check_refused_documents("an open string inside", inner_strings, sizeof(inner_strings) / sizeof(inner_strings[0]));
 }
 
 /**
