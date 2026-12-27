@@ -24,7 +24,7 @@
  *   string never closes, or it has a wrong escape or a control character that
  *   isn't escaped, and NULL without a reason when the memory is missing.
  */
-char *json_read_string(struct json_decoder *decoder);
+char* json_internal_read_string(struct json_decoder *decoder);
 
 /**
  * Append a text as a JSON string, between two quotes.
@@ -37,6 +37,6 @@ char *json_read_string(struct json_decoder *decoder);
  * @param const char *text
  *   The characters of the string.
  */
-void json_write_string(struct st_buffer *buffer, const char *text);
+void json_internal_write_string(struct st_buffer *buffer, const char *text);
 
 #endif // ESCAPE_H

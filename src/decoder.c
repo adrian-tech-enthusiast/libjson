@@ -56,7 +56,7 @@ struct container_form {
  * @return struct json*
  *   The node of the value; otherwise NULL.
  */
-static struct json *decode_value(struct json_decoder *decoder, size_t level);
+static struct json* decode_value(struct json_decoder *decoder, size_t level);
 
 /**
  * Tell whether a character is white space of JSON.
@@ -139,7 +139,7 @@ static int take_word(struct json_decoder *decoder, const char *word) {
  * @return struct json*
  *   The node of the value; otherwise NULL.
  */
-static struct json *decode_word(struct json_decoder *decoder) {
+static struct json* decode_word(struct json_decoder *decoder) {
   if (take_word(decoder, "true") == 0) {
     return json_bool(1);
   }
@@ -162,9 +162,9 @@ static struct json *decode_word(struct json_decoder *decoder) {
  * @return struct json*
  *   The node of the string; otherwise NULL.
  */
-static struct json *decode_string(struct json_decoder *decoder) {
-  char *text = json_read_string(decoder);
-  return json_create_string(text);
+static struct json* decode_string(struct json_decoder *decoder) {
+  char *text = json_internal_read_string(decoder);
+  return json_internal_create_string(text);
 }
 
 /**
@@ -189,7 +189,7 @@ static int is_digit(char character) {
  * @return const char*
  *   The first character that is no digit; the text itself when it begins with none.
  */
-static const char *skip_digits(const char *text) {
+static const char* skip_digits(const char *text) {
   const char *rest = text;
   while (is_digit(*rest)) {
     rest++;
@@ -208,7 +208,7 @@ static const char *skip_digits(const char *text) {
  *   What follows the whole part, or NULL when there is none. Behind the '0' of "01" that is
  *   another digit, which begins neither of the other parts.
  */
-static const char *skip_whole_part(const char *text) {
+static const char* skip_whole_part(const char *text) {
   if (*text == '0') {
     return text + 1;
   }
@@ -227,7 +227,7 @@ static const char *skip_whole_part(const char *text) {
  *   What follows the fraction, or the text itself when it begins with no point. NULL when no
  *   digit follows the point.
  */
-static const char *skip_fraction(const char *text) {
+static const char* skip_fraction(const char *text) {
   if (*text != '.') {
     return text;
   }
@@ -247,7 +247,7 @@ static const char *skip_fraction(const char *text) {
  *   What follows the exponent, or the text itself when it begins with neither letter. NULL
  *   when the digits are missing.
  */
-static const char *skip_exponent(const char *text) {
+static const char* skip_exponent(const char *text) {
   if (*text != 'e' && *text != 'E') {
     return text;
   }
@@ -271,7 +271,7 @@ static const char *skip_exponent(const char *text) {
  *   What follows the number. NULL when it isn't one, such as "-", "1." and "1e", and also
  *   when it goes on with a character that numbers have, such as "01", "1-2" and "1.2.3".
  */
-static const char *skip_number(const char *text) {
+static const char* skip_number(const char *text) {
   const char *rest = (*text == '-') ? text + 1 : text;
   rest = skip_whole_part(rest);
   if (rest != NULL) {
@@ -299,7 +299,7 @@ static const char *skip_number(const char *text) {
  * @return struct json*
  *   The node of the number; otherwise NULL.
  */
-static struct json *decode_number(struct json_decoder *decoder) {
+static struct json* decode_number(struct json_decoder *decoder) {
   const char *end = skip_number(decoder->position);
   if (end == NULL) {
     decoder->reason = "this is no JSON number";
@@ -340,7 +340,7 @@ static int decode_element(struct json_decoder *decoder, struct json *array, size
     return 1;
   }
 
-  json_append_child(array, element);
+  json_internal_append_child(array, element);
   return 0;
 }
 
@@ -355,7 +355,7 @@ static int decode_element(struct json_decoder *decoder, struct json *array, size
  * @return struct json*
  *   The node of the value; otherwise NULL.
  */
-static struct json *decode_member_value(struct json_decoder *decoder, size_t level) {
+static struct json* decode_member_value(struct json_decoder *decoder, size_t level) {
   if (take_sign(decoder, ':') != 0) {
     decoder->reason = "a colon is expected here";
     return NULL;
@@ -384,7 +384,7 @@ static int decode_member(struct json_decoder *decoder, struct json *object, size
     return 1;
   }
 
-  char *key = json_read_string(decoder);
+  char *key = json_internal_read_string(decoder);
   if (key == NULL) {
     return 1;
   }
@@ -394,7 +394,7 @@ static int decode_member(struct json_decoder *decoder, struct json *object, size
     return 1;
   }
   value->key = key;
-  json_append_child(object, value);
+  json_internal_append_child(object, value);
   return 0;
 }
 
@@ -451,7 +451,7 @@ static int decode_children(struct json_decoder *decoder, struct json *container,
  * @return struct json*
  *   The node of the container; otherwise NULL.
  */
-static struct json *decode_container(struct json_decoder *decoder, size_t level) {
+static struct json* decode_container(struct json_decoder *decoder, size_t level) {
   // One level more than the limit is refused, so the calls inside each other can't use up
   // the stack. RFC 8259 allows a limit (section 9).
   if (level >= JSON_MAX_DEPTH) {
@@ -472,7 +472,7 @@ static struct json *decode_container(struct json_decoder *decoder, size_t level)
 }
 
 /** {@inheritdoc} */
-static struct json *decode_value(struct json_decoder *decoder, size_t level) {
+static struct json* decode_value(struct json_decoder *decoder, size_t level) {
   char first_character = *decoder->position;
   if (first_character == '{' || first_character == '[') {
     return decode_container(decoder, level);
@@ -487,7 +487,7 @@ static struct json *decode_value(struct json_decoder *decoder, size_t level) {
 }
 
 /** {@inheritdoc} */
-struct json *json_decode_text(struct json_decoder *decoder) {
+struct json* json_internal_decode_text(struct json_decoder *decoder) {
   // An editor doesn't show the mark, so the usual reason would point at a right character.
   size_t mark_length = strlen(byte_order_mark);
   if (strncmp(decoder->position, byte_order_mark, mark_length) == 0) {

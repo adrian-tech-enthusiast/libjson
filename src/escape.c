@@ -391,7 +391,7 @@ static int read_characters(struct string_reader *reader) {
  *   The text, which the caller frees with allocator_free(). NULL when an escape is refused,
  *   and NULL without a reason when the memory is missing.
  */
-static char *read_real_text(struct string_reader *reader) {
+static char* read_real_text(struct string_reader *reader) {
   // No escape is shorter than the bytes that it stands for, so the length of the string is
   // room enough.
   size_t length = (size_t)(reader->end - reader->text);
@@ -432,7 +432,7 @@ static int is_control_character(char character) {
  *   The closing quote. Without one, the first character that can't stand in a string: a
  *   control character that isn't escaped, or the closing NUL of the text.
  */
-static const char *find_string_end(const char *text) {
+static const char* find_string_end(const char *text) {
   const char *place = text;
   while (*place != '"' && !is_control_character(*place)) {
     // The character behind a backslash belongs to the escape, so a quote there doesn't
@@ -446,7 +446,7 @@ static const char *find_string_end(const char *text) {
 }
 
 /** {@inheritdoc} */
-char *json_read_string(struct json_decoder *decoder) {
+char* json_internal_read_string(struct json_decoder *decoder) {
   const char *start = decoder->position + 1;
   const char *end = find_string_end(start);
   // A string that never closes is shown by its beginning, so the position stays.
@@ -547,7 +547,7 @@ static void append_part(struct st_buffer *buffer, struct string_part *part) {
 }
 
 /** {@inheritdoc} */
-void json_write_string(struct st_buffer *buffer, const char *text) {
+void json_internal_write_string(struct st_buffer *buffer, const char *text) {
   struct string_part part;
   part.text[0] = '"';
   part.length = 1;

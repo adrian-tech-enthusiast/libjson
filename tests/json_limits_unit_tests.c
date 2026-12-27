@@ -172,7 +172,7 @@ static int check_bytes_between_parts(void) {
  * @return char*
  *   The text, which the caller frees with allocator_free(). NULL when the memory is missing.
  */
-static char *write_nested_text(const char *opening, size_t level_count, const char *middle, const char *closing) {
+static char* write_nested_text(const char *opening, size_t level_count, const char *middle, const char *closing) {
   struct st_buffer *buffer = st_buffer_create(0);
   // The buffer remembers when it refuses a piece, and then it gives no text.
   for (size_t i = 0; i < level_count; i++) {

@@ -39,6 +39,6 @@ struct json_decoder {
  *   The tree. NULL when the text is refused, with the reason in the decoder, or
  *   when the memory is missing.
  */
-struct json *json_decode_text(struct json_decoder *decoder);
+struct json* json_internal_decode_text(struct json_decoder *decoder);
 
 #endif // DECODER_H

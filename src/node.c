@@ -18,7 +18,7 @@
  *   The node: an empty string, 0, false, null, or a container without children. NULL when
  *   the memory is missing.
  */
-static struct json *create_node(enum json_type type) {
+static struct json* create_node(enum json_type type) {
   struct json *node = allocator_allocate_zeroed(1, sizeof(*node));
   if (node != NULL) {
     node->type = type;
@@ -27,7 +27,7 @@ static struct json *create_node(enum json_type type) {
 }
 
 /** {@inheritdoc} */
-struct json *json_create_string(char *text) {
+struct json* json_internal_create_string(char *text) {
   if (text == NULL) {
     return NULL;
   }
@@ -42,13 +42,13 @@ struct json *json_create_string(char *text) {
 }
 
 /** {@inheritdoc} */
-struct json *json_string(const char *text) {
+struct json* json_string(const char *text) {
   char *copy = st_copy_string(text);
-  return json_create_string(copy);
+  return json_internal_create_string(copy);
 }
 
 /** {@inheritdoc} */
-struct json *json_number(double number) {
+struct json* json_number(double number) {
   if (!isfinite(number)) {
     return NULL;
   }
@@ -61,7 +61,7 @@ struct json *json_number(double number) {
 }
 
 /** {@inheritdoc} */
-struct json *json_bool(int value) {
+struct json* json_bool(int value) {
   struct json *node = create_node(JSON_BOOLEAN);
   if (node != NULL) {
     node->is_true = value != 0;
@@ -70,22 +70,22 @@ struct json *json_bool(int value) {
 }
 
 /** {@inheritdoc} */
-struct json *json_null(void) {
+struct json* json_null(void) {
   return create_node(JSON_NULL);
 }
 
 /** {@inheritdoc} */
-struct json *json_array(void) {
+struct json* json_array(void) {
   return create_node(JSON_ARRAY);
 }
 
 /** {@inheritdoc} */
-struct json *json_object(void) {
+struct json* json_object(void) {
   return create_node(JSON_OBJECT);
 }
 
 /** {@inheritdoc} */
-void json_append_child(struct json *container, struct json *child) {
+void json_internal_append_child(struct json *container, struct json *child) {
   struct json *last_child = container->last_child;
   if (last_child == NULL) {
     container->first_child = child;
@@ -146,7 +146,7 @@ int json_array_add(struct json *array, struct json *child) {
     return 1;
   }
 
-  json_append_child(array, child);
+  json_internal_append_child(array, child);
   return 0;
 }
 
@@ -165,7 +165,7 @@ int json_object_add(struct json *object, const char *key, struct json *child) {
   }
 
   child->key = key_copy;
-  json_append_child(object, child);
+  json_internal_append_child(object, child);
   return 0;
 }
 
@@ -189,7 +189,7 @@ static void close_gap(const struct json *node) {
 }
 
 /** {@inheritdoc} */
-struct json *json_detach(struct json *node) {
+struct json* json_detach(struct json *node) {
   if (node == NULL || node->container == NULL) {
     return node;
   }
@@ -213,7 +213,7 @@ struct json *json_detach(struct json *node) {
  * @return struct json*
  *   The first child, which leads to the others; NULL when there is none.
  */
-static struct json *take_children(struct json *node) {
+static struct json* take_children(struct json *node) {
   struct json *first_child = node->first_child;
   node->first_child = NULL;
   return first_child;

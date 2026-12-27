@@ -93,9 +93,9 @@ struct building {
   /**
    * Build the tree, or give NULL when the library refused something.
    *
-   * @var struct json *(*build)(void).
+   * @var struct json* (*build)(void).
    */
-  struct json *(*build)(void);
+  struct json* (*build)(void);
 
   /**
    * The type of the tree.
@@ -144,7 +144,7 @@ static enum allocator_job_result find_refusal(int is_memory_missing) {
  * @return struct json*
  *   The node, or NULL.
  */
-static struct json *build_string(void) {
+static struct json* build_string(void) {
   return json_string("text");
 }
 
@@ -154,7 +154,7 @@ static struct json *build_string(void) {
  * @return struct json*
  *   The node, or NULL.
  */
-static struct json *build_number(void) {
+static struct json* build_number(void) {
   return json_number(1.5);
 }
 
@@ -164,7 +164,7 @@ static struct json *build_number(void) {
  * @return struct json*
  *   The node, or NULL.
  */
-static struct json *build_bool(void) {
+static struct json* build_bool(void) {
   return json_bool(1);
 }
 
@@ -174,7 +174,7 @@ static struct json *build_bool(void) {
  * @return struct json*
  *   The array, or NULL.
  */
-static struct json *build_element(void) {
+static struct json* build_element(void) {
   struct json *array = json_array();
   struct json *value = json_string("text");
   if (json_array_add(array, value) != 0) {
@@ -190,7 +190,7 @@ static struct json *build_element(void) {
  * @return struct json*
  *   The object, or NULL.
  */
-static struct json *build_member(void) {
+static struct json* build_member(void) {
   struct json *object = json_object();
   struct json *value = json_string("text");
   if (json_object_add(object, "key", value) != 0) {

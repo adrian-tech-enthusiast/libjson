@@ -22,6 +22,6 @@
  * @return int
  *   0 on success. 1 when something lies deeper than JSON_MAX_DEPTH allows.
  */
-int json_encode_node(struct st_buffer *buffer, const struct json *node, size_t level);
+int json_internal_encode_node(struct st_buffer *buffer, const struct json *node, size_t level);
 
 #endif // ENCODER_H

@@ -116,7 +116,7 @@ static double draw_number(struct prng *prng) {
  * @return struct json*
  *   The node, or NULL when the memory is missing.
  */
-static struct json *build_random_value(struct prng *prng) {
+static struct json* build_random_value(struct prng *prng) {
   uint64_t kind = prng_next_below(prng, 4);
   if (kind == 0) {
     char text[MOST_STRING_CHARACTERS + 1];
@@ -145,7 +145,7 @@ static struct json *build_random_value(struct prng *prng) {
  * @return struct json*
  *   The tree, which json_destroy() frees. NULL when a node couldn't be added.
  */
-static struct json *build_random_tree(struct prng *prng, int level_count) {
+static struct json* build_random_tree(struct prng *prng, int level_count) {
   uint64_t kind = prng_next_below(prng, 3);
   if (level_count == 0 || kind == 0) {
     return build_random_value(prng);
@@ -175,7 +175,7 @@ static struct json *build_random_tree(struct prng *prng, int level_count) {
  * @return char*
  *   The text, which the caller frees with allocator_free(). NULL when the memory is missing.
  */
-static char *write_random_tree(struct prng *prng) {
+static char* write_random_tree(struct prng *prng) {
   struct json *tree = build_random_tree(prng, MOST_LEVELS);
   char *text = json_encode(tree);
   json_destroy(tree);

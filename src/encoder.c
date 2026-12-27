@@ -38,10 +38,10 @@ static int encode_children(struct st_buffer *buffer, const struct json *containe
       append(buffer, ",");
     }
     if (child->key != NULL) {
-      json_write_string(buffer, child->key);
+      json_internal_write_string(buffer, child->key);
       append(buffer, ":");
     }
-    if (json_encode_node(buffer, child, level) != 0) {
+    if (json_internal_encode_node(buffer, child, level) != 0) {
       return 1;
     }
   }
@@ -78,13 +78,13 @@ static int encode_container(struct st_buffer *buffer, const struct json *contain
 }
 
 /** {@inheritdoc} */
-int json_encode_node(struct st_buffer *buffer, const struct json *node, size_t level) {
+int json_internal_encode_node(struct st_buffer *buffer, const struct json *node, size_t level) {
   if (node->type == JSON_ARRAY || node->type == JSON_OBJECT) {
     return encode_container(buffer, node, level);
   }
 
   if (node->type == JSON_STRING) {
-    json_write_string(buffer, node->text);
+    json_internal_write_string(buffer, node->text);
   } else if (node->type == JSON_NUMBER) {
     (void)st_buffer_append_double(buffer, node->number); // As in append().
   } else if (node->type == JSON_BOOLEAN) {

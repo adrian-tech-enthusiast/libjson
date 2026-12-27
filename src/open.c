@@ -28,13 +28,13 @@
  *   The contents, which the caller frees with allocator_free(). NULL when the file can't
  *   be read.
  */
-static char *read_contents(const char *path, size_t *length_out, struct json_error *error) {
+static char* read_contents(const char *path, size_t *length_out, struct json_error *error) {
   char *contents = file_read(path, length_out);
   if (contents == NULL) {
     // libfile left the reason in errno.
     char reason[JSON_REASON_SIZE];
     (void)file_error_text(NULL, reason, sizeof(reason)); // A reason that is too long loses its end.
-    json_set_error(error, reason, 0, 0);
+    json_internal_set_error(error, reason, 0, 0);
   }
   return contents;
 }
@@ -57,7 +57,7 @@ static void name_zero_byte(struct json_error *error, const char *text, size_t po
   }
 
   struct json_error zero_byte;
-  json_set_error_in_text(&zero_byte, "JSON has no zero byte", text, position);
+  json_internal_set_error_in_text(&zero_byte, "JSON has no zero byte", text, position);
   if (error->line == zero_byte.line && error->column == zero_byte.column) {
     *error = zero_byte;
   }
@@ -76,7 +76,7 @@ static void name_zero_byte(struct json_error *error, const char *text, size_t po
  * @return struct json*
  *   NULL, as json_decode_with_error() gives it.
  */
-static struct json *decode_with_zero_byte(char *text, char *zero_byte, struct json_error *error) {
+static struct json* decode_with_zero_byte(char *text, char *zero_byte, struct json_error *error) {
   // The decoder would take the zero byte for the end of the text. With the mark there, it
   // stops at this place, or before it when the text is wrong earlier.
   *zero_byte = ZERO_BYTE_MARK;
@@ -86,12 +86,12 @@ static struct json *decode_with_zero_byte(char *text, char *zero_byte, struct js
 }
 
 /** {@inheritdoc} */
-struct json *json_open(const char *path) {
+struct json* json_open(const char *path) {
   return json_open_with_error(path, NULL);
 }
 
 /** {@inheritdoc} */
-struct json *json_open_with_error(const char *path, struct json_error *error) {
+struct json* json_open_with_error(const char *path, struct json_error *error) {
   size_t length = 0;
   char *text = read_contents(path, &length, error);
   if (text == NULL) {

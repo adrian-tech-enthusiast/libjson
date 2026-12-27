@@ -20,17 +20,17 @@ enum json_type json_type(const struct json *node) {
 }
 
 /** {@inheritdoc} */
-const char *json_key(const struct json *node) {
+const char* json_key(const struct json *node) {
   return (node != NULL) ? node->key : NULL;
 }
 
 /** {@inheritdoc} */
-struct json *json_first_child(const struct json *container) {
+struct json* json_first_child(const struct json *container) {
   return (container != NULL) ? container->first_child : NULL;
 }
 
 /** {@inheritdoc} */
-struct json *json_next(const struct json *node) {
+struct json* json_next(const struct json *node) {
   return (node != NULL) ? node->next : NULL;
 }
 
@@ -44,7 +44,7 @@ size_t json_count(const struct json *container) {
 }
 
 /** {@inheritdoc} */
-const char *json_node_to_text(const struct json *node) {
+const char* json_node_to_text(const struct json *node) {
   return (node != NULL) ? node->text : NULL;
 }
 

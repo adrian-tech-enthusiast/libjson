@@ -284,7 +284,7 @@ static int check_missing_reasons(void) {
  * @return struct json*
  *   What json_open_with_error() gives. NULL also when the file can't be written.
  */
-static struct json *open_bytes(const char *bytes, size_t length, struct json_error *error) {
+static struct json* open_bytes(const char *bytes, size_t length, struct json_error *error) {
   if (unit_test_write_file(ERROR_FILE, bytes, length) != 0) {
     return NULL;
   }
