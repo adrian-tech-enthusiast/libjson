@@ -68,20 +68,20 @@ static void name_zero_byte(struct json_error *error, const char *text, size_t po
  *
  * @param char *text
  *   The text. A mark takes the place of its zero byte.
- * @param char *zero_byte
- *   The first zero byte in the text.
+ * @param size_t position
+ *   The place of the first zero byte in the text, from 0.
  * @param struct json_error *error
  *   Receives the reason. It can be NULL.
  *
  * @return struct json*
  *   NULL, as json_decode_with_error() gives it.
  */
-static struct json* decode_with_zero_byte(char *text, char *zero_byte, struct json_error *error) {
+static struct json* decode_with_zero_byte(char *text, size_t position, struct json_error *error) {
   // The decoder would take the zero byte for the end of the text. With the mark there, it
   // stops at this place, or before it when the text is wrong earlier.
-  *zero_byte = ZERO_BYTE_MARK;
+  text[position] = ZERO_BYTE_MARK;
   struct json *tree = json_decode_with_error(text, error);
-  name_zero_byte(error, text, (size_t)(zero_byte - text));
+  name_zero_byte(error, text, position);
   return tree;
 }
 
@@ -99,11 +99,12 @@ struct json* json_open_with_error(const char *path, struct json_error *error) {
   }
 
   struct json *tree = NULL;
-  char *zero_byte = memchr(text, '\0', length);
+  const char *zero_byte = memchr(text, '\0', length);
   if (zero_byte == NULL) {
     tree = json_decode_with_error(text, error);
   } else {
-    tree = decode_with_zero_byte(text, zero_byte, error);
+    size_t position = (size_t)(zero_byte - text);
+    tree = decode_with_zero_byte(text, position, error);
   }
   allocator_free(text);
   return tree;

@@ -1,14 +1,15 @@
 /**
- * @file decoder.c
- * @brief Read the values of a JSON text, from the outer one to the inner ones.
+ * @file decode_value.c
+ * @brief Read the values of a JSON text, from the outer one to the inner ones. Strings and
+ *   numbers have files of their own.
  */
 
 #include <stddef.h>
 #include <string.h>
 #include <allocator.h>
-#include <strutils.h>
-#include "decoder.h"
-#include "escape.h"
+#include "decode_number.h"
+#include "decode_string.h"
+#include "decode_value.h"
 #include "node.h"
 
 /**
@@ -35,15 +36,13 @@ struct container_form {
    * @var const char *missing_comma.
    */
   const char *missing_comma;
-
-  /**
-   * Decode one child, an element or a member, and append it to the container. It returns 0
-   * on success, and 1 when the text is refused or the memory is missing.
-   *
-   * @var int (*decode_child)(struct json_decoder *decoder, struct json *container, size_t level).
-   */
-  int (*decode_child)(struct json_decoder *decoder, struct json *container, size_t level);
 };
+
+/**
+ * An array (RFC 8259, section 5) and an object (section 4).
+ */
+static const struct container_form array_form = {.closing_bracket = ']', .missing_comma = "a comma or ] is expected here"};
+static const struct container_form object_form = {.closing_bracket = '}', .missing_comma = "a comma or } is expected here"};
 
 /**
  * Decode the value at the position of the decoder, and move behind it.
@@ -163,162 +162,8 @@ static struct json* decode_word(struct json_decoder *decoder) {
  *   The node of the string; otherwise NULL.
  */
 static struct json* decode_string(struct json_decoder *decoder) {
-  char *text = json_internal_read_string(decoder);
+  char *text = json_internal_decode_string(decoder);
   return json_internal_create_string(text);
-}
-
-/**
- * Tell whether a character is a decimal digit.
- *
- * @param char character
- *   The character.
- *
- * @return int
- *   1 when it is; otherwise 0.
- */
-static int is_digit(char character) {
-  return character >= '0' && character <= '9';
-}
-
-/**
- * Move past the digits at the start of a text.
- *
- * @param const char *text
- *   The text.
- *
- * @return const char*
- *   The first character that is no digit; the text itself when it begins with none.
- */
-static const char* skip_digits(const char *text) {
-  const char *rest = text;
-  while (is_digit(*rest)) {
-    rest++;
-  }
-  return rest;
-}
-
-/**
- * Move past the whole part of a number: '0' alone, or a digit from 1 to 9 with any digits
- * behind it.
- *
- * @param const char *text
- *   The number behind its sign.
- *
- * @return const char*
- *   What follows the whole part, or NULL when there is none. Behind the '0' of "01" that is
- *   another digit, which begins neither of the other parts.
- */
-static const char* skip_whole_part(const char *text) {
-  if (*text == '0') {
-    return text + 1;
-  }
-
-  const char *rest = skip_digits(text);
-  return (rest == text) ? NULL : rest;
-}
-
-/**
- * Move past the fraction of a number: a point with one digit or more.
- *
- * @param const char *text
- *   The number behind its whole part.
- *
- * @return const char*
- *   What follows the fraction, or the text itself when it begins with no point. NULL when no
- *   digit follows the point.
- */
-static const char* skip_fraction(const char *text) {
-  if (*text != '.') {
-    return text;
-  }
-
-  const char *digits = text + 1;
-  const char *rest = skip_digits(digits);
-  return (rest == digits) ? NULL : rest;
-}
-
-/**
- * Move past the exponent of a number: 'e' or 'E', a sign or none, and one digit or more.
- *
- * @param const char *text
- *   The number behind its fraction.
- *
- * @return const char*
- *   What follows the exponent, or the text itself when it begins with neither letter. NULL
- *   when the digits are missing.
- */
-static const char* skip_exponent(const char *text) {
-  if (*text != 'e' && *text != 'E') {
-    return text;
-  }
-
-  const char *digits = text + 1;
-  if (*digits == '+' || *digits == '-') {
-    digits++;
-  }
-  const char *rest = skip_digits(digits);
-  return (rest == digits) ? NULL : rest;
-}
-
-/**
- * Move past a JSON number: a minus sign or none, the whole part, a fraction or none, and an
- * exponent or none (RFC 8259, section 6).
- *
- * @param const char *text
- *   The text, on a minus sign or a digit.
- *
- * @return const char*
- *   What follows the number. NULL when it isn't one, such as "-", "1." and "1e", and also
- *   when it goes on with a character that numbers have, such as "01", "1-2" and "1.2.3".
- */
-static const char* skip_number(const char *text) {
-  const char *rest = (*text == '-') ? text + 1 : text;
-  rest = skip_whole_part(rest);
-  if (rest != NULL) {
-    rest = skip_fraction(rest);
-  }
-  if (rest != NULL) {
-    rest = skip_exponent(rest);
-  }
-  // strspn() is 0 at the end of the text too.
-  if (rest != NULL && strspn(rest, "0123456789+-.eE") > 0) {
-    return NULL;
-  }
-  return rest;
-}
-
-/**
- * Decode a number.
- *
- * libstr takes the point as the decimal sign in every language. A number that is too small
- * becomes the nearest double, or 0.
- *
- * @param struct json_decoder *decoder
- *   The decoder, on a minus sign or a digit.
- *
- * @return struct json*
- *   The node of the number; otherwise NULL.
- */
-static struct json* decode_number(struct json_decoder *decoder) {
-  const char *end = skip_number(decoder->position);
-  if (end == NULL) {
-    decoder->reason = "this is no JSON number";
-    return NULL;
-  }
-
-  struct st_reader reader = {.rest = decoder->position};
-  double number = 0.0;
-  enum st_number_status status = st_reader_take_double(&reader, &number);
-  if (status == ST_NUMBER_TOO_LARGE) {
-    decoder->reason = "the number is too large for a double";
-  }
-  // Any other status than success means that the memory is missing, which has no reason of
-  // its own here: skip_number() has seen that this is a number.
-  if (status != ST_NUMBER_READ) {
-    return NULL;
-  }
-  decoder->position = end;
-  return json_number(number);
 }
 
 /**
@@ -384,7 +229,7 @@ static int decode_member(struct json_decoder *decoder, struct json *object, size
     return 1;
   }
 
-  char *key = json_internal_read_string(decoder);
+  char *key = json_internal_decode_string(decoder);
   if (key == NULL) {
     return 1;
   }
@@ -399,10 +244,24 @@ static int decode_member(struct json_decoder *decoder, struct json *object, size
 }
 
 /**
- * An array (RFC 8259, section 5) and an object (section 4).
+ * Decode one child of an array or an object, and append it.
+ *
+ * @param struct json_decoder *decoder
+ *   The decoder, at the start of the child.
+ * @param struct json *container
+ *   The array, whose child is an element, or the object, whose child is a member.
+ * @param size_t level
+ *   The number of arrays and objects around the child, with this one.
+ *
+ * @return int
+ *   0 on success; otherwise 1.
  */
-static const struct container_form array_form = {.closing_bracket = ']', .missing_comma = "a comma or ] is expected here", .decode_child = decode_element};
-static const struct container_form object_form = {.closing_bracket = '}', .missing_comma = "a comma or } is expected here", .decode_child = decode_member};
+static int decode_child(struct json_decoder *decoder, struct json *container, size_t level) {
+  if (container->type == JSON_ARRAY) {
+    return decode_element(decoder, container, level);
+  }
+  return decode_member(decoder, container, level);
+}
 
 /**
  * Decode all children of an array or an object, and its closing bracket.
@@ -427,7 +286,7 @@ static int decode_children(struct json_decoder *decoder, struct json *container,
   int has_comma = 1;
   while (has_comma != 0) {
     skip_white_space(decoder);
-    if (form->decode_child(decoder, container, level) != 0) {
+    if (decode_child(decoder, container, level) != 0) {
       return 1;
     }
     has_comma = take_sign(decoder, ',') == 0;
@@ -480,8 +339,8 @@ static struct json* decode_value(struct json_decoder *decoder, size_t level) {
   if (first_character == '"') {
     return decode_string(decoder);
   }
-  if (first_character == '-' || is_digit(first_character)) {
-    return decode_number(decoder);
+  if (json_internal_is_number_start(first_character)) {
+    return json_internal_decode_number(decoder);
   }
   return decode_word(decoder);
 }

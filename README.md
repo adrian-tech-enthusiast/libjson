@@ -272,6 +272,34 @@ Each function is described in [`include/json.h`](include/json.h):
 | `json_node_to_text()`, `json_node_to_double()`, `json_node_to_int()`, `json_node_to_bool()` | read a node's value, or refuse the node |
 | `json_destroy()` | free a node with everything in it |
 
+## How it is built
+
+Each file of `src/` is one part, and each one calls only those above it:
+
+| File | What it does |
+|---|---|
+| `read_node.c` | gives the type, the key, the neighbours and the value of one node |
+| `node.c` | creates nodes, puts them into each other, and frees them |
+| `find.c` | finds a node in a tree, by its path or by its place |
+| `error.c` | writes down why a text or a file is refused, and finds the line and the column |
+| `escape.c` | has the list of the short escapes, such as `\n` |
+| `decode_string.c` | reads a string, and makes its real characters of the escapes |
+| `decode_number.c` | reads a number |
+| `decode_value.c` | reads the values of a text, from the outer one to the inner ones |
+| `decode.c` | reads a whole text into a tree |
+| `open.c` | reads a file, and decodes its text |
+| `encode_string.c` | writes a string, with its escapes |
+| `encode_value.c` | writes the value of each type of node |
+| `encode.c` | writes a tree as a text |
+| `save.c` | writes the text of a tree to a file |
+
+So `json_open()` in `open.c` reads the file, and hands its text to `decode.c`. That lets
+`decode_value.c` read the one value of the text. For each string it asks `decode_string.c`, for each
+number `decode_number.c`, and `node.c` makes the nodes and links them. Where the grammar has no
+place for a character, the reading ends there, and `error.c` writes the reason with its line and
+column. `json_save()` goes the other way: `encode.c`, `encode_value.c`, `encode_string.c`, and then
+the file.
+
 ## From version 4 to version 5
 
 **Begin with each `json_push()`.** A refused child stayed yours in version 4. Now the library frees

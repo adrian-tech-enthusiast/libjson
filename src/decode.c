@@ -1,18 +1,12 @@
 /**
- * @file json.c
- * @brief Convert a text into a tree, and a tree into a text.
+ * @file decode.c
+ * @brief Read a JSON text into a tree, and say why and where it is refused. encode.c goes the
+ *   other way.
  */
 
-#include <errno.h>
-#include <strutils.h>
-#include "decoder.h"
-#include "encoder.h"
+#include "../include/json.h"
+#include "decode_value.h"
 #include "error.h"
-
-/**
- * The room that a text begins with. It grows with the text.
- */
-#define FIRST_TEXT_SIZE 100
 
 /** {@inheritdoc} */
 struct json* json_decode(const char *text) {
@@ -38,22 +32,4 @@ struct json* json_decode_with_error(const char *text, struct json_error *error) 
     json_internal_set_error_in_text(error, decoder.reason, text, position);
   }
   return NULL;
-}
-
-/** {@inheritdoc} */
-char* json_encode(const struct json *node) {
-  if (node == NULL) {
-    errno = EINVAL;
-    return NULL;
-  }
-
-  struct st_buffer *buffer = st_buffer_create(FIRST_TEXT_SIZE);
-  int status = json_internal_encode_node(buffer, node, 0);
-  // Without memory it gives NULL, also when there was none for the buffer itself.
-  char *text = (status == 0) ? st_buffer_take_text(buffer) : NULL;
-  st_buffer_destroy(buffer);
-  if (text == NULL) {
-    errno = (status == 0) ? ENOMEM : EINVAL;
-  }
-  return text;
 }

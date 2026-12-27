@@ -199,6 +199,7 @@ static int check_numbers(void) {
     {"[1,2.5.1]", "[1,2.51]", "line 1, column 4: this is no JSON number"},
     {"[01]", "[10]", "line 1, column 2: this is no JSON number"},
     {"[-]", "[-1]", "line 1, column 2: this is no JSON number"},
+    {"[.5]", "[0.5]", "line 1, column 2: a value is expected here"},
     {"[1.]", "[1.0]", "line 1, column 2: this is no JSON number"},
     {"[1e+]", "[1e+1]", "line 1, column 2: this is no JSON number"},
     {"[1,1e309]", "[1,1e308]", "line 1, column 4: the number is too large for a double"},

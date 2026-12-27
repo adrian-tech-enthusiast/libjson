@@ -1,6 +1,6 @@
 /**
- * @file value.c
- * @brief Look at one node: its type, its key, its neighbours and its value.
+ * @file read_node.c
+ * @brief Give what one node has: its type, its key, its neighbours and its value.
  */
 
 #include <float.h>

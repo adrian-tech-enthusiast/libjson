@@ -191,7 +191,7 @@ static int check_built_tree(void) {
   int failure_count = json_object_add(tree, "employee", employee);
   struct json *name = json_string("John");
   failure_count += json_object_add(employee, "name", name);
-  struct json *found = json_find_node(tree, "employee.name", '.');
+  const struct json *found = json_find_node(tree, "employee.name", '.');
   failure_count += unit_test_report("json_find_node()", found == name, "it finds the node that was added");
   found = json_find_node(employee, "name", '.');
   failure_count += unit_test_report("json_find_node()", found == name, "a path can begin at an inner object");
