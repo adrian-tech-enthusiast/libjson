@@ -4,7 +4,6 @@
  */
 
 #include <errno.h>
-#include <locale.h>
 #include <stddef.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -37,6 +36,11 @@
  * more.
  */
 #define GREATEST_FIRST_LENGTH 120
+
+/**
+ * The room for what is said about one job.
+ */
+#define REPORT_SIZE (ALLOCATOR_COUNTER_TEXT_SIZE + 40)
 
 /**
  * The reason of a refusal for want of memory.
@@ -332,71 +336,28 @@ static enum allocator_job_result open_file(void *context) {
 }
 
 /**
- * Do a job with enough memory, and count its requests.
+ * Report whether a job has told each time that its memory was missing.
  *
  * @param const struct allocating_job *job
  *   The job.
- *
- * @return int
- *   0 when it did its work, and asked as often as it should; otherwise 1.
- */
-static int check_requests(const struct allocating_job *job) {
-  const struct allocator_counter *counter = allocator_counter_of_program();
-  size_t earlier_call_count = allocator_counter_calls(counter);
-  enum allocator_job_result result = job->run(job->context);
-  size_t call_count = allocator_counter_calls(counter) - earlier_call_count;
-  char name[NAME_SIZE];
-  (void)snprintf(name, sizeof(name), "it asks for memory %zu times (%zu)", job->call_count, call_count);
-  return unit_test_report(job->name, result == ALLOCATOR_JOB_DONE && call_count == job->call_count, name);
-}
-
-/**
- * Do a job again and again, and let one of its requests fail each time.
- *
- * @param const struct allocating_job *job
- *   The job.
+ * @param const struct allocator_counter_report *report
+ *   What the counter has seen.
+ * @param const char *way
+ *   How the requests failed, for the line of the check.
  *
  * @return int
  *   0 when it reported each failure, and left no block; otherwise 1.
  */
-static int check_each_failure(const struct allocating_job *job) {
-  struct allocator_counter *counter = allocator_counter_of_program();
-  struct allocator_counter_report report = allocator_counter_fail_each(counter, job->run, job->context, job->call_count + 1);
-  char name[NAME_SIZE];
-  (void)snprintf(name, sizeof(name), "each request fails alone (%zu wrong, the first is %zu)", report.wrong_count, report.first_wrong);
-  return unit_test_report(job->name, report.wrong_count == 0 && report.failed_count == job->call_count, name);
+static int report_failures(const struct allocating_job *job, const struct allocator_counter_report *report, const char *way) {
+  char text[ALLOCATOR_COUNTER_TEXT_SIZE];
+  int is_right = allocator_counter_describe(report, job->call_count, text, sizeof(text));
+  char name[REPORT_SIZE];
+  (void)snprintf(name, sizeof(name), "%s, each one %s", text, way);  // The room is enough for both.
+  return unit_test_report(job->name, is_right, name);
 }
 
 /**
- * Do a job again and again, and let one of its requests and all later ones fail.
- *
- * @param const struct allocating_job *job
- *   The job.
- *
- * @return int
- *   0 when it reported each failure, and left no block; otherwise 1.
- */
-static int check_no_memory_from(const struct allocating_job *job) {
-  struct allocator_counter *counter = allocator_counter_of_program();
-  size_t earlier_block_count = allocator_counter_blocks(counter);
-  int wrong_count = 0;
-  for (size_t request = 1; request <= job->call_count; request++) {
-    allocator_counter_fail_from(counter, request);
-    enum allocator_job_result result = job->run(job->context);
-    allocator_counter_fail_none(counter);
-    size_t block_count = allocator_counter_blocks(counter);
-    if (result != ALLOCATOR_JOB_FAILED || block_count != earlier_block_count) {
-      printf("  Without memory from request %zu on: result %d, and %zu blocks instead of %zu.\n", request, (int)result, block_count, earlier_block_count);
-      wrong_count++;
-    }
-  }
-  char name[NAME_SIZE];
-  (void)snprintf(name, sizeof(name), "each request fails with all after it (%d wrong)", wrong_count);
-  return unit_test_report(job->name, wrong_count == 0, name);
-}
-
-/**
- * Do a job with enough memory, and with too little in both ways.
+ * Do a job with too little memory in both ways.
  *
  * @param const struct allocating_job *job
  *   The job.
@@ -405,9 +366,12 @@ static int check_no_memory_from(const struct allocating_job *job) {
  *   The number of failures.
  */
 static int check_job(const struct allocating_job *job) {
-  int failure_count = check_requests(job);
-  failure_count += check_each_failure(job);
-  failure_count += check_no_memory_from(job);
+  struct allocator_counter *counter = allocator_counter_of_program();
+  // The last round of each way has enough memory.
+  struct allocator_counter_report report = allocator_counter_fail_each(counter, job->run, job->context, job->call_count + 1);
+  int failure_count = report_failures(job, &report, "alone");
+  report = allocator_counter_fail_from_each(counter, job->run, job->context, job->call_count + 1);
+  failure_count += report_failures(job, &report, "with all after it");
   return failure_count;
 }
 
@@ -466,18 +430,14 @@ static int check_texts_and_files(void) {
  * Check a number in a language with a decimal comma, for which its text is copied.
  *
  * @return int
- *   The number of failures; 0 when the machine doesn't have the language.
+ *   The number of failures.
  */
 static int check_comma_language(void) {
-  if (setlocale(LC_ALL, "es_ES.utf8") == NULL) {
-    printf("[Skipped] This machine doesn't have the language es_ES.utf8.\n");
-    return 0;
-  }
-
   char number_text[] = "1.5";
   const struct allocating_job job = {"json_decode_with_error() of 1.5 in Spanish", decode_text, number_text, 3};
-  int failure_count = check_job(&job);
-  (void)setlocale(LC_ALL, "C"); // It never fails for "C".
+  int failure_count = unit_test_enter_language("es_ES.utf8", "0,5");
+  failure_count += check_job(&job);
+  unit_test_leave_language();
   return failure_count;
 }
 

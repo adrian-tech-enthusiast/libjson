@@ -5,6 +5,7 @@
 
 #include <float.h>
 #include <limits.h>
+#include <num.h>
 #include "node.h"
 
 /**
@@ -65,7 +66,7 @@ int json_node_to_int(const struct json *node, int *value_out) {
     return 1;
   }
   // C leaves open what a cast gives outside of these limits.
-  if (number < (double)INT_MIN || number > (double)INT_MAX) {
+  if (!num_is_between(number, INT_MIN, INT_MAX)) {
     return 1;
   }
 

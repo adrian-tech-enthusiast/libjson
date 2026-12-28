@@ -50,9 +50,16 @@ You need a C compiler, such as `gcc` or `clang`. These libraries come first:
 
 | Library | Version | What it does here |
 |---|---|---|
-| [liballocator](https://github.com/adrian-tech-enthusiast/liballocator#installation) | [3.0.0](https://github.com/adrian-tech-enthusiast/liballocator/releases/tag/v3.0.0) or later | gives the memory, and lets your program replace where it comes from |
-| [libstr](https://github.com/adrian-tech-enthusiast/libstr#installation) | [5.1.1](https://github.com/adrian-tech-enthusiast/libstr/releases/tag/v5.1.1) or later | reads and builds texts |
-| [libfile](https://github.com/adrian-tech-enthusiast/libfile#installation) | [3.1.2](https://github.com/adrian-tech-enthusiast/libfile/releases/tag/v3.1.2) or later | reads and writes files |
+| [liballocator](https://github.com/adrian-tech-enthusiast/liballocator#installation) | [3.1.0](https://github.com/adrian-tech-enthusiast/liballocator/releases/tag/v3.1.0) or later | gives the memory, and lets your program replace where it comes from |
+| [libstr](https://github.com/adrian-tech-enthusiast/libstr#installation) | [5.2.1](https://github.com/adrian-tech-enthusiast/libstr/releases/tag/v5.2.1) or later | reads and builds texts |
+| [libfile](https://github.com/adrian-tech-enthusiast/libfile#installation) | [3.2.0](https://github.com/adrian-tech-enthusiast/libfile/releases/tag/v3.2.0) or later | reads and writes files |
+
+The build also needs this one, which is only a header. `.github/build.sh` fetches it. A program
+that uses libjson doesn't need it:
+
+| Library | Version | What it does here |
+|---|---|---|
+| [libnum](https://github.com/adrian-tech-enthusiast/libnum#installation) | [1.0.0](https://github.com/adrian-tech-enthusiast/libnum/releases/tag/v1.0.0) or later | tells whether a number fits an int |
 
 ## Installation
 
@@ -76,7 +83,7 @@ version 5.0.1:
    ```
 
 To put the library into your program instead, take `libjson.a` from the same release;
-[Compiling](#compiling) has the command. To build both yourself, clone the repository, run
+[Compiling](#compiling) has the command. To build the library yourself, clone the repository, run
 `.github/build.sh`, and then `sudo .github/build.sh install`, which writes to `/usr/local`, or to
 the folder in `PREFIX`.
 
