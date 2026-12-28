@@ -391,12 +391,12 @@ char* json_internal_decode_string(struct json_decoder *decoder) {
 
   // A string that never closes is shown by its beginning, so the position stays.
   if (*end == '\0') {
-    decoder->reason = "this string never closes";
+    json_internal_refuse(decoder, end, "this string never closes");
     return NULL;
   }
   if (*end != '"') {
-    decoder->reason = "a control character in a string needs an escape";
     decoder->position = end;
+    json_internal_refuse(decoder, end, "a control character in a string needs an escape");
     return NULL;
   }
 

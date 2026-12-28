@@ -253,7 +253,7 @@ static int check_depth(void) {
 }
 
 /**
- * Check a right text, a missing text, and a caller who doesn't want the reason.
+ * Check a right text, a missing text, a missing path, and a caller who doesn't want the reason.
  *
  * @return int
  *   The number of failures.
@@ -265,7 +265,9 @@ static int check_missing_reasons(void) {
   int failure_count = unit_test_report("json_decode_with_error()", tree != NULL && is_same != 0, "a right text leaves the error alone");
   json_destroy(tree);
   tree = json_decode_with_error(NULL, &error);
-  failure_count += check_refusal("NULL", tree, &error, "there is no text");
+  failure_count += check_refusal("json_decode_with_error() of NULL", tree, &error, "there is no text");
+  tree = json_open_with_error(NULL, &error);
+  failure_count += check_refusal("json_open_with_error() of NULL", tree, &error, "there is no path");
   tree = json_decode_with_error("[1", NULL);
   failure_count += unit_test_report("json_decode_with_error()", tree == NULL, "a wrong text is refused without a place for the reason");
   json_destroy(tree);
@@ -380,8 +382,19 @@ static int check_mistakes_beside_zero_bytes(void) {
     {"[1 2]\0", 6, "line 1, column 4: a comma or ] is expected here"},
     {"[1,]\0", 5, "line 1, column 4: a value is expected here"},
     {"[1 2]\n   \0", 10, "line 1, column 4: a comma or ] is expected here"},
-    {"[tr\0ue]", 7, "line 1, column 2: a value is expected here"},
-    {"[1.\0005]", 6, "line 1, column 2: this is no JSON number"},
+    {"[tr\0ue]", 7, "line 1, column 4: JSON has no zero byte"},
+    {"[fals\0e]", 8, "line 1, column 6: JSON has no zero byte"},
+    {"[nu\0ll]", 7, "line 1, column 4: JSON has no zero byte"},
+    {"[tru3\0]", 7, "line 1, column 2: a value is expected here"},
+    {"[x\0]", 4, "line 1, column 2: a value is expected here"},
+    {"[-\0001]", 5, "line 1, column 3: JSON has no zero byte"},
+    {"[1.\0005]", 6, "line 1, column 4: JSON has no zero byte"},
+    {"[1e\0005]", 6, "line 1, column 4: JSON has no zero byte"},
+    {"[1e+\0005]", 7, "line 1, column 5: JSON has no zero byte"},
+    {"[1.x\0]", 6, "line 1, column 2: this is no JSON number"},
+    {"[01\0]", 5, "line 1, column 2: this is no JSON number"},
+    {"[1.2.\0003]", 8, "line 1, column 2: this is no JSON number"},
+    {"[1e999\0]", 8, "line 1, column 2: the number is too large for a double"},
     {"[\"a\tb\0\"]", 8, "line 1, column 4: a control character in a string needs an escape"},
     {"[1] x\0", 6, "line 1, column 5: nothing may follow the value"},
   };

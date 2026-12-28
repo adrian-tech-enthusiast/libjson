@@ -294,6 +294,7 @@ Each file of `src/` is one part, and each one calls only those above it:
 | `find.c` | finds a node in a tree, by its path or by its place |
 | `error.c` | writes down why a text or a file is refused, and finds the line and the column |
 | `escape.c` | has the list of the short escapes, such as `\n` |
+| `decoder.c` | refuses a text, and tells its end from a zero byte inside of it |
 | `decode_string.c` | reads a string, and makes its real characters of the escapes |
 | `decode_number.c` | reads a number |
 | `decode_value.c` | reads the values of a text, from the outer one to the inner ones |

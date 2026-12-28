@@ -5,7 +5,6 @@
  */
 
 #include <stddef.h>
-#include <stdint.h>
 #include <string.h>
 #include <allocator.h>
 #include <strutils.h>
@@ -129,6 +128,19 @@ static int take_word(struct json_decoder *decoder, const char *word) {
 }
 
 /**
+ * Tell whether a text ends inside of a word of JSON, as "tr" does.
+ *
+ * @param const char *text
+ *   The text.
+ *
+ * @return int
+ *   1 when it is the beginning of a word and nothing more, also when it is empty; otherwise 0.
+ */
+static int ends_inside_word(const char *text) {
+  return st_text_after("true", text) != NULL || st_text_after("false", text) != NULL || st_text_after("null", text) != NULL;
+}
+
+/**
  * Decode true, false or null (RFC 8259, section 3).
  *
  * @param struct json_decoder *decoder
@@ -147,7 +159,12 @@ static struct json* decode_word(struct json_decoder *decoder) {
   if (take_word(decoder, "null") == 0) {
     return json_null();
   }
-  decoder->reason = "a value is expected here";
+
+  const char *stop = decoder->position;
+  if (ends_inside_word(stop)) {
+    stop += strlen(stop);
+  }
+  json_internal_refuse(decoder, stop, "a value is expected here");
   return NULL;
 }
 
@@ -201,7 +218,7 @@ static int decode_element(struct json_decoder *decoder, struct json *array, size
  */
 static struct json* decode_member_value(struct json_decoder *decoder, size_t level) {
   if (take_sign(decoder, ':') != 0) {
-    decoder->reason = "a colon is expected here";
+    json_internal_refuse(decoder, decoder->position, "a colon is expected here");
     return NULL;
   }
 
@@ -224,7 +241,7 @@ static struct json* decode_member_value(struct json_decoder *decoder, size_t lev
  */
 static int decode_member(struct json_decoder *decoder, struct json *object, size_t level) {
   if (*decoder->position != '"') {
-    decoder->reason = "a key in double quotes is expected here";
+    json_internal_refuse(decoder, decoder->position, "a key in double quotes is expected here");
     return 1;
   }
 
@@ -293,7 +310,7 @@ static int decode_children(struct json_decoder *decoder, struct json *container,
   }
 
   if (take_sign(decoder, form->closing_bracket) != 0) {
-    decoder->reason = form->missing_comma;
+    json_internal_refuse(decoder, decoder->position, form->missing_comma);
     return 1;
   }
   return 0;
@@ -314,7 +331,7 @@ static struct json* decode_container(struct json_decoder *decoder, size_t level)
   // One level more than the limit is refused, so the calls inside each other can't use up
   // the stack. RFC 8259 allows a limit (section 9).
   if (level >= JSON_MAX_DEPTH) {
-    decoder->reason = "arrays and objects lie too deep inside each other";
+    json_internal_refuse(decoder, decoder->position, "arrays and objects lie too deep inside each other");
     return NULL;
   }
 
@@ -346,27 +363,13 @@ static struct json* decode_value(struct json_decoder *decoder, size_t level) {
 }
 
 /** {@inheritdoc} */
-struct json* json_internal_decode_text(struct json_decoder *decoder) {
-  // RFC 8259 lets a parser refuse the mark (section 8.1). An editor doesn't show it, so the
-  // usual reason would point at a right character.
-  if (st_byte_order_mark_length(decoder->position, SIZE_MAX) > 0) {
-    decoder->reason = "a byte order mark stands before the JSON text";
-    return NULL;
-  }
-
+struct json* json_internal_decode_value(struct json_decoder *decoder) {
   skip_white_space(decoder);
-  struct json *tree = decode_value(decoder, 0);
-  if (tree == NULL) {
-    return NULL;
-  }
+  struct json *value = decode_value(decoder, 0);
 
-  // Anything else than white space behind the value means that the text holds more than one
-  // value, or that it is damaged.
-  skip_white_space(decoder);
-  if (*decoder->position != '\0') {
-    decoder->reason = "nothing may follow the value";
-    json_destroy(tree);
-    return NULL;
+  // After a refusal, the position is the place of the mistake.
+  if (value != NULL) {
+    skip_white_space(decoder);
   }
-  return tree;
+  return value;
 }

@@ -99,8 +99,8 @@ struct json;
 struct json_error {
 
   /**
-   * The line of the text, from 1. 0 when the reason has no place: there is no text,
-   * the memory is missing, or the file can't be read.
+   * The line of the text, from 1. 0 when the reason has no place: there is no text or no
+   * path, the memory is missing, or the file can't be read.
    *
    * @var size_t line.
    */
@@ -203,8 +203,8 @@ struct json* json_open(const char *path);
  * @param struct json_error *error
  *   Receives the reason, only when the function gives NULL. It can be NULL. A file
  *   that can't be read has the system's reason, in the language that the program
- *   has set. A zero byte is a reason with its place, unless the text is wrong
- *   before it.
+ *   has set. A zero byte is a mistake with its place, like any other: the first
+ *   mistake of the text is the reason.
  *
  * @return struct json*
  *   The tree, or NULL, as json_open() gives it.
