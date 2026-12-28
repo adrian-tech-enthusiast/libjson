@@ -51,15 +51,15 @@ You need a C compiler, such as `gcc` or `clang`. These libraries come first:
 | Library | Version | What it does here |
 |---|---|---|
 | [liballocator](https://github.com/adrian-tech-enthusiast/liballocator#installation) | [3.2.0](https://github.com/adrian-tech-enthusiast/liballocator/releases/tag/v3.2.0) or later | gives the memory, and lets your program replace where it comes from |
-| [libstr](https://github.com/adrian-tech-enthusiast/libstr#installation) | [5.2.1](https://github.com/adrian-tech-enthusiast/libstr/releases/tag/v5.2.1) or later | reads and builds texts |
-| [libfile](https://github.com/adrian-tech-enthusiast/libfile#installation) | [3.3.0](https://github.com/adrian-tech-enthusiast/libfile/releases/tag/v3.3.0) or later | reads and writes files |
+| [libstr](https://github.com/adrian-tech-enthusiast/libstr#installation) | [5.4.0](https://github.com/adrian-tech-enthusiast/libstr/releases/tag/v5.4.0) or later | reads and builds texts |
+| [libfile](https://github.com/adrian-tech-enthusiast/libfile#installation) | [3.4.0](https://github.com/adrian-tech-enthusiast/libfile/releases/tag/v3.4.0) or later | reads and writes files |
 
 The build also needs this one, which is only a header. `.github/build.sh` fetches it. A program
 that uses libjson doesn't need it:
 
 | Library | Version | What it does here |
 |---|---|---|
-| [libnum](https://github.com/adrian-tech-enthusiast/libnum#installation) | [1.0.0](https://github.com/adrian-tech-enthusiast/libnum/releases/tag/v1.0.0) or later | tells whether a number fits an int |
+| [libnum](https://github.com/adrian-tech-enthusiast/libnum#installation) | [1.1.0](https://github.com/adrian-tech-enthusiast/libnum/releases/tag/v1.1.0) or later | tells whether a number fits an int |
 
 ## Installation
 

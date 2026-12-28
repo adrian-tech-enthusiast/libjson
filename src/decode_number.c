@@ -10,23 +10,6 @@
 #include "decode_number.h"
 
 /**
- * Move past the digits at the start of a text.
- *
- * @param const char *text
- *   The text.
- *
- * @return const char*
- *   The first character that is no digit; the text itself when it begins with none.
- */
-static const char* skip_digits(const char *text) {
-  const char *rest = text;
-  while (st_is_digit(*rest)) {
-    rest++;
-  }
-  return rest;
-}
-
-/**
  * Move past the whole part of a number: '0' alone, or a digit from 1 to 9 with any digits
  * behind it.
  *
@@ -42,8 +25,8 @@ static const char* skip_whole_part(const char *text) {
     return text + 1;
   }
 
-  const char *rest = skip_digits(text);
-  return (rest == text) ? NULL : rest;
+  size_t digit_count = st_digits_length(text);
+  return (digit_count == 0) ? NULL : &text[digit_count];
 }
 
 /**
@@ -62,8 +45,8 @@ static const char* skip_fraction(const char *text) {
   }
 
   const char *digits = text + 1;
-  const char *rest = skip_digits(digits);
-  return (rest == digits) ? NULL : rest;
+  size_t digit_count = st_digits_length(digits);
+  return (digit_count == 0) ? NULL : &digits[digit_count];
 }
 
 /**
@@ -85,8 +68,8 @@ static const char* skip_exponent(const char *text) {
   if (*digits == '+' || *digits == '-') {
     digits++;
   }
-  const char *rest = skip_digits(digits);
-  return (rest == digits) ? NULL : rest;
+  size_t digit_count = st_digits_length(digits);
+  return (digit_count == 0) ? NULL : &digits[digit_count];
 }
 
 /**
