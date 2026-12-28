@@ -384,7 +384,8 @@ int json_array_add(struct json *array, struct json *child);
  * @param struct json *object
  *   The object.
  * @param const char *key
- *   The name of the member, which the object copies. It can be empty.
+ *   The name of the member, which the object copies. It can be empty, and it can be the key
+ *   that the child has kept from another object.
  * @param struct json *child
  *   The value: any node that isn't inside another one.
  *
@@ -398,8 +399,10 @@ int json_object_add(struct json *object, const char *key, struct json *child);
 /**
  * Take a node out of its array or its object, and give it back to the caller.
  *
- * What is in the node stays in it. Its key is freed, and a pointer that json_key() gave leads
- * nowhere then: whoever still needs the name copies it before.
+ * What is in the node stays in it. It keeps its key too, until it is added somewhere or
+ * destroyed. So this line moves a member to another object under the same name:
+ *
+ *   failure_count += json_object_add(other_object, json_key(member), json_detach(member));
  *
  * Ask for the next child before the call: afterwards the node has none beside it. This loop
  * moves all children to another array, because it asks for the first one each time:
@@ -447,7 +450,9 @@ enum json_type json_type(const struct json *node);
  *   The value of the member, as json_first_child() gives it, or NULL.
  *
  * @return const char*
- *   The key, which stays the node's. NULL for a node that isn't directly in an object.
+ *   The key, which stays the node's: it is freed when the node is added somewhere else or
+ *   destroyed. A node that json_detach() took out of an object still has it. NULL for an
+ *   element of an array, and for a node that never was in an object.
  */
 const char* json_key(const struct json *node);
 

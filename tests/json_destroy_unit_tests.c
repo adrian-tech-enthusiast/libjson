@@ -105,7 +105,7 @@ static int check_detached_children(void) {
 }
 
 /**
- * Check that a member loses its key when it leaves, and can go into another container.
+ * Check that a member keeps its key when it leaves, and can go into another container.
  *
  * @return int
  *   The number of failures.
@@ -115,7 +115,8 @@ static int check_moved_member(void) {
   struct json *member = json_find_node(object, "a", '.');
   struct json *value = json_detach(member);
   const char *key = json_key(value);
-  int failure_count = unit_test_report("json_detach()", key == NULL, "the key is gone");
+  int failure_count = unit_test_text("the key of a detached member", key, "a");
+  failure_count += check_tree_text("a detached member", value, "{\"x\":[1]}");
   failure_count += check_tree_text("the object without the member", object, "{\"b\":2}");
   failure_count += json_object_add(object, "c", value);
   failure_count += check_tree_text("the object with it under another name", object, "{\"b\":2,\"c\":{\"x\":[1]}}");
@@ -125,6 +126,84 @@ static int check_moved_member(void) {
   failure_count += check_tree_text("an array with it", array, "[{\"x\":[1]}]");
   failure_count += check_tree_text("the object after that", object, "{\"b\":2}");
   json_destroy(array);
+  json_destroy(object);
+  return failure_count;
+}
+
+/**
+ * Move a member to the end of another object, under the name that it has.
+ *
+ * In json_object_add(to, json_key(member), json_detach(member)), the compiler decides which
+ * of the two inner calls comes first. Here the caller does.
+ *
+ * @param struct json *to
+ *   The other object.
+ * @param struct json *member
+ *   The member.
+ * @param int asks_first
+ *   1 to ask for the key before the member is detached; 0 to ask for it afterwards.
+ *
+ * @return int
+ *   What json_object_add() gives.
+ */
+static int move_member(struct json *to, struct json *member, int asks_first) {
+  const char *early_key = json_key(member);
+  struct json *detached = json_detach(member);
+  const char *late_key = json_key(detached);
+  return json_object_add(to, (asks_first != 0) ? early_key : late_key, detached);
+}
+
+/**
+ * Check a member that moves to another object under its own name, in both orders.
+ *
+ * @return int
+ *   The number of failures.
+ */
+static int check_member_with_its_key(void) {
+  const char *const names[] = {"the key is asked for after json_detach()", "the key is asked for before json_detach()"};
+  const char *const from_names[] = {"the object that the member left first", "the object that the member left last"};
+  int failure_count = 0;
+  for (int asks_first = 0; asks_first <= 1; asks_first++) {
+    struct json *from = json_decode("{\"first\":1,\"second\":[2]}");
+    struct json *to = json_decode("{\"zero\":0}");
+    struct json *member = json_find_node(from, "second", '.');
+    int status = move_member(to, member, asks_first);
+    failure_count += unit_test_report(names[asks_first], status == 0, "json_object_add() takes the member");
+    failure_count += check_tree_text(names[asks_first], to, "{\"zero\":0,\"second\":[2]}");
+    failure_count += check_tree_text(from_names[asks_first], from, "{\"first\":1}");
+    json_destroy(from);
+    json_destroy(to);
+  }
+  return failure_count;
+}
+
+/**
+ * Check a detached member that goes into an array, and one that goes nowhere. A key that isn't
+ * freed shows itself as a block that is left after the group.
+ *
+ * @return int
+ *   The number of failures.
+ */
+static int check_member_without_an_object(void) {
+  struct json *object = json_decode("{\"a\":1,\"b\":2,\"c\":3}");
+  struct json *member = json_find_node(object, "a", '.');
+  struct json *detached = json_detach(member);
+  struct json *array = json_array();
+  int failure_count = json_array_add(array, detached);
+  const char *key = json_key(detached);
+  failure_count += unit_test_report("json_array_add()", key == NULL, "a member that becomes an element has no key any more");
+  failure_count += check_tree_text("an array with a former member", array, "[1]");
+  json_destroy(array);
+
+  member = json_find_node(object, "b", '.');
+  detached = json_detach(member);
+  json_destroy(detached);
+
+  // A member that is refused is freed too, with the key that stands in the same call.
+  member = json_find_node(object, "c", '.');
+  int status = move_member(NULL, member, 1);
+  failure_count += unit_test_report("json_object_add()", status == 1, "a detached member is refused without an object");
+  failure_count += check_tree_text("the object that all members left", object, "{}");
   json_destroy(object);
   return failure_count;
 }
@@ -241,6 +320,8 @@ int run_json_destroy_unit_tests(void) {
   int failure_count = check_detached_children();
   failure_count += check_moved_children();
   failure_count += check_moved_member();
+  failure_count += check_member_with_its_key();
+  failure_count += check_member_without_an_object();
   failure_count += check_detached_rest();
   failure_count += check_destroyed_children();
   failure_count += check_long_array(1);

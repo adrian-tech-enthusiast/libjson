@@ -44,8 +44,9 @@ struct json {
   char *text;
 
   /**
-   * The name of the member, in a block of its own. NULL when the node isn't directly in an
-   * object.
+   * The name of the member, in a block of its own. A node that was taken out of its object
+   * keeps it, until it is added somewhere. NULL for an element of an array, and for a node
+   * that never was in an object.
    *
    * @var char *key.
    */
@@ -105,7 +106,8 @@ struct json* json_internal_create_string(char *text);
  * @param struct json *container
  *   The array or the object.
  * @param struct json *child
- *   The node, the root of its own tree. In an object it has its key already.
+ *   The node, the root of its own tree. In an object it has its key already, and in an array
+ *   it has none.
  */
 void json_internal_append_child(struct json *container, struct json *child);
 

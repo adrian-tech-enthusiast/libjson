@@ -136,6 +136,19 @@ static int is_part_of_tree(const struct json *child, const struct json *containe
   return child->container != NULL || is_or_holds(child, container);
 }
 
+/**
+ * Give a node another key, and free the one that it has.
+ *
+ * @param struct json *node
+ *   The node.
+ * @param char *key
+ *   The key, a block of its own that the node takes. NULL for an element of an array.
+ */
+static void replace_key(struct json *node, char *key) {
+  allocator_free(node->key);
+  node->key = key;
+}
+
 /** {@inheritdoc} */
 int json_array_add(struct json *array, struct json *child) {
   if (child == NULL || is_part_of_tree(child, array)) {
@@ -146,6 +159,7 @@ int json_array_add(struct json *array, struct json *child) {
     return 1;
   }
 
+  replace_key(child, NULL);
   json_internal_append_child(array, child);
   return 0;
 }
@@ -164,7 +178,8 @@ int json_object_add(struct json *object, const char *key, struct json *child) {
     return 1;
   }
 
-  child->key = key_copy;
+  // The key can be the one that the child has kept, so it is copied before that one is freed.
+  replace_key(child, key_copy);
   json_internal_append_child(object, child);
   return 0;
 }
@@ -198,8 +213,6 @@ struct json* json_detach(struct json *node) {
   node->container = NULL;
   node->previous = NULL;
   node->next = NULL;
-  allocator_free(node->key);
-  node->key = NULL;
   return node;
 }
 
