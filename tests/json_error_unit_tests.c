@@ -203,6 +203,9 @@ static int check_structure(void) {
 static int check_numbers(void) {
   const struct wrong_text texts[] = {
     {"[1,2.5.1]", "[1,2.51]", "line 1, column 4: this is no JSON number"},
+    {"[1e5e5]", "[1e55]", "line 1, column 2: this is no JSON number"},
+    {"[1e5E5]", "[1e55]", "line 1, column 2: this is no JSON number"},
+    {"[1+2]", "[12]", "line 1, column 2: this is no JSON number"},
     {"[01]", "[10]", "line 1, column 2: this is no JSON number"},
     {"[-]", "[-1]", "line 1, column 2: this is no JSON number"},
     {"[.5]", "[0.5]", "line 1, column 2: a value is expected here"},
