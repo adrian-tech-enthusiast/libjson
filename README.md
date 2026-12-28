@@ -94,9 +94,9 @@ the folder in `PREFIX`.
 It reads an array of objects, and prints one line for each of them:
 
 ```c
-#include <json.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <json.h>
 
 /**
  * Print the name and the age of a person. It gives 1 when one of them is missing or wrong.
@@ -166,21 +166,25 @@ people.json can't be read: line 3, column 3: a comma or ] is expected here.
 It builds an object, writes it as text, and reads one value back from the text:
 
 ```c
-#include <allocator.h>
-#include <json.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <allocator.h>
+#include <json.h>
 
 int main(void) {
   // Build {"employee": {"name": "John", "age": 30, "city": "New York"}}. A node that is part of a
   // tree already would stay where it is. Each call takes every other one over, also when it refuses
   // it, so only the document is left to free.
   struct json *employee = json_object();
-  int failure_count = json_object_add(employee, "name", json_string("John"));
-  failure_count += json_object_add(employee, "age", json_number(30));
-  failure_count += json_object_add(employee, "city", json_string("New York"));
+  struct json *name = json_string("John");
+  struct json *age = json_number(30);
+  struct json *home = json_string("New York");
+  int failure_count = json_object_add(employee, "name", name);
+  failure_count += json_object_add(employee, "age", age);
+  failure_count += json_object_add(employee, "city", home);
   struct json *document = json_object();
   failure_count += json_object_add(document, "employee", employee);
+
   // A node that couldn't be made is refused too, so one look at the sum is enough.
   if (failure_count != 0) {
     json_destroy(document);
@@ -222,9 +226,9 @@ The city is New York.
 The comma after the second number is missing:
 
 ```c
-#include <json.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <json.h>
 
 int main(void) {
   struct json_error error;
