@@ -80,9 +80,6 @@ static int take_sign(struct json_decoder *decoder, char sign) {
 /**
  * Take a word of JSON.
  *
- * It stays here and doesn't call st_text_after(), because the compiler knows each word and its
- * length: json_decode() takes 21 ns for each word in a long array, and 27 ns with the call.
- *
  * @param struct json_decoder *decoder
  *   The decoder.
  * @param const char *word
@@ -92,12 +89,12 @@ static int take_sign(struct json_decoder *decoder, char sign) {
  *   0 when it was there, and the decoder is behind it; otherwise 1.
  */
 static int take_word(struct json_decoder *decoder, const char *word) {
-  size_t length = strlen(word);
-  if (strncmp(decoder->position, word, length) != 0) {
+  const char *rest = st_text_after(decoder->position, word);
+  if (rest == NULL) {
     return 1;
   }
 
-  decoder->position += length;
+  decoder->position = rest;
   return 0;
 }
 

@@ -4,6 +4,7 @@
  */
 
 #include <string.h>
+#include <strutils.h>
 #include "node.h"
 
 /**
@@ -45,24 +46,6 @@ static struct path_name read_name(const char *path, char delimiter) {
 }
 
 /**
- * Tell whether a key is this name.
- *
- * st_is_same_text() answers the same, but json_find_node() takes 31 ns with it for the third
- * name in the third one, and 25 ns with this function.
- *
- * @param const char *key
- *   The key.
- * @param const struct path_name *name
- *   The name.
- *
- * @return int
- *   1 when it is; otherwise 0.
- */
-static int is_name(const char *key, const struct path_name *name) {
-  return strncmp(key, name->start, name->length) == 0 && key[name->length] == '\0';
-}
-
-/**
  * Find the value of a member by its name.
  *
  * @param const struct json *object
@@ -80,7 +63,7 @@ static struct json* find_member(const struct json *object, const struct path_nam
   }
 
   struct json *member = object->first_child;
-  while (member != NULL && !is_name(member->key, name)) {
+  while (member != NULL && !st_is_same_text(name->start, name->length, member->key)) {
     member = member->next;
   }
   return member;
