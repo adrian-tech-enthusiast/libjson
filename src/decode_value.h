@@ -9,15 +9,16 @@
 #include "decoder.h"
 
 /**
- * Decode a whole JSON text: one value, with white space around it or none.
+ * Decode one value with everything in it, and with the white space on both sides of it.
  *
  * @param struct json_decoder *decoder
- *   The decoder, at the start of the text and without a reason.
+ *   The decoder, at the start of a text and without a reason. It moves behind the white space
+ *   that follows the value.
  *
  * @return struct json*
  *   The tree. NULL when the text is refused, with the reason in the decoder, or
  *   when the memory is missing.
  */
-struct json* json_internal_decode_text(struct json_decoder *decoder);
+struct json* json_internal_decode_value(struct json_decoder *decoder);
 
 #endif // DECODE_VALUE_H

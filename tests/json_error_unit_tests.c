@@ -5,6 +5,7 @@
 
 #include <errno.h>
 #include <stddef.h>
+#include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -19,6 +20,11 @@
 #define ERROR_FILE "error.json"
 #define MISSING_FILE "missing.json"
 #define MISSING_FOLDER_FILE "missing/file.json"
+
+/**
+ * A device, which no file may replace.
+ */
+#define DEVICE "/dev/full"
 
 /**
  * Room for the bytes of the longest file of these tests.
@@ -197,6 +203,9 @@ static int check_structure(void) {
 static int check_numbers(void) {
   const struct wrong_text texts[] = {
     {"[1,2.5.1]", "[1,2.51]", "line 1, column 4: this is no JSON number"},
+    {"[1e5e5]", "[1e55]", "line 1, column 2: this is no JSON number"},
+    {"[1e5E5]", "[1e55]", "line 1, column 2: this is no JSON number"},
+    {"[1+2]", "[12]", "line 1, column 2: this is no JSON number"},
     {"[01]", "[10]", "line 1, column 2: this is no JSON number"},
     {"[-]", "[-1]", "line 1, column 2: this is no JSON number"},
     {"[.5]", "[0.5]", "line 1, column 2: a value is expected here"},
@@ -253,7 +262,7 @@ static int check_depth(void) {
 }
 
 /**
- * Check a right text, a missing text, and a caller who doesn't want the reason.
+ * Check a right text, a missing text, a missing path, and a caller who doesn't want the reason.
  *
  * @return int
  *   The number of failures.
@@ -265,7 +274,9 @@ static int check_missing_reasons(void) {
   int failure_count = unit_test_report("json_decode_with_error()", tree != NULL && is_same != 0, "a right text leaves the error alone");
   json_destroy(tree);
   tree = json_decode_with_error(NULL, &error);
-  failure_count += check_refusal("NULL", tree, &error, "there is no text");
+  failure_count += check_refusal("json_decode_with_error() of NULL", tree, &error, "there is no text");
+  tree = json_open_with_error(NULL, &error);
+  failure_count += check_refusal("json_open_with_error() of NULL", tree, &error, "there is no path");
   tree = json_decode_with_error("[1", NULL);
   failure_count += unit_test_report("json_decode_with_error()", tree == NULL, "a wrong text is refused without a place for the reason");
   json_destroy(tree);
@@ -380,8 +391,19 @@ static int check_mistakes_beside_zero_bytes(void) {
     {"[1 2]\0", 6, "line 1, column 4: a comma or ] is expected here"},
     {"[1,]\0", 5, "line 1, column 4: a value is expected here"},
     {"[1 2]\n   \0", 10, "line 1, column 4: a comma or ] is expected here"},
-    {"[tr\0ue]", 7, "line 1, column 2: a value is expected here"},
-    {"[1.\0005]", 6, "line 1, column 2: this is no JSON number"},
+    {"[tr\0ue]", 7, "line 1, column 4: JSON has no zero byte"},
+    {"[fals\0e]", 8, "line 1, column 6: JSON has no zero byte"},
+    {"[nu\0ll]", 7, "line 1, column 4: JSON has no zero byte"},
+    {"[tru3\0]", 7, "line 1, column 2: a value is expected here"},
+    {"[x\0]", 4, "line 1, column 2: a value is expected here"},
+    {"[-\0001]", 5, "line 1, column 3: JSON has no zero byte"},
+    {"[1.\0005]", 6, "line 1, column 4: JSON has no zero byte"},
+    {"[1e\0005]", 6, "line 1, column 4: JSON has no zero byte"},
+    {"[1e+\0005]", 7, "line 1, column 5: JSON has no zero byte"},
+    {"[1.x\0]", 6, "line 1, column 2: this is no JSON number"},
+    {"[01\0]", 5, "line 1, column 2: this is no JSON number"},
+    {"[1.2.\0003]", 8, "line 1, column 2: this is no JSON number"},
+    {"[1e999\0]", 8, "line 1, column 2: the number is too large for a double"},
     {"[\"a\tb\0\"]", 8, "line 1, column 4: a control character in a string needs an escape"},
     {"[1] x\0", 6, "line 1, column 5: nothing may follow the value"},
   };
@@ -394,6 +416,23 @@ static int check_mistakes_beside_zero_bytes(void) {
     failure_count += check_refusal(name, tree, &error, files[i].reason);
   }
   return failure_count;
+}
+
+/**
+ * Check that the longest reason, at the farthest place, fits into JSON_ERROR_TEXT_SIZE.
+ *
+ * @return int
+ *   The number of failures.
+ */
+static int check_longest_error(void) {
+  struct json_error error = {.line = SIZE_MAX, .column = SIZE_MAX, .reason = ""};
+  memset(error.reason, 'x', sizeof(error.reason) - 1);
+  char text[JSON_ERROR_TEXT_SIZE] = "";
+  int status = json_error_text(&error, text, sizeof(text));
+  int failure_count = unit_test_report("json_error_text()", status == 0, "JSON_ERROR_TEXT_SIZE is enough for the longest error");
+  char expected[2 * JSON_ERROR_TEXT_SIZE];
+  (void)snprintf(expected, sizeof(expected), "line %zu, column %zu: %s", error.line, error.column, error.reason);
+  return failure_count + unit_test_text("the longest error", text, expected);
 }
 
 /**
@@ -527,6 +566,9 @@ static int check_errno(void) {
   status = json_save(number, MISSING_FOLDER_FILE);
   failure_count += unit_test_report("json_save()", status == 1 && errno == ENOENT, "into a folder that isn't there");
   errno = 0;
+  status = json_save(number, DEVICE);
+  failure_count += unit_test_report("json_save()", status == 1 && errno == EINVAL, "into a device");
+  errno = 0;
   status = json_save(number, NULL);
   failure_count += unit_test_report("json_save()", status == 1 && errno == EINVAL, "without a path");
   json_destroy(number);
@@ -543,6 +585,7 @@ int run_json_error_unit_tests(void) {
   failure_count += check_files();
   failure_count += check_zero_bytes();
   failure_count += check_mistakes_beside_zero_bytes();
+  failure_count += check_longest_error();
   failure_count += check_little_room();
   failure_count += check_no_room();
   failure_count += check_wrong_calls();

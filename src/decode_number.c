@@ -10,94 +10,101 @@
 #include "decode_number.h"
 
 /**
+ * Move past one digit or more.
+ *
+ * @param const char **place
+ *   The place in the text. It moves to the first character that is no digit.
+ *
+ * @return int
+ *   0 when there was a digit; otherwise 1.
+ */
+static int skip_digits(const char **place) {
+  size_t digit_count = st_digits_length(*place);
+  *place += digit_count;
+  return (digit_count > 0) ? 0 : 1;
+}
+
+/**
  * Move past the whole part of a number: '0' alone, or a digit from 1 to 9 with any digits
  * behind it.
  *
- * @param const char *text
- *   The number behind its sign.
+ * @param const char **place
+ *   The place in the text, behind the sign. It moves to what follows the whole part. Behind
+ *   the '0' of "01" that is another digit, which begins neither of the other parts.
  *
- * @return const char*
- *   What follows the whole part, or NULL when there is none. Behind the '0' of "01" that is
- *   another digit, which begins neither of the other parts.
+ * @return int
+ *   0 on success; 1 when there is no digit.
  */
-static const char* skip_whole_part(const char *text) {
-  if (*text == '0') {
-    return text + 1;
+static int skip_whole_part(const char **place) {
+  if (**place == '0') {
+    (*place)++;
+    return 0;
   }
-
-  size_t digit_count = st_digits_length(text);
-  return (digit_count == 0) ? NULL : &text[digit_count];
+  return skip_digits(place);
 }
 
 /**
- * Move past the fraction of a number: a point with one digit or more.
+ * Move past the fraction of a number, if it has one: a point with one digit or more.
  *
- * @param const char *text
- *   The number behind its whole part.
+ * @param const char **place
+ *   The place in the text, behind the whole part. It moves to what follows the fraction.
  *
- * @return const char*
- *   What follows the fraction, or the text itself when it begins with no point. NULL when no
- *   digit follows the point.
+ * @return int
+ *   0 on success, also without a point; 1 when no digit follows the point.
  */
-static const char* skip_fraction(const char *text) {
-  if (*text != '.') {
-    return text;
+static int skip_fraction(const char **place) {
+  if (**place != '.') {
+    return 0;
   }
 
-  const char *digits = text + 1;
-  size_t digit_count = st_digits_length(digits);
-  return (digit_count == 0) ? NULL : &digits[digit_count];
+  (*place)++;
+  return skip_digits(place);
 }
 
 /**
- * Move past the exponent of a number: 'e' or 'E', a sign or none, and one digit or more.
+ * Move past the exponent of a number, if it has one: 'e' or 'E', a sign or none, and one digit
+ * or more.
  *
- * @param const char *text
- *   The number behind its fraction.
+ * @param const char **place
+ *   The place in the text, behind the fraction. It moves to what follows the exponent.
  *
- * @return const char*
- *   What follows the exponent, or the text itself when it begins with neither letter. NULL
- *   when the digits are missing.
+ * @return int
+ *   0 on success, also without one of the letters; 1 when the digits are missing.
  */
-static const char* skip_exponent(const char *text) {
-  if (*text != 'e' && *text != 'E') {
-    return text;
+static int skip_exponent(const char **place) {
+  if (**place != 'e' && **place != 'E') {
+    return 0;
   }
 
-  const char *digits = text + 1;
-  if (*digits == '+' || *digits == '-') {
-    digits++;
+  (*place)++;
+  if (**place == '+' || **place == '-') {
+    (*place)++;
   }
-  size_t digit_count = st_digits_length(digits);
-  return (digit_count == 0) ? NULL : &digits[digit_count];
+  return skip_digits(place);
 }
 
 /**
  * Move past a JSON number: a minus sign or none, the whole part, a fraction or none, and an
  * exponent or none (RFC 8259, section 6).
  *
- * @param const char *text
- *   The text, on a minus sign or a digit.
+ * @param const char **place
+ *   The place in the text, on a minus sign or a digit. It moves to what follows the number,
+ *   or to the character that is wrong.
  *
- * @return const char*
- *   What follows the number. NULL when it isn't one, such as "-", "1." and "1e", and also
- *   when it goes on with a character that numbers have, such as "01", "1-2" and "1.2.3".
+ * @return int
+ *   0 on success. 1 when it is no number, such as "-", "1." and "1e", and also when it goes on
+ *   with a character that numbers have, such as "01", "1-2" and "1.2.3".
  */
-static const char* skip_number(const char *text) {
-  const char *rest = (*text == '-') ? text + 1 : text;
-  rest = skip_whole_part(rest);
-  if (rest != NULL) {
-    rest = skip_fraction(rest);
+static int skip_number(const char **place) {
+  if (**place == '-') {
+    (*place)++;
   }
-  if (rest != NULL) {
-    rest = skip_exponent(rest);
+  if (skip_whole_part(place) != 0 || skip_fraction(place) != 0 || skip_exponent(place) != 0) {
+    return 1;
   }
 
   // strspn() is 0 at the end of the text too.
-  if (rest != NULL && strspn(rest, "0123456789+-.eE") > 0) {
-    return NULL;
-  }
-  return rest;
+  return (strspn(*place, "0123456789+-.eE") > 0) ? 1 : 0;
 }
 
 /** {@inheritdoc} */
@@ -107,9 +114,9 @@ int json_internal_is_number_start(char character) {
 
 /** {@inheritdoc} */
 struct json* json_internal_decode_number(struct json_decoder *decoder) {
-  const char *end = skip_number(decoder->position);
-  if (end == NULL) {
-    decoder->reason = "this is no JSON number";
+  const char *end = decoder->position;
+  if (skip_number(&end) != 0) {
+    json_internal_refuse(decoder, end, "this is no JSON number");
     return NULL;
   }
 
@@ -117,7 +124,7 @@ struct json* json_internal_decode_number(struct json_decoder *decoder) {
   double number = 0.0;
   enum st_number_status status = st_reader_take_double(&reader, &number);
   if (status == ST_NUMBER_TOO_LARGE) {
-    decoder->reason = "the number is too large for a double";
+    json_internal_refuse(decoder, decoder->position, "the number is too large for a double");
   }
 
   // Any other status than success means that the memory is missing, which has no reason of

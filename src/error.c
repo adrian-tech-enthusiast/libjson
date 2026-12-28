@@ -24,6 +24,10 @@ void json_internal_set_error(struct json_error *error, const char *reason, size_
 
 /** {@inheritdoc} */
 void json_internal_set_error_in_text(struct json_error *error, const char *reason, const char *text, size_t position) {
+  if (error == NULL) {
+    return;
+  }
+
   size_t line = 1;
   size_t line_start = 0;
   for (size_t i = 0; i < position; i++) {

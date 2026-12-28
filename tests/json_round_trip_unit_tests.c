@@ -16,10 +16,12 @@
 #include "tree_checks.h"
 
 /**
- * How many random trees are tried, and how many random texts.
+ * How many random trees are tried, how many texts with one other character, and how many texts
+ * of random parts.
  */
 #define TREE_COUNT 50
 #define TEXT_COUNT 200
+#define PARTS_TEXT_COUNT 2000
 
 /**
  * The most levels of a random tree below its root, and the most children of a node.
@@ -28,10 +30,12 @@
 #define MOST_CHILDREN 3
 
 /**
- * The most characters of a random string in a tree, and of a random text.
+ * The most characters of a random string in a tree, the most parts of a random text, and room
+ * for that text: no part has more than five characters.
  */
 #define MOST_STRING_CHARACTERS 8
-#define MOST_TEXT_CHARACTERS 80
+#define MOST_PARTS 6
+#define PARTS_TEXT_SIZE 32
 
 /**
  * The first printable character of ASCII, and how many there are.
@@ -281,28 +285,51 @@ static enum reading read_text(const char *text) {
 }
 
 /**
- * Check texts of random characters. Nearly all are refused.
+ * Report how many texts became what. Without refused and kept ones, the check would say
+ * nothing.
+ *
+ * @param const char *subject
+ *   What the texts are, for the report.
+ * @param const int counts[READING_COUNT]
+ *   The number of texts for each answer.
+ *
+ * @return int
+ *   0 when none is read in a wrong way, and there are some of both kinds; otherwise 1.
+ */
+static int report_readings(const char *subject, const int counts[READING_COUNT]) {
+  printf("  Of the %s, %d are refused, and %d are kept.\n", subject, counts[READING_REFUSED], counts[READING_KEPT]);
+  int has_both = counts[READING_REFUSED] > 0 && counts[READING_KEPT] > 0;
+  return unit_test_report(subject, has_both != 0 && counts[READING_WRONG] == 0, "each one is refused or kept");
+}
+
+/**
+ * Check texts of random parts, such as a bracket, a comma and a number.
  *
  * @param struct prng *prng
  *   The generator.
  *
  * @return int
- *   0 when none is read in a wrong way; otherwise 1.
+ *   0 when none is read in a wrong way, and there are some of both kinds; otherwise 1.
  */
 static int check_random_texts(struct prng *prng) {
+  const char *const parts[] = {"[", "]", "{", "}", ",", ":", "\"a\"", "-1.5", "20", "true", "false", "null", " "};
   int counts[READING_COUNT] = {0};
-  for (int i = 0; i < TEXT_COUNT; i++) {
-    char text[MOST_TEXT_CHARACTERS + 1];
-    fill_random_text(prng, text, MOST_TEXT_CHARACTERS);
+  for (int i = 0; i < PARTS_TEXT_COUNT; i++) {
+    char text[PARTS_TEXT_SIZE] = "";
+    uint64_t part_count = prng_next_below(prng, MOST_PARTS + 1);
+    size_t length = 0;
+    for (uint64_t k = 0; k < part_count; k++) {
+      uint64_t part = prng_next_below(prng, sizeof(parts) / sizeof(parts[0]));
+      length += (size_t)snprintf(&text[length], sizeof(text) - length, "%s", parts[part]);
+    }
     enum reading reading = read_text(text);
     counts[reading]++;
   }
-  return unit_test_report("json_decode()", counts[READING_WRONG] == 0, "random texts are refused or kept");
+  return report_readings("texts of random parts", counts);
 }
 
 /**
- * Check the texts of random trees in which one character is another one. Some are still right,
- * and without texts of both kinds the check would say nothing.
+ * Check the texts of random trees in which one character is another one. Some are still right.
  *
  * @param struct prng *prng
  *   The generator.
@@ -325,9 +352,7 @@ static int check_changed_texts(struct prng *prng) {
     counts[reading]++;
     allocator_free(text);
   }
-  printf("  Of the changed texts, %d are refused, and %d are kept.\n", counts[READING_REFUSED], counts[READING_KEPT]);
-  int has_both = counts[READING_REFUSED] > 0 && counts[READING_KEPT] > 0;
-  return unit_test_report("json_decode()", has_both != 0 && counts[READING_WRONG] == 0, "texts with one other character are refused or kept");
+  return report_readings("texts with one other character", counts);
 }
 
 /** {@inheritdoc} */

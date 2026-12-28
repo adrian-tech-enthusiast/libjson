@@ -98,27 +98,27 @@ void json_internal_append_child(struct json *container, struct json *child) {
 }
 
 /**
- * Tell whether a node is a container, or has it somewhere inside.
+ * Tell whether a container stands in the tree under a node. The node itself does too.
  *
- * @param const struct json *node
- *   The node.
  * @param const struct json *container
  *   The container, or NULL.
+ * @param const struct json *root
+ *   The node.
  *
  * @return int
- *   1 when it is or has; otherwise 0.
+ *   1 when it does; otherwise 0.
  */
-static int is_or_holds(const struct json *node, const struct json *container) {
+static int is_in_tree(const struct json *container, const struct json *root) {
   // Only a node with children can hold another one. So nobody walks up for a new node.
-  if (node->first_child == NULL) {
-    return node == container;
+  if (root->first_child == NULL) {
+    return container == root;
   }
 
   const struct json *current = container;
-  while (current != NULL && current != node) {
+  while (current != NULL && current != root) {
     current = current->container;
   }
-  return current == node;
+  return current == root;
 }
 
 /**
@@ -133,11 +133,25 @@ static int is_or_holds(const struct json *node, const struct json *container) {
  *   1 when it is in a container, or when this container is in its own tree; otherwise 0.
  */
 static int is_part_of_tree(const struct json *child, const struct json *container) {
-  return child->container != NULL || is_or_holds(child, container);
+  return child->container != NULL || is_in_tree(container, child);
+}
+
+/**
+ * Give a node another key, and free the one that it has.
+ *
+ * @param struct json *node
+ *   The node.
+ * @param char *key
+ *   The key, a block of its own that the node takes. NULL for an element of an array.
+ */
+static void replace_key(struct json *node, char *key) {
+  allocator_free(node->key);
+  node->key = key;
 }
 
 /** {@inheritdoc} */
 int json_array_add(struct json *array, struct json *child) {
+  // This comes first, because every other child that is refused is freed.
   if (child == NULL || is_part_of_tree(child, array)) {
     return 1;
   }
@@ -146,12 +160,14 @@ int json_array_add(struct json *array, struct json *child) {
     return 1;
   }
 
+  replace_key(child, NULL);
   json_internal_append_child(array, child);
   return 0;
 }
 
 /** {@inheritdoc} */
 int json_object_add(struct json *object, const char *key, struct json *child) {
+  // This comes first, as in json_array_add().
   if (child == NULL || is_part_of_tree(child, object)) {
     return 1;
   }
@@ -164,7 +180,8 @@ int json_object_add(struct json *object, const char *key, struct json *child) {
     return 1;
   }
 
-  child->key = key_copy;
+  // The key can be the one that the child has kept, so it is copied before that one is freed.
+  replace_key(child, key_copy);
   json_internal_append_child(object, child);
   return 0;
 }
@@ -198,8 +215,6 @@ struct json* json_detach(struct json *node) {
   node->container = NULL;
   node->previous = NULL;
   node->next = NULL;
-  allocator_free(node->key);
-  node->key = NULL;
   return node;
 }
 

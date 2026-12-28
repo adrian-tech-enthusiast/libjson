@@ -200,6 +200,28 @@ static struct json* build_member(void) {
 }
 
 /**
+ * Create two objects with one string, which moves from the first one to the second one with
+ * its key. A child that isn't added is freed by the library.
+ *
+ * @return struct json*
+ *   The second object, or NULL.
+ */
+static struct json* build_moved_member(void) {
+  struct json *from = build_member();
+  struct json *to = json_object();
+  struct json *member = json_first_child(from);
+  const char *key = json_key(member);
+  struct json *detached = json_detach(member);
+  int status = json_object_add(to, key, detached);
+  json_destroy(from);
+  if (status != 0) {
+    json_destroy(to);
+    return NULL;
+  }
+  return to;
+}
+
+/**
  * Build a small tree, and free it.
  *
  * @param void *context
@@ -363,6 +385,7 @@ static int check_buildings(void) {
     {"json_object()", json_object, JSON_OBJECT, 1},
     {"json_array_add()", build_element, JSON_ARRAY, 3},
     {"json_object_add()", build_member, JSON_OBJECT, 4},
+    {"json_object_add() of a detached member", build_moved_member, JSON_OBJECT, 6},
   };
   int failure_count = 0;
   for (size_t i = 0; i < sizeof(buildings) / sizeof(buildings[0]); i++) {

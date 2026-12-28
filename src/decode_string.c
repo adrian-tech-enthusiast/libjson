@@ -2,6 +2,14 @@
  * @file decode_string.c
  * @brief Read a string of a JSON text, and make its real characters of the escapes.
  *   encode_string.c writes it.
+ *
+ * It goes over the string twice. First find_string_end() looks for the closing quote, so the
+ * length is known, and a block of this length has room for everything. Then read_characters()
+ * copies what stands between the escapes, and writes the character of each escape.
+ *
+ * The four digits of \uXXXX are one number of 16 bits, which is called a unit here. One unit
+ * is a whole character, or half of one: a character above U+FFFF has two units, each with a
+ * \u of its own, and they are called a surrogate pair (RFC 8259, section 7).
  */
 
 #include <stddef.h>
@@ -40,6 +48,9 @@ static const char missing_half[] = "the other half of a surrogate pair is missin
 
 /**
  * A string that is being read: its places in the JSON text and in the real characters.
+ *
+ * json_internal_decode_string() sets the places in the text, and read_real_text() the one for
+ * the output. Each function that reads something moves them on.
  */
 struct string_reader {
 
@@ -51,8 +62,8 @@ struct string_reader {
   const char *text;
 
   /**
-   * The backslash of the escape that is being read. After a refusal, the escape that is
-   * wrong.
+   * The backslash of the escape that is being read, which read_characters() sets. After a
+   * refusal, the escape that is wrong.
    *
    * @var const char *escape.
    */
@@ -73,7 +84,7 @@ struct string_reader {
   char *output;
 
   /**
-   * Why an escape is refused, or NULL.
+   * Why an escape is refused, which refuse_escape() sets, or NULL.
    *
    * @var const char *reason.
    */
@@ -97,12 +108,12 @@ static int refuse_escape(struct string_reader *reader, const char *reason) {
 }
 
 /**
- * Read the four hexadecimal digits after \u.
+ * Read a unit: the four hexadecimal digits after \u.
  *
  * @param struct string_reader *reader
  *   The reader, on the first digit. It moves past the last one.
  * @param uint32_t *unit_out
- *   Receives the number, on success only.
+ *   Receives the unit, on success only.
  *
  * @return int
  *   0 on success, or 1 with the reason when one of the four characters is no such digit.
@@ -123,10 +134,10 @@ static int read_unit(struct string_reader *reader, uint32_t *unit_out) {
 }
 
 /**
- * Tell whether a number is the first half of a surrogate pair.
+ * Tell whether a unit is the first half of a surrogate pair.
  *
  * @param uint32_t unit
- *   The number.
+ *   The unit.
  *
  * @return int
  *   1 when it is; otherwise 0.
@@ -136,10 +147,10 @@ static int is_first_half(uint32_t unit) {
 }
 
 /**
- * Tell whether a number is the second half of a surrogate pair.
+ * Tell whether a unit is the second half of a surrogate pair.
  *
  * @param uint32_t unit
- *   The number.
+ *   The unit.
  *
  * @return int
  *   1 when it is; otherwise 0.
@@ -195,48 +206,26 @@ static int read_second_half(struct string_reader *reader, uint32_t *half_out) {
 }
 
 /**
- * Read the character that \u and its digits stand for, with one more escape when it needs
- * a pair.
+ * Read what follows \u, with one more escape when that is half of a pair, and write the
+ * character.
  *
  * @param struct string_reader *reader
  *   The reader, on the first digit. It moves past the last one.
- * @param uint32_t *character_out
- *   Receives the character, on success only.
- *
- * @return int
- *   0 on success, or 1 with the reason when the escape is refused.
- */
-static int read_coded_character(struct string_reader *reader, uint32_t *character_out) {
-  uint32_t unit = 0;
-  if (read_unit(reader, &unit) != 0) {
-    return 1;
-  }
-  if (!is_first_half(unit)) {
-    *character_out = unit;
-    return 0;
-  }
-
-  uint32_t second_half = 0;
-  if (read_second_half(reader, &second_half) != 0) {
-    return 1;
-  }
-  *character_out = join_halves(unit, second_half);
-  return 0;
-}
-
-/**
- * Read what follows \u, and write its character.
- *
- * @param struct string_reader *reader
- *   The reader, on the first digit.
  *
  * @return int
  *   0 on success, or 1 with the reason when the escape is refused.
  */
 static int read_unicode_escape(struct string_reader *reader) {
   uint32_t character = 0;
-  if (read_coded_character(reader, &character) != 0) {
+  if (read_unit(reader, &character) != 0) {
     return 1;
+  }
+  if (is_first_half(character)) {
+    uint32_t second_half = 0;
+    if (read_second_half(reader, &second_half) != 0) {
+      return 1;
+    }
+    character = join_halves(character, second_half);
   }
 
   // A zero byte would end the C text too early. RFC 8259 lets a parser limit the
@@ -349,19 +338,6 @@ static char* read_real_text(struct string_reader *reader) {
 }
 
 /**
- * Tell whether a character is one of the control characters that need an escape.
- *
- * @param char character
- *   The character.
- *
- * @return int
- *   1 below the space, so also for the closing zero byte of a text; otherwise 0.
- */
-static int is_control_character(char character) {
-  return (unsigned char)character < ' ';
-}
-
-/**
  * Find the end of a string.
  *
  * @param const char *text
@@ -373,10 +349,10 @@ static int is_control_character(char character) {
  */
 static const char* find_string_end(const char *text) {
   const char *place = text;
-  while (*place != '"' && !is_control_character(*place)) {
+  while (*place != '"' && !json_internal_is_control_character(*place)) {
     // The character behind a backslash belongs to the escape, so a quote there doesn't
     // close the string.
-    if (*place == '\\' && !is_control_character(place[1])) {
+    if (*place == '\\' && !json_internal_is_control_character(place[1])) {
       place++;
     }
     place++;
@@ -391,12 +367,12 @@ char* json_internal_decode_string(struct json_decoder *decoder) {
 
   // A string that never closes is shown by its beginning, so the position stays.
   if (*end == '\0') {
-    decoder->reason = "this string never closes";
+    json_internal_refuse(decoder, end, "this string never closes");
     return NULL;
   }
   if (*end != '"') {
-    decoder->reason = "a control character in a string needs an escape";
     decoder->position = end;
+    json_internal_refuse(decoder, end, "a control character in a string needs an escape");
     return NULL;
   }
 

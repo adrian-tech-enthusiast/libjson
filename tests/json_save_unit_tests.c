@@ -180,6 +180,30 @@ static int check_full_disk(void) {
 }
 
 /**
+ * Check a path that somebody else is saving to: that file is the one which gets the name.
+ *
+ * @return int
+ *   The number of failures.
+ */
+static int check_two_at_once(void) {
+  struct file_draft *draft = file_draft_start(SAVED_FILE);
+  if (draft == NULL) {
+    return unit_test_report("file_draft_start()", 0, "there is a draft");
+  }
+  struct json *tree = json_decode("[1]");
+  errno = 0;
+  int status = json_save(tree, SAVED_FILE);
+  int failure_count = unit_test_report("json_save()", status == 1 && errno == EWOULDBLOCK, "a path that another one is saving to gives 1");
+  status = file_draft_finish(draft, FILE_NOT_SYNCED);
+  failure_count += unit_test_report("file_draft_finish()", status == 0, "the other one isn't disturbed");
+  status = json_save(tree, SAVED_FILE);
+  failure_count += unit_test_report("json_save()", status == 0, "after that, the path is free");
+  json_destroy(tree);
+  (void)remove(SAVED_FILE); // A file that stays is noticed at the end of the program.
+  return failure_count;
+}
+
+/**
  * Check that a symbolic link gives its place to the new file, and that the file behind it
  * stays as it was.
  *
@@ -232,6 +256,7 @@ int run_json_save_unit_tests(void) {
   failure_count += check_wait_for_disk();
   failure_count += check_refusals();
   failure_count += check_full_disk();
+  failure_count += check_two_at_once();
   failure_count += check_symbolic_link();
   failure_count += check_permissions();
   return (failure_count == 0) ? EXIT_SUCCESS : EXIT_FAILURE;

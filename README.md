@@ -89,6 +89,12 @@ the folder in `PREFIX`.
 
 ## Usage
 
+**Who frees what:** a tree is yours, and one `json_destroy()` of its root frees all of it. A node
+that you add to an array or an object belongs to that tree from then on, and a call that refuses it
+frees it. Only a node that is part of a tree already is refused and stays where it is, until
+`json_detach()` gives it back to you. A key, a text or a node that you find in a tree belongs to the
+tree, so you never free it. The text of `json_encode()` is yours, and `allocator_free()` frees it.
+
 ### Example 1: read a file
 
 It reads an array of objects, and prints one line for each of them:
@@ -293,7 +299,8 @@ Each file of `src/` is one part, and each one calls only those above it:
 | `node.c` | creates nodes, puts them into each other, and frees them |
 | `find.c` | finds a node in a tree, by its path or by its place |
 | `error.c` | writes down why a text or a file is refused, and finds the line and the column |
-| `escape.c` | has the list of the short escapes, such as `\n` |
+| `escape.c` | has the list of the short escapes, such as `\n`; `escape.h` tells which characters are control characters |
+| `decoder.c` | refuses a text, and tells its end from a zero byte inside of it |
 | `decode_string.c` | reads a string, and makes its real characters of the escapes |
 | `decode_number.c` | reads a number |
 | `decode_value.c` | reads the values of a text, from the outer one to the inner ones |
