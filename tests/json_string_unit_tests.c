@@ -214,6 +214,7 @@ static int check_wrong_escapes(void) {
   int failure_count = check_refused_strings(letters, sizeof(letters) / sizeof(letters[0]));
   const char *const lengths[] = {"\\u", "\\u1", "\\u12", "\\u123"};
   failure_count += check_refused_strings(lengths, sizeof(lengths) / sizeof(lengths[0]));
+
   // The last four are the neighbors of 0, 9, A and a in ASCII.
   const char *const digits[] = {"\\uZZZZ", "\\u00g0", "\\u000G", "\\u 041", "\\u+041", "\\u-041", "\\u0x41", "\\u000/", "\\u000:", "\\u000@", "\\u000`"};
   failure_count += check_refused_strings(digits, sizeof(digits) / sizeof(digits[0]));
@@ -399,7 +400,7 @@ static int check_saved_string(void) {
   const char *opened_characters = json_node_to_text(opened);
   failure_count += unit_test_text("a string from a file", opened_characters, characters);
   json_destroy(opened);
-  failure_count += remove(STRING_FILE) != 0;
+  failure_count += (remove(STRING_FILE) != 0);
   return failure_count;
 }
 
@@ -409,7 +410,7 @@ static int check_saved_string(void) {
  * @param struct prng *prng
  *   The generator.
  * @param char *string
- *   Receives the piece, without a NUL behind it. It has at most four bytes.
+ *   Receives the piece, without a zero byte behind it. It has at most four bytes.
  *
  * @return size_t
  *   The number of its bytes.

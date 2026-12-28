@@ -92,6 +92,7 @@ static const char* skip_number(const char *text) {
   if (rest != NULL) {
     rest = skip_exponent(rest);
   }
+
   // strspn() is 0 at the end of the text too.
   if (rest != NULL && strspn(rest, "0123456789+-.eE") > 0) {
     return NULL;
@@ -118,6 +119,7 @@ struct json* json_internal_decode_number(struct json_decoder *decoder) {
   if (status == ST_NUMBER_TOO_LARGE) {
     decoder->reason = "the number is too large for a double";
   }
+
   // Any other status than success means that the memory is missing, which has no reason of
   // its own here: skip_number() has seen that this is a number.
   if (status != ST_NUMBER_READ) {

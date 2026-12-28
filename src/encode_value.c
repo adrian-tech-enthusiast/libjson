@@ -68,7 +68,7 @@ static int encode_container(struct st_buffer *buffer, const struct json *contain
     return 1;
   }
 
-  int is_array = container->type == JSON_ARRAY;
+  int is_array = (container->type == JSON_ARRAY);
   append(buffer, (is_array != 0) ? "[" : "{");
   if (encode_children(buffer, container, level + 1) != 0) {
     return 1;

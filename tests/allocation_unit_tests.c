@@ -236,7 +236,7 @@ static enum allocator_job_result encode_tree(void *context) {
     return find_refusal(errno == ENOMEM);
   }
 
-  int is_same = strcmp(text, MIXED_TEXT) == 0;
+  int is_same = (strcmp(text, MIXED_TEXT) == 0);
   allocator_free(text);
   return find_result(is_same);
 }
@@ -300,7 +300,7 @@ static enum allocator_job_result decode_text(void *context) {
   struct json_error error = {.line = 1, .column = 1, .reason = ""};
   struct json *tree = json_decode_with_error(context, &error);
   if (tree == NULL) {
-    int is_named = strcmp(error.reason, MEMORY_REASON) == 0;
+    int is_named = (strcmp(error.reason, MEMORY_REASON) == 0);
     return find_refusal(is_named != 0 && error.line == 0 && error.column == 0);
   }
   json_destroy(tree);
@@ -393,8 +393,8 @@ static int check_texts_and_files(void) {
     failure_count += check_job(&jobs[i]);
   }
   json_destroy(tree);
-  failure_count += remove(OPENED_FILE) != 0;
-  failure_count += remove(SAVED_FILE) != 0;
+  failure_count += (remove(OPENED_FILE) != 0);
+  failure_count += (remove(SAVED_FILE) != 0);
   return failure_count;
 }
 
@@ -438,7 +438,7 @@ static enum allocator_job_result encode_without_growth(size_t length) {
   char *text = json_encode(array);
   int reason = errno;
   allocator_counter_fail_none(counter);
-  int is_written = text != NULL;
+  int is_written = (text != NULL);
   allocator_free(text);
   json_destroy(array);
   if (is_written != 0) {
@@ -458,8 +458,8 @@ static int check_growth(void) {
   int wrong_count = 0;
   for (size_t length = 0; length <= GREATEST_FIRST_LENGTH; length++) {
     enum allocator_job_result result = encode_without_growth(length);
-    refused_count += result == ALLOCATOR_JOB_FAILED;
-    wrong_count += result == ALLOCATOR_JOB_WRONG;
+    refused_count += (result == ALLOCATOR_JOB_FAILED);
+    wrong_count += (result == ALLOCATOR_JOB_WRONG);
   }
   char name[NAME_SIZE];
   (void)snprintf(name, sizeof(name), "without memory to grow, %d texts are refused, and %d end in a wrong way", refused_count, wrong_count);

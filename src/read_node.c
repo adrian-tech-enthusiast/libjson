@@ -65,12 +65,14 @@ int json_node_to_int(const struct json *node, int *value_out) {
   if (json_node_to_double(node, &number) != 0 || value_out == NULL) {
     return 1;
   }
+
   // C leaves open what a cast gives outside of these limits.
   if (!num_is_between(number, INT_MIN, INT_MAX)) {
     return 1;
   }
 
   int whole_number = (int)number;
+
   // The cast cuts the decimals off, so a number that had some is another one now.
   if ((double)whole_number != number) {
     return 1;

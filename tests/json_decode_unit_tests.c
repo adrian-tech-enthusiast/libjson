@@ -173,7 +173,7 @@ static int is_refused_with_more(const char *document) {
  * a read behind its end.
  *
  * @param const char *bytes
- *   The copy, without a NUL behind it. NULL when the length is 0.
+ *   The copy, without a zero byte behind it. NULL when the length is 0.
  * @param size_t length
  *   The number of its bytes.
  * @param void *context

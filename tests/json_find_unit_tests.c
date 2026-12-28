@@ -88,7 +88,7 @@ static int check_found_paths(void) {
     {"", '.', "{\"\":4,\"x\":5}"},
     {".", '.', "4"},
     {".x", '.', "5"},
-    {"", '\0', "{\"\":4,\"x\":5}"}
+    {"", '\0', "{\"\":4,\"x\":5}"},
   };
   return check_paths(cases, sizeof(cases) / sizeof(cases[0]));
 }
@@ -113,7 +113,7 @@ static int check_missing_paths(void) {
     {"a.none.x", '.', NULL},
     {"a.list.k", '.', NULL},
     {"a.list.0", '.', NULL},
-    {"a.b.c", '/', NULL}
+    {"a.b.c", '/', NULL},
   };
   int failure_count = check_paths(cases, sizeof(cases) / sizeof(cases[0]));
   const struct json *found = json_find_node(NULL, "name", '.');

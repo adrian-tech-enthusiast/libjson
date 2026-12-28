@@ -64,7 +64,7 @@ struct json* json_number(double number) {
 struct json* json_bool(int value) {
   struct json *node = create_node(JSON_BOOLEAN);
   if (node != NULL) {
-    node->is_true = value != 0;
+    node->is_true = (value != 0);
   }
   return node;
 }

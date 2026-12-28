@@ -75,7 +75,7 @@ enum json_type {
   /**
    * The word null. That is a node, and not the pointer NULL.
    */
-  JSON_NULL
+  JSON_NULL,
 };
 
 /**
@@ -84,7 +84,7 @@ enum json_type {
 struct json;
 
 /**
- * The size of the reason in struct json_error, with its closing NUL.
+ * The size of the reason in struct json_error, with its closing zero byte.
  */
 #define JSON_REASON_SIZE 160
 
@@ -220,7 +220,7 @@ struct json* json_open_with_error(const char *path, struct json_error *error);
  * @param const struct json_error *error
  *   What json_decode_with_error() or json_open_with_error() wrote.
  * @param char *text
- *   Receives the text with its closing NUL.
+ *   Receives the text with its closing zero byte.
  * @param size_t size
  *   The number of bytes at text. JSON_ERROR_TEXT_SIZE is always enough.
  *

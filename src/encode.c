@@ -22,6 +22,7 @@ char* json_encode(const struct json *node) {
 
   struct st_buffer *buffer = st_buffer_create(FIRST_TEXT_SIZE);
   int status = json_internal_encode_value(buffer, node, 0);
+
   // Without memory it gives NULL, also when there was none for the buffer itself.
   char *text = (status == 0) ? st_buffer_take_text(buffer) : NULL;
   st_buffer_destroy(buffer);

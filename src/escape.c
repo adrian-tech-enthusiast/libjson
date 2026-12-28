@@ -24,7 +24,7 @@ static const char escaped_characters[] = "\"\\\b\f\n\r\t/";
  *   The list with the translations, in the same order.
  *
  * @return char
- *   The translation, or the NUL character when the list doesn't have the character.
+ *   The translation, or the zero byte when the list doesn't have the character.
  */
 static char translate_escape(char character, const char *from, const char *to) {
   for (size_t i = 0; from[i] != '\0'; i++) {

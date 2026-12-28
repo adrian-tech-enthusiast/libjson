@@ -13,7 +13,7 @@
  *   What follows the backslash, such as 'n'.
  *
  * @return char
- *   The character, such as a line feed. The NUL character when JSON has no such escape.
+ *   The character, such as a line feed. The zero byte when JSON has no such escape.
  */
 char json_internal_find_escaped_character(char letter);
 
@@ -24,7 +24,7 @@ char json_internal_find_escaped_character(char letter);
  *   The character, such as a line feed.
  *
  * @return char
- *   What follows the backslash, such as 'n'. The NUL character when there is no short escape.
+ *   What follows the backslash, such as 'n'. The zero byte when there is no short escape.
  */
 char json_internal_find_escape_letter(char character);
 

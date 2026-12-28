@@ -430,11 +430,13 @@ static int check_little_room(void) {
  */
 static int check_no_room(void) {
   const struct json_error error = {.line = 12, .column = 3, .reason = "why"};
-  // No NUL ends the block, so Valgrind and the sanitizers see whoever reads it as a text.
+
+  // No zero byte ends the block, so Valgrind and the sanitizers see whoever reads it as a text.
   char *text = allocator_allocate(1, 1);
   if (text == NULL) {
     return unit_test_report("allocator_allocate()", 0, "the place for the text");
   }
+
   // Half a letter: whoever cuts a text here takes it away.
   text[0] = '\xc3';
   int status = json_error_text(&error, text, 0);
@@ -452,6 +454,7 @@ static int check_no_room(void) {
  */
 static int check_wrong_calls(void) {
   const struct json_error error = {.line = 12, .column = 3, .reason = "why"};
+
   // It ends with half a letter, which would be taken away if the library wrote here.
   char text[] = "as before\xc3";
   int status = json_error_text(NULL, text, sizeof(text));
