@@ -8,8 +8,10 @@
  */
 #define _POSIX_C_SOURCE 200809L
 
+#include <errno.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 #include <unistd.h>
 #include <filehelper.h>
 #include <test.h>
@@ -21,6 +23,55 @@
  */
 #define DOCUMENT_FILE "json_open_unit_tests.json"
 #define MISSING_FILE "json_open_unit_tests_missing.json"
+
+/**
+ * A letter of two bytes, an e with an accent.
+ */
+#define LONG_LETTER "\xc3\xa9"
+
+/**
+ * What stands behind the next reasons, so that they become longer than any of the system;
+ * NULL to leave them as they are.
+ */
+static const char *reason_ending = NULL;
+
+/**
+ * Write the reason of a failure as libfile does it, under the name that the linker gives its
+ * function.
+ *
+ * @param const char *path
+ *   The path, which stands behind the reason; NULL for the reason alone.
+ * @param char *text
+ *   Receives the text.
+ * @param size_t size
+ *   The number of bytes at text.
+ *
+ * @return int
+ *   0 when the whole text is written; otherwise 1.
+ */
+int __real_file_error_text(const char *path, char *text, size_t size);
+
+/**
+ * Take the place of file_error_text(): it does the same, and puts reason_ending behind the
+ * reason when there is one.
+ *
+ * @param const char *path
+ *   The path, or NULL.
+ * @param char *text
+ *   Receives the text.
+ * @param size_t size
+ *   The number of bytes at text.
+ *
+ * @return int
+ *   0 when the whole text is written; otherwise 1.
+ */
+int __wrap_file_error_text(const char *path, char *text, size_t size);
+
+/** {@inheritdoc} */
+int __wrap_file_error_text(const char *path, char *text, size_t size) {
+  const char *ending = (reason_ending != NULL) ? reason_ending : path;
+  return __real_file_error_text(ending, text, size);
+}
 
 /**
  * Check the tree of a file.
@@ -70,12 +121,66 @@ static int check_pipe(void) {
   return failure_count;
 }
 
+/**
+ * Write a text and as many letters of two bytes behind it as have room as a whole.
+ *
+ * @param char *text
+ *   Receives them, with a closing zero byte.
+ * @param size_t size
+ *   The number of bytes at text.
+ * @param const char *start
+ *   The text, for which there is room.
+ */
+static void fill_with_letters(char *text, size_t size, const char *start) {
+  int start_length = snprintf(text, size, "%s", start);
+  size_t length = (size_t)start_length;
+  while (length + sizeof(LONG_LETTER) <= size) {
+    memcpy(&text[length], LONG_LETTER, sizeof(LONG_LETTER));
+    length += sizeof(LONG_LETTER) - 1;
+  }
+}
+
+/**
+ * Check that a reason of the system which is too long for struct json_error loses its end, and
+ * that no half of a letter stays there.
+ *
+ * @param const char *name
+ *   What is special about it, for the report.
+ * @param const char *first_letters
+ *   What stands before the letters of two bytes.
+ *
+ * @return int
+ *   The number of failures.
+ */
+static int check_long_reason(const char *name, const char *first_letters) {
+  char ending[2 * JSON_REASON_SIZE];
+  fill_with_letters(ending, sizeof(ending), first_letters);
+  struct json_error error = {.line = 7, .column = 7, .reason = ""};
+  reason_ending = ending;
+  struct json *tree = json_open_with_error(MISSING_FILE, &error);
+  reason_ending = NULL;
+  int failure_count = unit_test_report(name, tree == NULL && error.line == 0, "the file is refused, and the reason has no place");
+  json_destroy(tree);
+
+  char start[JSON_REASON_SIZE];
+  const char *system_reason = strerror(ENOENT);
+  (void)snprintf(start, sizeof(start), "%s: %s", system_reason, first_letters);
+  char expected[JSON_REASON_SIZE];
+  fill_with_letters(expected, sizeof(expected), start);
+  return failure_count + unit_test_text(name, error.reason, expected);
+}
+
 /** {@inheritdoc} */
 int run_json_open_unit_tests(void) {
   int failure_count = check_file("a file with an object", "{\"name\": \"John\", \"age\": 30}\n", "{\"name\":\"John\",\"age\":30}");
   failure_count += check_file("a file with a mistake", "{\"a\":1,\"b\"}", NULL);
   failure_count += check_file("an empty file", "", NULL);
   failure_count += check_pipe();
+
+  // One more letter of one byte moves all others, so the room ends inside of a letter in one
+  // of the two.
+  failure_count += check_long_reason("a long reason", "a");
+  failure_count += check_long_reason("a long reason with one more byte", "ab");
   const struct json *tree = json_open(MISSING_FILE);
   failure_count += unit_test_report("json_open()", tree == NULL, "a file that isn't there gives NULL");
   tree = json_open(NULL);
