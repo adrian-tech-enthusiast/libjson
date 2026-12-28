@@ -47,6 +47,9 @@ static struct path_name read_name(const char *path, char delimiter) {
 /**
  * Tell whether a key is this name.
  *
+ * st_is_same_text() answers the same, but json_find_node() takes 31 ns with it for the third
+ * name in the third one, and 25 ns with this function.
+ *
  * @param const char *key
  *   The key.
  * @param const struct path_name *name

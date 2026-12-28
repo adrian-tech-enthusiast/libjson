@@ -4,15 +4,13 @@
  */
 
 /**
- * Ask the system's headers for POSIX, for setrlimit(), sigaction(), symlink() and chmod().
+ * Ask the system's headers for POSIX, for symlink() and chmod().
  */
 #define _POSIX_C_SOURCE 200809L
 
 #include <errno.h>
-#include <signal.h>
 #include <stdio.h>
 #include <stdlib.h>
-#include <sys/resource.h>
 #include <sys/stat.h>
 #include <unistd.h>
 #include <allocator.h>
@@ -148,21 +146,13 @@ static int check_refusals(void) {
  *   What json_save() gave, with its reason in errno; -1 when the limit can't be set.
  */
 static int save_on_full_disk(const struct json *tree) {
-  struct rlimit earlier_limit;
-  // Without this, the first byte too many ends the program.
-  struct sigaction ignored = {.sa_handler = SIG_IGN};
-  if (sigaction(SIGXFSZ, &ignored, NULL) != 0 || getrlimit(RLIMIT_FSIZE, &earlier_limit) != 0) {
-    return -1;
-  }
-  struct rlimit limit = {.rlim_cur = 4, .rlim_max = earlier_limit.rlim_max};
-  if (setrlimit(RLIMIT_FSIZE, &limit) != 0) {
+  if (unit_test_limit_file_size(4) != 0) {
     return -1;
   }
 
   int status = json_save(tree, SAVED_FILE);
-  int reason = errno;
-  int lift_status = setrlimit(RLIMIT_FSIZE, &earlier_limit);
-  errno = reason;
+  // This keeps the reason in errno.
+  int lift_status = unit_test_lift_file_limit();
   return (lift_status == 0) ? status : -1;
 }
 
@@ -184,12 +174,8 @@ static int check_full_disk(void) {
   failure_count += unit_test_text("the earlier file after that", saved, "[1]");
   allocator_free(saved);
   (void)remove(SAVED_FILE); // A file that stays is noticed at the end of the program.
-  FILE *unfinished = fopen(SAVED_FILE ".unfinished", "rb");
-  failure_count += unit_test_report("json_save()", unfinished == NULL, "it leaves no unfinished file");
-  if (unfinished != NULL) {
-    (void)fclose(unfinished); // It was only read.
-  }
-  return failure_count;
+  int is_gone = unit_test_file_exists(SAVED_FILE ".unfinished") == 0;
+  return failure_count + unit_test_report("json_save()", is_gone, "it leaves no unfinished file");
 }
 
 /**

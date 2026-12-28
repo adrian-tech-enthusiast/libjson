@@ -10,19 +10,6 @@
 #include "decode_number.h"
 
 /**
- * Tell whether a character is a decimal digit.
- *
- * @param char character
- *   The character.
- *
- * @return int
- *   1 when it is; otherwise 0.
- */
-static int is_digit(char character) {
-  return character >= '0' && character <= '9';
-}
-
-/**
  * Move past the digits at the start of a text.
  *
  * @param const char *text
@@ -33,7 +20,7 @@ static int is_digit(char character) {
  */
 static const char* skip_digits(const char *text) {
   const char *rest = text;
-  while (is_digit(*rest)) {
+  while (st_is_digit(*rest)) {
     rest++;
   }
   return rest;
@@ -131,7 +118,7 @@ static const char* skip_number(const char *text) {
 
 /** {@inheritdoc} */
 int json_internal_is_number_start(char character) {
-  return character == '-' || is_digit(character);
+  return character == '-' || st_is_digit(character);
 }
 
 /** {@inheritdoc} */
