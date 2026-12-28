@@ -37,7 +37,7 @@ RFC 8259 leaves some things open, or allows a limit (section 9). This is what th
 - **Numbers:** each one becomes a `double`. One that is too large for it, such as `1e400`, is
   refused, and one that is too small becomes 0 or the nearest number that a `double` has. Whole
   numbers up to 2^53 (9007199254740992) on both sides of 0 are exact. A longer one can become its
-  neighbour, so an id of that length belongs in a string (section 6).
+  neighbor, so an id of that length belongs in a string (section 6).
 - **Strings:** `\u0000` is refused, because a C text can't hold it. So is half of a surrogate pair.
   The library doesn't check that the other bytes of a string are UTF-8.
 - **A name that stands twice in one object:** both members stay in the tree and are written again.
@@ -51,7 +51,7 @@ You need a C compiler, such as `gcc` or `clang`. These libraries come first:
 | Library | Version | What it does here |
 |---|---|---|
 | [liballocator](https://github.com/adrian-tech-enthusiast/liballocator#installation) | [3.2.0](https://github.com/adrian-tech-enthusiast/liballocator/releases/tag/v3.2.0) or later | gives the memory, and lets your program replace where it comes from |
-| [libstr](https://github.com/adrian-tech-enthusiast/libstr#installation) | [5.4.0](https://github.com/adrian-tech-enthusiast/libstr/releases/tag/v5.4.0) or later | reads and builds texts |
+| [libstr](https://github.com/adrian-tech-enthusiast/libstr#installation) | [5.5.0](https://github.com/adrian-tech-enthusiast/libstr/releases/tag/v5.5.0) or later | reads and builds texts |
 | [libfile](https://github.com/adrian-tech-enthusiast/libfile#installation) | [3.4.0](https://github.com/adrian-tech-enthusiast/libfile/releases/tag/v3.4.0) or later | reads and writes files |
 
 The build also needs this one, which is only a header. `.github/build.sh` fetches it. A program
@@ -59,7 +59,7 @@ that uses libjson doesn't need it:
 
 | Library | Version | What it does here |
 |---|---|---|
-| [libnum](https://github.com/adrian-tech-enthusiast/libnum#installation) | [1.1.0](https://github.com/adrian-tech-enthusiast/libnum/releases/tag/v1.1.0) or later | tells whether a number fits an int |
+| [libnum](https://github.com/adrian-tech-enthusiast/libnum#installation) | [1.2.0](https://github.com/adrian-tech-enthusiast/libnum/releases/tag/v1.2.0) or later | tells whether a number fits an int |
 
 ## Installation
 
@@ -285,7 +285,7 @@ Each file of `src/` is one part, and each one calls only those above it:
 
 | File | What it does |
 |---|---|
-| `read_node.c` | gives the type, the key, the neighbours and the value of one node |
+| `read_node.c` | gives the type, the key, the neighbors and the value of one node |
 | `node.c` | creates nodes, puts them into each other, and frees them |
 | `find.c` | finds a node in a tree, by its path or by its place |
 | `error.c` | writes down why a text or a file is refused, and finds the line and the column |
