@@ -145,7 +145,7 @@ struct json_error {
  * nearest double, or 0.
  *
  * A number is kept as a double. Whole numbers up to 2^53 (9007199254740992) on both sides
- * of 0 are exact, and a longer one can become its neighbour. So an id of that length belongs
+ * of 0 are exact, and a longer one can become its neighbor. So an id of that length belongs
  * in a string (RFC 8259, section 6).
  *
  * A name that stands twice in one object is no mistake in the grammar. Names should be
@@ -292,7 +292,7 @@ struct json* json_string(const char *text);
  * Create a number.
  *
  * A whole number above 2^53 (9007199254740992), on either side of 0, can become its
- * neighbour when C converts it to a double. So an id of that length belongs in a string.
+ * neighbor when C converts it to a double. So an id of that length belongs in a string.
  *
  * @param double number
  *   The number.

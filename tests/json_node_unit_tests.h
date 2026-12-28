@@ -7,7 +7,7 @@
 #define JSON_NODE_UNIT_TESTS_H
 
 /**
- * Test the type, the key, the neighbours, the number of children and the value of a node.
+ * Test the type, the key, the neighbors, the number of children and the value of a node.
  *
  * @return int
  *   EXIT_SUCCESS when every test passed; otherwise EXIT_FAILURE.

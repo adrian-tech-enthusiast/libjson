@@ -207,8 +207,8 @@ static int read_damaged_copy(const char *bytes, size_t length, void *context) {
 static int check_long_whole_numbers(void) {
   int failure_count = check_document("2^53", "9007199254740992", "9007199254740992");
   failure_count += check_document("-2^53", "-9007199254740992", "-9007199254740992");
-  failure_count += check_document("2^53 + 1, which becomes its neighbour", "9007199254740993", "9007199254740992");
-  return failure_count + check_document("-2^53 - 1, which becomes its neighbour", "-9007199254740993", "-9007199254740992");
+  failure_count += check_document("2^53 + 1, which becomes its neighbor", "9007199254740993", "9007199254740992");
+  return failure_count + check_document("-2^53 - 1, which becomes its neighbor", "-9007199254740993", "-9007199254740992");
 }
 
 /** {@inheritdoc} */
