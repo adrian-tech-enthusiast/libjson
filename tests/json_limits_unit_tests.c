@@ -174,6 +174,7 @@ static int check_bytes_between_parts(void) {
  */
 static char* write_nested_text(const char *opening, size_t level_count, const char *middle, const char *closing) {
   struct st_buffer *buffer = st_buffer_create(0);
+
   // The buffer remembers when it refuses a piece, and then it gives no text.
   for (size_t i = 0; i < level_count; i++) {
     (void)st_buffer_append(buffer, opening);
@@ -215,6 +216,7 @@ static int check_depth(const char *opening, size_t level_count, const char *midd
   text = write_nested_text(opening, level_count + 1, middle, closing);
   (void)snprintf(name, sizeof(name), "%zu times '%s' around '%s' is refused", level_count + 1, opening, middle);
   failure_count += unit_test_report(name, text != NULL, "there is such a text");
+
   // json_encode() refuses such a tree too, so only the tree says what json_decode() does.
   tree = json_decode(text);
   failure_count += unit_test_report(name, tree == NULL, "json_decode() gives no tree");
@@ -233,10 +235,12 @@ static int check_depth_of_texts(void) {
   size_t limit = JSON_MAX_DEPTH;
   int failure_count = check_depth("[", limit, "1", "]");
   failure_count += check_depth("{\"a\":", limit, "1", "}");
+
   // An empty array or object is a level too.
   failure_count += check_depth("[", limit - 1, "[]", "]");
   failure_count += check_depth("{\"a\":", limit - 1, "{}", "}");
   failure_count += check_depth("[{\"a\":", limit / 2, "1", "}]");
+
   // What was closed before doesn't count: at the last level, "[[[1]]]" needs three more.
   failure_count += check_depth("[[[[1]]],", limit - 3, "1", "]");
   char *text = write_nested_text("[", VERY_DEEP_TEXT_LEVELS, "", "");

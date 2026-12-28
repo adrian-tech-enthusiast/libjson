@@ -16,6 +16,7 @@ void json_internal_set_error(struct json_error *error, const char *reason, size_
 
   error->line = line;
   error->column = column;
+
   // It fits: a reason is a short text of the library, or one that libfile wrote into a room
   // of the same size.
   (void)st_copy_start(reason, SIZE_MAX, error->reason, sizeof(error->reason));

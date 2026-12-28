@@ -94,6 +94,7 @@ struct json* json_find_node(const struct json *node, const char *path, char deli
 
   struct path_name name = read_name(path, delimiter);
   struct json *found = find_member(node, &name);
+
   // Another name follows when this one ends at a delimiter, and not at the end of the path.
   while (found != NULL && name.start[name.length] != '\0') {
     name = read_name(name.start + name.length + 1, delimiter);

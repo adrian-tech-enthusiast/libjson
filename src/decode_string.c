@@ -238,7 +238,8 @@ static int read_unicode_escape(struct string_reader *reader) {
   if (read_coded_character(reader, &character) != 0) {
     return 1;
   }
-  // The NUL character would end the C text too early. RFC 8259 lets a parser limit the
+
+  // A zero byte would end the C text too early. RFC 8259 lets a parser limit the
   // characters of a string (section 9).
   if (character == 0) {
     return refuse_escape(reader, "a C text can't hold \\u0000");
@@ -307,6 +308,7 @@ static void copy_plain_characters(struct string_reader *reader) {
  */
 static int read_characters(struct string_reader *reader) {
   copy_plain_characters(reader);
+
   // Before the end, the reader stops on escapes only.
   while (reader->text < reader->end) {
     reader->escape = reader->text;
@@ -353,7 +355,7 @@ static char* read_real_text(struct string_reader *reader) {
  *   The character.
  *
  * @return int
- *   1 below the space, so also for the closing NUL of a text; otherwise 0.
+ *   1 below the space, so also for the closing zero byte of a text; otherwise 0.
  */
 static int is_control_character(char character) {
   return (unsigned char)character < ' ';
@@ -367,7 +369,7 @@ static int is_control_character(char character) {
  *
  * @return const char*
  *   The closing quote. Without one, the first character that can't stand in a string: a
- *   control character that isn't escaped, or the closing NUL of the text.
+ *   control character that isn't escaped, or the closing zero byte of the text.
  */
 static const char* find_string_end(const char *text) {
   const char *place = text;
@@ -386,6 +388,7 @@ static const char* find_string_end(const char *text) {
 char* json_internal_decode_string(struct json_decoder *decoder) {
   const char *start = decoder->position + 1;
   const char *end = find_string_end(start);
+
   // A string that never closes is shown by its beginning, so the position stays.
   if (*end == '\0') {
     decoder->reason = "this string never closes";
@@ -407,4 +410,3 @@ char* json_internal_decode_string(struct json_decoder *decoder) {
   decoder->position = end + 1;
   return text;
 }
-

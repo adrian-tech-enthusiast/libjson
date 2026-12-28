@@ -38,6 +38,7 @@ static int check_order(void) {
   failure_count += json_array_add(array, text);
   struct json *object = json_object();
   failure_count += json_array_add(array, object);
+
   // The array has the object already, and the object still takes a member.
   struct json *truth = json_bool(1);
   failure_count += json_object_add(object, "a", truth);
@@ -194,6 +195,7 @@ static int check_tree_inside_itself(void) {
   struct json *first = json_find_node_by_index(tree, 0);
   struct json *list = json_get_array(first, "a");
   struct json *inner_object = json_find_node_by_index(list, 1);
+
   // Without these places, the first call would free the tree.
   if (list == NULL || inner_object == NULL) {
     json_destroy(tree);
@@ -279,6 +281,7 @@ static int check_deep_tree_from_outside(void) {
     failure_count += json_array_add(inner, array);
     inner = array;
   }
+
   // From here to the root are 100,000 steps, which this one call may take.
   int status = json_array_add(inner, tree);
   failure_count += unit_test_report("json_array_add()", status == 1, "the inner one of 100,000 arrays refuses the outer one");

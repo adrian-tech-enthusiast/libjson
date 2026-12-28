@@ -46,7 +46,7 @@ int is_same_after_reading(const struct json *tree) {
   json_destroy(second_tree);
   int is_same = 0;
   if (text != NULL && second_text != NULL) {
-    is_same = strcmp(text, second_text) == 0;
+    is_same = (strcmp(text, second_text) == 0);
   }
   allocator_free(text);
   allocator_free(second_text);
@@ -71,6 +71,7 @@ struct json* build_nested_tree(enum json_type type, size_t level_count) {
 /** {@inheritdoc} */
 char* join_texts(const char *first, const char *second, const char *third) {
   struct st_buffer *buffer = st_buffer_create(0);
+
   // The buffer remembers when it refuses one, and then it gives no text.
   (void)st_buffer_append(buffer, first);
   (void)st_buffer_append(buffer, second);

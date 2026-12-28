@@ -24,7 +24,7 @@ static int check_documents(void) {
     "[{},1]", "[{},{}]", "[[],[]]", "[{},\"x\",3]", "[1,{\"x\":\"a\"},{}]",
     "{\"a\":{}}", "{\"a\":[]}", "{\"a\":[{},1]}", "{\"a\":null,\"b\":[true,false]}", "{\"\":{\"\":\"\"}}",
     "{\"employee\":{\"name\":\"John\",\"age\":30,\"city\":\"New York\"}}",
-    "[[1,2,3,4],[5,6,7,8]]"
+    "[[1,2,3,4],[5,6,7,8]]",
   };
   int failure_count = 0;
   for (size_t i = 0; i < sizeof(documents) / sizeof(documents[0]); i++) {

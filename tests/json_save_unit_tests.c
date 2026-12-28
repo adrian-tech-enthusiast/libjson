@@ -151,6 +151,7 @@ static int save_on_full_disk(const struct json *tree) {
   }
 
   int status = json_save(tree, SAVED_FILE);
+
   // This keeps the reason in errno.
   int lift_status = unit_test_lift_file_limit();
   return (lift_status == 0) ? status : -1;
@@ -174,7 +175,7 @@ static int check_full_disk(void) {
   failure_count += unit_test_text("the earlier file after that", saved, "[1]");
   allocator_free(saved);
   (void)remove(SAVED_FILE); // A file that stays is noticed at the end of the program.
-  int is_gone = unit_test_file_exists(SAVED_FILE ".unfinished") == 0;
+  int is_gone = (unit_test_file_exists(SAVED_FILE ".unfinished") == 0);
   return failure_count + unit_test_report("json_save()", is_gone, "it leaves no unfinished file");
 }
 
@@ -189,7 +190,7 @@ static int check_symbolic_link(void) {
   struct json *tree = json_decode("[1]");
   int failure_count = json_save(tree, LINKED_FILE);
   json_destroy(tree);
-  failure_count += symlink(LINKED_NAME, LINK_FILE) != 0;
+  failure_count += (symlink(LINKED_NAME, LINK_FILE) != 0);
   tree = json_decode("[2]");
   failure_count += json_save(tree, LINK_FILE);
   json_destroy(tree);
@@ -215,11 +216,11 @@ static int check_symbolic_link(void) {
 static int check_permissions(void) {
   struct json *tree = json_decode("[1]");
   int failure_count = json_save(tree, SAVED_FILE);
-  failure_count += chmod(SAVED_FILE, S_IRUSR | S_IWUSR) != 0;
+  failure_count += (chmod(SAVED_FILE, S_IRUSR | S_IWUSR) != 0);
   failure_count += json_save(tree, SAVED_FILE);
   json_destroy(tree);
   struct stat state = {.st_mode = 0};
-  failure_count += stat(SAVED_FILE, &state) != 0;
+  failure_count += (stat(SAVED_FILE, &state) != 0);
   (void)remove(SAVED_FILE); // A file that stays is noticed at the end of the program.
   mode_t permissions = state.st_mode & (S_IRWXU | S_IRWXG | S_IRWXO);
   return unit_test_report("json_save()", failure_count == 0 && permissions == (S_IRUSR | S_IWUSR), "the new file has the permissions of the earlier one");

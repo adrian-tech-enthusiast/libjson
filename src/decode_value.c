@@ -277,6 +277,7 @@ static int decode_child(struct json_decoder *decoder, struct json *container, si
  */
 static int decode_children(struct json_decoder *decoder, struct json *container, size_t level) {
   const struct container_form *form = (container->type == JSON_ARRAY) ? &array_form : &object_form;
+
   // Only a container without children closes here. Behind a comma, a child is expected.
   if (take_sign(decoder, form->closing_bracket) == 0) {
     return 0;
@@ -288,7 +289,7 @@ static int decode_children(struct json_decoder *decoder, struct json *container,
     if (decode_child(decoder, container, level) != 0) {
       return 1;
     }
-    has_comma = take_sign(decoder, ',') == 0;
+    has_comma = (take_sign(decoder, ',') == 0);
   }
 
   if (take_sign(decoder, form->closing_bracket) != 0) {

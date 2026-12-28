@@ -58,6 +58,7 @@ static int check_moved_children(void) {
   int failure_count = 0;
   size_t moved_count = 0;
   struct json *child = json_first_child(array);
+
   // Without the count, a json_detach() that leaves the child there would never end the loop.
   while (child != NULL && moved_count < 3) {
     struct json *detached = json_detach(child);
@@ -94,6 +95,7 @@ static int check_detached_children(void) {
     char array_name[NAME_SIZE];
     (void)snprintf(array_name, sizeof(array_name), "the array without %s", cases[i].child_text);
     failure_count += check_tree_text(array_name, array, cases[i].array_text);
+
     // The child outlives the array.
     json_destroy(array);
     failure_count += check_tree_text(name, detached, cases[i].child_text);
@@ -163,6 +165,7 @@ static int check_destroyed_children(void) {
   struct json *member = json_find_node(tree, "d", '.');
   json_destroy(member);
   failure_count += check_tree_text("without the last member", tree, "{\"a\":[1,4],\"c\":\"text\"}");
+
   // It is searched again: a wrong search before could have freed it.
   list = json_get_array(tree, "a");
   json_destroy(list);

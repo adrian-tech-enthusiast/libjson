@@ -62,7 +62,7 @@ enum reading {
   /**
    * How many answers there are.
    */
-  READING_COUNT
+  READING_COUNT,
 };
 
 /**
@@ -71,7 +71,7 @@ enum reading {
  * @param struct prng *prng
  *   The generator.
  * @param char *text
- *   Receives them, with a NUL behind them.
+ *   Receives them, with a zero byte behind them.
  * @param size_t most_characters
  *   Their greatest number.
  */

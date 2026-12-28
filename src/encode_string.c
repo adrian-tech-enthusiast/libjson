@@ -20,7 +20,7 @@ _Static_assert(CHAR_BIT == 8, "libjson needs bytes of 8 bits: it writes its text
 
 /**
  * The room that a part keeps free: the longest escape, \u00XX, the closing quote
- * and the closing NUL.
+ * and the closing zero byte.
  */
 #define PART_RESERVE 8
 
@@ -113,7 +113,7 @@ static size_t write_character(char *output, char character) {
  * @param struct st_buffer *buffer
  *   The buffer.
  * @param struct string_part *part
- *   The part, with room for its closing NUL.
+ *   The part, with room for its closing zero byte.
  */
 static void append_part(struct st_buffer *buffer, struct string_part *part) {
   part->text[part->length] = '\0';
