@@ -14,32 +14,6 @@
 #include "node.h"
 
 /**
- * What an array and an object do differently, while their children are decoded.
- */
-struct container_form {
-
-  /**
-   * The bracket behind the last child.
-   *
-   * @var char closing_bracket.
-   */
-  char closing_bracket;
-
-  /**
-   * The reason when neither a comma nor the closing bracket follows a child.
-   *
-   * @var const char *missing_comma.
-   */
-  const char *missing_comma;
-};
-
-/**
- * An array (RFC 8259, section 5) and an object (section 4).
- */
-static const struct container_form array_form = {.closing_bracket = ']', .missing_comma = "a comma or ] is expected here"};
-static const struct container_form object_form = {.closing_bracket = '}', .missing_comma = "a comma or } is expected here"};
-
-/**
  * Decode the value at the position of the decoder, and move behind it.
  *
  * @param struct json_decoder *decoder
@@ -280,7 +254,8 @@ static int decode_child(struct json_decoder *decoder, struct json *container, si
 }
 
 /**
- * Decode all children of an array or an object, and its closing bracket.
+ * Decode all children of an array (RFC 8259, section 5) or an object (section 4), and its
+ * closing bracket.
  *
  * @param struct json_decoder *decoder
  *   The decoder, behind the opening bracket.
@@ -293,10 +268,11 @@ static int decode_child(struct json_decoder *decoder, struct json *container, si
  *   0 on success; otherwise 1.
  */
 static int decode_children(struct json_decoder *decoder, struct json *container, size_t level) {
-  const struct container_form *form = (container->type == JSON_ARRAY) ? &array_form : &object_form;
+  int is_array = (container->type == JSON_ARRAY);
+  char closing_bracket = (is_array != 0) ? ']' : '}';
 
   // Only a container without children closes here. Behind a comma, a child is expected.
-  if (take_sign(decoder, form->closing_bracket) == 0) {
+  if (take_sign(decoder, closing_bracket) == 0) {
     return 0;
   }
 
@@ -309,8 +285,9 @@ static int decode_children(struct json_decoder *decoder, struct json *container,
     has_comma = (take_sign(decoder, ',') == 0);
   }
 
-  if (take_sign(decoder, form->closing_bracket) != 0) {
-    json_internal_refuse(decoder, decoder->position, form->missing_comma);
+  if (take_sign(decoder, closing_bracket) != 0) {
+    const char *reason = (is_array != 0) ? "a comma or ] is expected here" : "a comma or } is expected here";
+    json_internal_refuse(decoder, decoder->position, reason);
     return 1;
   }
   return 0;

@@ -54,9 +54,7 @@ struct string_part {
  *   1 for a quote, a backslash and a control character; otherwise 0.
  */
 static int needs_escape(char character) {
-  // The question about control characters stands in decode_string.c too. It is asked for each
-  // byte of a text, and a call into another file would cost time.
-  return (unsigned char)character < ' ' || character == '"' || character == '\\';
+  return json_internal_is_control_character(character) || character == '"' || character == '\\';
 }
 
 /**
@@ -70,7 +68,7 @@ static int needs_escape(char character) {
  * @return size_t
  *   The number of characters written.
  */
-static size_t write_coded_character(char *output, unsigned char value) {
+static size_t write_unicode_escape(char *output, unsigned char value) {
   static const char hexadecimal_digits[] = "0123456789abcdef";
   output[0] = '\\';
   output[1] = 'u';
@@ -100,7 +98,7 @@ static size_t write_character(char *output, char character) {
 
   char letter = json_internal_find_escape_letter(character);
   if (letter == '\0') {
-    return write_coded_character(output, (unsigned char)character);
+    return write_unicode_escape(output, (unsigned char)character);
   }
   output[0] = '\\';
   output[1] = letter;

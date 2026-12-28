@@ -293,7 +293,7 @@ Each file of `src/` is one part, and each one calls only those above it:
 | `node.c` | creates nodes, puts them into each other, and frees them |
 | `find.c` | finds a node in a tree, by its path or by its place |
 | `error.c` | writes down why a text or a file is refused, and finds the line and the column |
-| `escape.c` | has the list of the short escapes, such as `\n` |
+| `escape.c` | has the list of the short escapes, such as `\n`; `escape.h` tells which characters are control characters |
 | `decoder.c` | refuses a text, and tells its end from a zero byte inside of it |
 | `decode_string.c` | reads a string, and makes its real characters of the escapes |
 | `decode_number.c` | reads a number |
