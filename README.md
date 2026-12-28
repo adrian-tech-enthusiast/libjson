@@ -89,6 +89,12 @@ the folder in `PREFIX`.
 
 ## Usage
 
+**Who frees what:** a tree is yours, and one `json_destroy()` of its root frees all of it. A node
+that you add to an array or an object belongs to that tree from then on, and a call that refuses it
+frees it. Only a node that is part of a tree already is refused and stays where it is, until
+`json_detach()` gives it back to you. A key, a text or a node that you find in a tree belongs to the
+tree, so you never free it. The text of `json_encode()` is yours, and `allocator_free()` frees it.
+
 ### Example 1: read a file
 
 It reads an array of objects, and prints one line for each of them:

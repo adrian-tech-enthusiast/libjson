@@ -34,6 +34,10 @@
  * How deep arrays and objects may lie inside each other in a JSON text. Each [
  * and each { on the way to a value is one level, also an empty one: [[]] has two.
  * RFC 8259 allows such a limit (section 9).
+ *
+ * json_decode() and json_encode() need some of the stack for each level. All 512 together take
+ * about 40 KiB, and about 160 KiB when the library is built without optimization. The usual
+ * stack has far more, and a thread with a small one needs at least that much.
  */
 #define JSON_MAX_DEPTH 512
 
@@ -264,6 +268,10 @@ char* json_encode(const struct json *node);
  * one. That takes a few milliseconds for each file. Who writes thousands of small files gives
  * the text of json_encode() to file_replace_contents() of libfile, with FILE_NOT_SYNCED.
  *
+ * After a failure, file_error_text() of libfile gives the reason as a text for a message. The
+ * unfinished file is deleted but in one case: when all is written and only the name can't be
+ * given, it stays, so that nothing is lost. file_delete_draft() of libfile deletes it then.
+ *
  * @param const struct json *node
  *   The root of the tree, or any node in it, as json_encode() takes it.
  * @param const char *path
@@ -272,8 +280,8 @@ char* json_encode(const struct json *node);
  * @return int
  *   0 when the whole text is in the file. 1 with the reason in errno, and an earlier file is
  *   as it was: the reason of json_encode(); EINVAL when the path is NULL, or leads to a pipe
- *   or a device; or what the system said, such as ENOENT for a folder that isn't there, and
- *   ENOSPC for a full disk.
+ *   or a device; EWOULDBLOCK while another program or thread is saving to this path; or what
+ *   the system said, such as ENOENT for a folder that isn't there, and ENOSPC for a full disk.
  */
 int json_save(const struct json *node, const char *path);
 
@@ -341,16 +349,15 @@ struct json* json_object(void);
 /**
  * Add an element to the end of an array.
  *
- * A child that is part of a tree already stays where it is, and json_detach() takes it out
- * first. Every other one is never the caller's to free after the call: when it is refused, it
- * is freed. So a new node can stand in the call, and one look at the sum of all statuses is
- * enough:
+ * The call takes the child over, also when it refuses it: then the child is freed. So a new
+ * node can stand in the call, and one look at the sum of all statuses is enough:
  *
  *   int failure_count = json_array_add(list, json_number(1));
  *   failure_count += json_array_add(list, json_string("two"));
  *
- * An array that is added to itself, or a tree to an array inside of it, is part of a tree
- * too: it still belongs to whoever holds its root.
+ * In one case the child is refused and not freed: when it is part of a tree already. It still
+ * belongs to this tree, and json_detach() takes it out first. An array that is added to itself,
+ * or a tree to an array inside of it, is this case too.
  *
  * Nobody looks at the depth here: json_encode() does.
  *
@@ -360,16 +367,19 @@ struct json* json_object(void);
  *   The element: any node that isn't inside another one.
  *
  * @return int
- *   0 on success. 1 when a pointer is NULL, the first node isn't an array, or the child is
- *   part of a tree already. The array is as it was then.
+ *   0 on success. 1 when the child is refused, and the array is as it was then:
+ *
+ *   - It is freed when the array is NULL or another node.
+ *   - It is NOT freed when it is part of a tree already.
+ *   - There is nothing to free when it is NULL.
  */
 int json_array_add(struct json *array, struct json *child);
 
 /**
  * Add a member to the end of an object: a key with its value.
  *
- * A child that is part of a tree already stays where it is. Every other one is never the
- * caller's to free after the call, as json_array_add() says it:
+ * The call takes the child over, also when it refuses it, as json_array_add() says it. Only a
+ * child that is part of a tree already stays where it is:
  *
  *   int failure_count = json_object_add(person, "name", json_string("Ann"));
  *   failure_count += json_object_add(person, "age", json_number(30));
@@ -390,9 +400,12 @@ int json_array_add(struct json *array, struct json *child);
  *   The value: any node that isn't inside another one.
  *
  * @return int
- *   0 on success. 1 when a pointer is NULL, the first node isn't an object, the child is
- *   part of a tree already, or the memory for the key is missing. The object is as it was
- *   then.
+ *   0 on success. 1 when the child is refused, and the object is as it was then:
+ *
+ *   - It is freed when the object is NULL or another node, the key is NULL, or the memory
+ *     for the key is missing.
+ *   - It is NOT freed when it is part of a tree already.
+ *   - There is nothing to free when it is NULL.
  */
 int json_object_add(struct json *object, const char *key, struct json *child);
 
