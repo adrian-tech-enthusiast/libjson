@@ -38,6 +38,11 @@
 #define GREATEST_FIRST_LENGTH 120
 
 /**
+ * More requests than any job here makes, for the ones whose number isn't known.
+ */
+#define MOST_ROUNDS 100
+
+/**
  * The reason of a refusal for want of memory.
  */
 #define MEMORY_REASON "the memory is missing"
@@ -70,7 +75,8 @@ struct allocating_job {
   void *context;
 
   /**
-   * How often it asks for memory.
+   * How often it asks for memory. 0 when libstr or libfile ask for it too: how often they do can
+   * change with their next version. Then each request fails all the same.
    *
    * @var size_t call_count.
    */
@@ -363,7 +369,7 @@ static enum allocator_job_result open_file(void *context) {
  */
 static int check_job(const struct allocating_job *job) {
   struct allocator_counter *counter = allocator_counter_of_program();
-  const struct allocator_counter_job counted_job = {.run = job->run, .context = job->context, .request_count = job->call_count};
+  const struct allocator_counter_job counted_job = {.run = job->run, .context = job->context, .request_count = job->call_count, .most_rounds = MOST_ROUNDS};
   char text[ALLOCATOR_COUNTER_TEXT_SIZE];
   int is_right = allocator_counter_fail_both_ways(counter, &counted_job, text, sizeof(text));
   return unit_test_report(job->name, is_right, text);
@@ -406,11 +412,11 @@ static int check_texts_and_files(void) {
   struct json *tree = json_decode(mixed_text);
   int failure_count = unit_test_write_file(OPENED_FILE, mixed_text, sizeof(mixed_text) - 1);
   const struct allocating_job jobs[] = {
-    {"json_encode()", encode_tree, tree, 2},
-    {"json_save()", save_tree, tree, 5},
-    {"json_encode() and json_decode() of a long string", keep_long_string, NULL, 12},
-    {"json_decode_with_error()", decode_text, mixed_text, 15},
-    {"json_open_with_error()", open_file, NULL, 16},
+    {"json_encode()", encode_tree, tree, 0},
+    {"json_save()", save_tree, tree, 0},
+    {"json_encode() and json_decode() of a long string", keep_long_string, NULL, 0},
+    {"json_decode_with_error()", decode_text, mixed_text, 0},
+    {"json_open_with_error()", open_file, NULL, 0},
   };
   for (size_t i = 0; i < sizeof(jobs) / sizeof(jobs[0]); i++) {
     failure_count += check_job(&jobs[i]);
@@ -429,7 +435,7 @@ static int check_texts_and_files(void) {
  */
 static int check_comma_language(void) {
   char number_text[] = "1.5";
-  const struct allocating_job job = {"json_decode_with_error() of 1.5 in Spanish", decode_text, number_text, 3};
+  const struct allocating_job job = {"json_decode_with_error() of 1.5 in Spanish", decode_text, number_text, 0};
   int failure_count = unit_test_enter_language("es_ES.utf8", "0,5");
   failure_count += check_job(&job);
   unit_test_leave_language();
