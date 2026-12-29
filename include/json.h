@@ -264,9 +264,11 @@ char* json_encode(const struct json *node);
  * of the earlier one. A symbolic link at the path is replaced by the new file, and the file
  * that it leads to stays as it was.
  *
- * It waits until the text is on the disk, so a power cut leaves the earlier file or the new
- * one. That takes a few milliseconds for each file. Who writes thousands of small files gives
- * the text of json_encode() to file_replace_contents() of libfile, with FILE_NOT_SYNCED.
+ * It waits until the text is on the disk, and then the name, which stands in its folder. So a
+ * power cut leaves the earlier file or the new one, and after an answer of 0 the new one. The
+ * folder has to be one that the program may read. That takes a few milliseconds for each file.
+ * Who writes thousands of small files gives the text of json_encode() to
+ * file_replace_contents() of libfile, with FILE_NOT_SYNCED.
  *
  * After a failure, file_error_text() of libfile gives the reason as a text for a message. The
  * unfinished file is deleted but in one case: when all is written and only the name can't be
@@ -282,6 +284,8 @@ char* json_encode(const struct json *node);
  *   as it was: the reason of json_encode(); EINVAL when the path is NULL, or leads to a pipe
  *   or a device; EWOULDBLOCK while another program or thread is saving to this path; or what
  *   the system said, such as ENOENT for a folder that isn't there, and ENOSPC for a full disk.
+ *   There is one failure after which the new text is in its place: when the file has its name,
+ *   and the folder can't be synced.
  */
 int json_save(const struct json *node, const char *path);
 
