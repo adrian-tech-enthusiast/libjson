@@ -336,6 +336,38 @@ static size_t check_long_reasons(void) {
 }
 
 /**
+ * Check that json_read_array() refuses a list that was never a text, says what reads it, and takes
+ * the same list from its text.
+ *
+ * @return size_t
+ *   The number of failures.
+ */
+static size_t check_array_of_list(void) {
+  static const double numbers[COUNT] = {1.0, 2.0, 3.0};
+  struct json *object = json_object();
+  json_add_numbers(object, "rates", numbers, COUNT);
+  const struct json *array = object;
+  struct outcome outcome = prepare_outcome();
+  outcome.status = json_read_array(object, "rates", &array, &outcome.error);
+  size_t failure_count = check_outcome("json_read_array() of a list in one node", &outcome, JSON_WRONG_TYPE, "the member \"rates\" is a list of numbers, which json_read_numbers() reads");
+  failure_count += unit_test_report("json_read_array() of a list in one node", "it gives no array", array == NULL);
+  const struct json *other_object = object;
+  outcome.status = json_read_object(object, "rates", &other_object, &outcome.error);
+  failure_count += check_outcome("json_read_object() of a list in one node", &outcome, JSON_WRONG_TYPE, "the member \"rates\" isn't an object");
+
+  char *text = json_encode(object, NULL);
+  struct json *read_object = json_decode(text, NULL);
+  outcome.status = json_read_array(read_object, "rates", &array, &outcome.error);
+  failure_count += check_outcome("json_read_array() of the same list from its text", &outcome, JSON_OK, "");
+  size_t element_count = json_count(array);
+  failure_count += unit_test_size("json_read_array() of the same list from its text: the elements", element_count, COUNT);
+  allocator_free(text);
+  json_destroy(&object);
+  json_destroy(&read_object);
+  return failure_count;
+}
+
+/**
  * Write numbers of very different sizes, and read them back from the text.
  *
  * @return size_t
@@ -364,6 +396,7 @@ size_t run_json_read_list_unit_tests(void) {
   failure_count += check_empty_lists();
   failure_count += check_wrong_calls();
   failure_count += check_long_reasons();
+  failure_count += check_array_of_list();
   failure_count += check_written_list();
   return failure_count;
 }

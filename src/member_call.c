@@ -106,6 +106,10 @@ const struct json* json_internal_find_member(const struct member_call *call, enu
   if (member == NULL) {
     return NULL;
   }
+  if (type == JSON_ARRAY && member->type == JSON_NUMBERS) {
+    *status_out = json_internal_refuse_member(call, JSON_WRONG_TYPE, "is a list of numbers, which json_read_numbers() reads");
+    return NULL;
+  }
   if (member->type != type) {
     *status_out = json_internal_refuse_type(call, type);
     return NULL;

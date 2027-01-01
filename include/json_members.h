@@ -205,6 +205,10 @@ enum json_status json_read_bool(const struct json *object, const char *name, boo
 /**
  * Read a member that is an array.
  *
+ * A list that json_add_numbers() added is refused with JSON_WRONG_TYPE: it is one node without
+ * children, so json_first_child() would find nothing in it. json_read_numbers() reads it. After
+ * json_encode() and json_decode() it is an array like every other.
+ *
  * @param const struct json *object
  *   The object.
  * @param const char *name
