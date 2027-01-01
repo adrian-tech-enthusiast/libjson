@@ -18,10 +18,10 @@
  * @brief Read a number of a JSON text, as RFC 8259 has it in section 6.
  */
 
+#include <stdbool.h>
 #include <stddef.h>
 #include <string.h>
-#include <strutils.h>
-#include "../include/json.h"
+#include <str_number.h>
 #include "decode_number.h"
 
 /**
@@ -30,13 +30,13 @@
  * @param const char **place
  *   The place in the text. It moves to the first character that is no digit.
  *
- * @return int
- *   0 when there was a digit; otherwise 1.
+ * @return enum json_status
+ *   JSON_OK when there was a digit. Otherwise JSON_WRONG_FORM.
  */
-static int skip_digits(const char **place) {
-  size_t digit_count = st_digits_length(*place);
+static enum json_status skip_digits(const char **place) {
+  size_t digit_count = str_digits_length(*place);
   *place += digit_count;
-  return (digit_count > 0) ? 0 : 1;
+  return (digit_count > 0) ? JSON_OK : JSON_WRONG_FORM;
 }
 
 /**
@@ -47,13 +47,13 @@ static int skip_digits(const char **place) {
  *   The place in the text, behind the sign. It moves to what follows the whole part. Behind
  *   the '0' of "01" that is another digit, which begins neither of the other parts.
  *
- * @return int
- *   0 on success; 1 when there is no digit.
+ * @return enum json_status
+ *   JSON_OK, or JSON_WRONG_FORM when there is no digit.
  */
-static int skip_whole_part(const char **place) {
+static enum json_status skip_whole_part(const char **place) {
   if (**place == '0') {
     (*place)++;
-    return 0;
+    return JSON_OK;
   }
   return skip_digits(place);
 }
@@ -64,12 +64,12 @@ static int skip_whole_part(const char **place) {
  * @param const char **place
  *   The place in the text, behind the whole part. It moves to what follows the fraction.
  *
- * @return int
- *   0 on success, also without a point; 1 when no digit follows the point.
+ * @return enum json_status
+ *   JSON_OK, also without a point. JSON_WRONG_FORM when no digit follows the point.
  */
-static int skip_fraction(const char **place) {
+static enum json_status skip_fraction(const char **place) {
   if (**place != '.') {
-    return 0;
+    return JSON_OK;
   }
 
   (*place)++;
@@ -83,12 +83,12 @@ static int skip_fraction(const char **place) {
  * @param const char **place
  *   The place in the text, behind the fraction. It moves to what follows the exponent.
  *
- * @return int
- *   0 on success, also without one of the letters; 1 when the digits are missing.
+ * @return enum json_status
+ *   JSON_OK, also without one of the letters. JSON_WRONG_FORM when the digits are missing.
  */
-static int skip_exponent(const char **place) {
+static enum json_status skip_exponent(const char **place) {
   if (**place != 'e' && **place != 'E') {
-    return 0;
+    return JSON_OK;
   }
 
   (*place)++;
@@ -106,47 +106,45 @@ static int skip_exponent(const char **place) {
  *   The place in the text, on a minus sign or a digit. It moves to what follows the number,
  *   or to the character that is wrong.
  *
- * @return int
- *   0 on success. 1 when it is no number, such as "-", "1." and "1e", and also when it goes on
- *   with a character that numbers have, such as "01", "1-2" and "1.2.3".
+ * @return enum json_status
+ *   JSON_OK for a number. JSON_WRONG_FORM for something else, such as "-", "1." and "1e", and also
+ *   when it goes on with a character that numbers have, such as "01", "1-2" and "1.2.3".
  */
-static int skip_number(const char **place) {
+static enum json_status skip_number(const char **place) {
   if (**place == '-') {
     (*place)++;
   }
-  if (skip_whole_part(place) != 0 || skip_fraction(place) != 0 || skip_exponent(place) != 0) {
-    return 1;
+  if (skip_whole_part(place) != JSON_OK || skip_fraction(place) != JSON_OK || skip_exponent(place) != JSON_OK) {
+    return JSON_WRONG_FORM;
   }
 
   // strspn() is 0 at the end of the text too.
-  return (strspn(*place, "0123456789+-.eE") > 0) ? 1 : 0;
+  return (strspn(*place, "0123456789+-.eE") > 0) ? JSON_WRONG_FORM : JSON_OK;
 }
 
 /** {@inheritdoc} */
-int json_internal_is_number_start(char character) {
-  return character == '-' || st_is_digit(character);
+bool json_internal_is_number_start(char character) {
+  return character == '-' || str_is_digit(character);
 }
 
 /** {@inheritdoc} */
-struct json* json_internal_decode_number(struct json_decoder *decoder) {
-  const char *end = decoder->position;
-  if (skip_number(&end) != 0) {
-    json_internal_refuse(decoder, end, "this is no JSON number");
-    return NULL;
+enum json_status json_internal_decode_number(struct json_decoder *decoder, double *number_out) {
+  const char *start = decoder->position;
+  const char *end = start;
+  if (skip_number(&end) != JSON_OK) {
+    return json_internal_refuse(decoder, end, "this is no JSON number");
   }
 
-  struct st_reader reader = {.rest = decoder->position};
-  double number = 0.0;
-  enum st_number_status status = st_reader_take_double(&reader, &number);
-  if (status == ST_NUMBER_TOO_LARGE) {
-    json_internal_refuse(decoder, decoder->position, "the number is too large for a double");
+  size_t length = (size_t)(end - start);
+  enum str_status status = str_parse_double_characters(start, length, number_out);
+  if (status == STR_TOO_LARGE) {
+    return json_internal_refuse_size(decoder, "the number is too large for a double");
   }
 
-  // Any other status than success means that the memory is missing, which has no reason of
-  // its own here: skip_number() has seen that this is a number.
-  if (status != ST_NUMBER_READ) {
-    return NULL;
+  // skip_number() has seen that this is a number, so only the memory can be missing.
+  if (status != STR_OK) {
+    return JSON_NO_MEMORY;
   }
   decoder->position = end;
-  return json_number(number);
+  return JSON_OK;
 }

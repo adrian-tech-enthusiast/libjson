@@ -18,18 +18,35 @@
  * @brief Write a tree to a file.
  */
 
+#include <stddef.h>
 #include <allocator.h>
-#include <filehelper.h>
-#include "../include/json.h"
+#include <file.h>
+#include "../include/json_file.h"
+#include "../include/json_text.h"
+#include "error.h"
+#include "file_error.h"
 
 /** {@inheritdoc} */
-int json_save(const struct json *node, const char *path) {
-  char *text = json_encode(node);
-  if (text == NULL) {
-    return 1;
+enum json_status json_save(const struct json *node, const char *path, struct json_error *error) {
+  // The caller may not want the error, and its status is the answer here.
+  struct json_error own_error;
+  struct json_error *result = (error != NULL) ? error : &own_error;
+  if (path == NULL) {
+    json_internal_set_error(result, JSON_BAD_ARGUMENT, "there is no path");
+    return result->status;
   }
 
-  int status = file_replace_contents(path, text, FILE_SYNCED);
+  // It writes JSON_OK when there is a text.
+  char *text = json_encode(node, result);
+  if (text == NULL) {
+    return result->status;
+  }
+
+  int system_error = 0;
+  enum file_status status = file_put_contents(path, text, FILE_SYNCED, &system_error);
   allocator_free(text);
-  return status;
+  if (status != FILE_OK) {
+    json_internal_set_file_error(result, status, JSON_WRITE_FAILED, system_error);
+  }
+  return result->status;
 }

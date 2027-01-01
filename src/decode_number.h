@@ -21,6 +21,8 @@
 #ifndef DECODE_NUMBER_H
 #define DECODE_NUMBER_H
 
+#include <stdbool.h>
+#include "../include/json_status_codes.h"
 #include "decoder.h"
 
 /**
@@ -29,10 +31,10 @@
  * @param char character
  *   The character.
  *
- * @return int
- *   1 for a minus sign and a digit; otherwise 0.
+ * @return bool
+ *   True for a minus sign and a digit.
  */
-int json_internal_is_number_start(char character);
+bool json_internal_is_number_start(char character);
 
 /**
  * Read the number at the position of the decoder, and move behind it.
@@ -42,11 +44,14 @@ int json_internal_is_number_start(char character);
  *
  * @param struct json_decoder *decoder
  *   The decoder, on a minus sign or a digit.
+ * @param double *number_out
+ *   Receives the number, only when the answer is JSON_OK.
  *
- * @return struct json*
- *   The node of the number. NULL with the reason in the decoder when it is no JSON number, or
- *   too large for a double. NULL without a reason when the memory is missing.
+ * @return enum json_status
+ *   JSON_OK for a number. With the reason in the decoder, JSON_WRONG_FORM for something that is no
+ *   JSON number, and JSON_TOO_LARGE for one that is too large for a double. JSON_NO_MEMORY can
+ *   only come for a number with more characters than any program writes.
  */
-struct json* json_internal_decode_number(struct json_decoder *decoder);
+enum json_status json_internal_decode_number(struct json_decoder *decoder, double *number_out);
 
 #endif // DECODE_NUMBER_H

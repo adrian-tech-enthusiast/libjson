@@ -18,10 +18,12 @@
  * @brief Create nodes, put them into each other, and free them.
  */
 
-#include <math.h>
+#include <stdbool.h>
+#include <stddef.h>
 #include <allocator.h>
-#include <strutils.h>
+#include <str_copy.h>
 #include "node.h"
+#include "number_block.h"
 
 /**
  * Create a node without a value.
@@ -58,16 +60,12 @@ struct json* json_internal_create_string(char *text) {
 
 /** {@inheritdoc} */
 struct json* json_string(const char *text) {
-  char *copy = st_copy_string(text);
+  char *copy = str_copy_text(text);
   return json_internal_create_string(copy);
 }
 
 /** {@inheritdoc} */
 struct json* json_number(double number) {
-  if (!isfinite(number)) {
-    return NULL;
-  }
-
   struct json *node = create_node(JSON_NUMBER);
   if (node != NULL) {
     node->number = number;
@@ -76,10 +74,10 @@ struct json* json_number(double number) {
 }
 
 /** {@inheritdoc} */
-struct json* json_bool(int value) {
+struct json* json_bool(bool value) {
   struct json *node = create_node(JSON_BOOLEAN);
   if (node != NULL) {
-    node->is_true = (value != 0);
+    node->number = value ? 1.0 : 0.0;
   }
   return node;
 }
@@ -120,10 +118,10 @@ void json_internal_append_child(struct json *container, struct json *child) {
  * @param const struct json *root
  *   The node.
  *
- * @return int
- *   1 when it does; otherwise 0.
+ * @return bool
+ *   True when it does.
  */
-static int is_in_tree(const struct json *container, const struct json *root) {
+static bool is_in_tree(const struct json *container, const struct json *root) {
   // Only a node with children can hold another one. So nobody walks up for a new node.
   if (root->first_child == NULL) {
     return container == root;
@@ -144,68 +142,109 @@ static int is_in_tree(const struct json *container, const struct json *root) {
  * @param const struct json *container
  *   The array or the object that it should go into, or NULL.
  *
- * @return int
- *   1 when it is in a container, or when this container is in its own tree; otherwise 0.
+ * @return bool
+ *   True when it is in a container, or when this container is in its own tree.
  */
-static int is_part_of_tree(const struct json *child, const struct json *container) {
+static bool is_part_of_tree(const struct json *child, const struct json *container) {
   return child->container != NULL || is_in_tree(container, child);
 }
 
 /**
- * Give a node another key, and free the one that it has.
+ * Let a container remember why it could not take a child, for the one who writes the tree.
  *
- * @param struct json *node
- *   The node.
- * @param char *key
- *   The key, a block of its own that the node takes. NULL for an element of an array.
+ * @param struct json *container
+ *   The array or the object.
+ * @param enum json_status refusal
+ *   The reason. An earlier one stays, and JSON_OK changes nothing.
  */
-static void replace_key(struct json *node, char *key) {
-  allocator_free(node->key);
-  node->key = key;
+static void remember_refusal(struct json *container, enum json_status refusal) {
+  if (container->refusal == JSON_OK) {
+    container->refusal = refusal;
+  }
 }
 
 /** {@inheritdoc} */
-int json_array_add(struct json *array, struct json *child) {
-  // This comes first, because every other child that is refused is freed.
-  if (child == NULL || is_part_of_tree(child, array)) {
-    return 1;
-  }
-  if (json_type(array) != JSON_ARRAY) {
-    json_destroy(child);
-    return 1;
-  }
-
-  replace_key(child, NULL);
-  json_internal_append_child(array, child);
-  return 0;
-}
-
-/** {@inheritdoc} */
-int json_object_add(struct json *object, const char *key, struct json *child) {
-  // This comes first, as in json_array_add().
-  if (child == NULL || is_part_of_tree(child, object)) {
-    return 1;
-  }
-  char *key_copy = NULL;
+void json_internal_remember_refusal(struct json *object, enum json_status refusal) {
   if (json_type(object) == JSON_OBJECT) {
-    key_copy = st_copy_string(key);
+    remember_refusal(object, refusal);
   }
-  if (key_copy == NULL) {
-    json_destroy(child);
-    return 1;
-  }
-
-  // The key can be the one that the child has kept, so it is copied before that one is freed.
-  replace_key(child, key_copy);
-  json_internal_append_child(object, child);
-  return 0;
 }
 
 /**
- * Close the gap that a node leaves in its container.
+ * Look whether a node can become a child.
+ *
+ * @param const struct json *child
+ *   The node, or NULL.
+ * @param const struct json *container
+ *   The array or the object that it should go into, or NULL.
+ *
+ * @return enum json_status
+ *   JSON_OK when it can. JSON_NO_MEMORY for NULL, because that is what a create function gives
+ *   without memory, and JSON_BAD_ARGUMENT for a node that is part of a tree already.
+ */
+static enum json_status look_at_child(const struct json *child, const struct json *container) {
+  if (child == NULL) {
+    return JSON_NO_MEMORY;
+  }
+  return is_part_of_tree(child, container) ? JSON_BAD_ARGUMENT : JSON_OK;
+}
+
+/**
+ * Take a child over for a container, or let the container remember why not.
+ *
+ * @param struct json *container
+ *   The array or the object, or NULL.
+ * @param enum json_type type
+ *   The type that the container must have.
+ * @param struct json *child
+ *   The child, or NULL. It is freed when it could become a child, and the container is no
+ *   container of this type.
+ *
+ * @return enum json_status
+ *   JSON_OK when the child may be linked to the container. Otherwise why not.
+ */
+static enum json_status take_over(struct json *container, enum json_type type, struct json *child) {
+  enum json_status status = look_at_child(child, container);
+  if (json_type(container) == type) {
+    remember_refusal(container, status);
+    return status;
+  }
+
+  // Another node has no place for a reason. A child that is part of a tree stays there.
+  if (status == JSON_OK) {
+    json_destroy(&child);
+  }
+  return JSON_WRONG_TYPE;
+}
+
+/** {@inheritdoc} */
+void json_array_add(struct json *array, struct json *child) {
+  if (take_over(array, JSON_ARRAY, child) == JSON_OK) {
+    json_internal_append_child(array, child);
+  }
+}
+
+/** {@inheritdoc} */
+void json_object_add(struct json *object, const char *name, struct json *child) {
+  if (take_over(object, JSON_OBJECT, child) != JSON_OK) {
+    return;
+  }
+
+  child->name = str_copy_text(name);
+  if (child->name == NULL) {
+    enum json_status refusal = (name == NULL) ? JSON_BAD_ARGUMENT : JSON_NO_MEMORY;
+    remember_refusal(object, refusal);
+    json_destroy(&child);
+    return;
+  }
+  json_internal_append_child(object, child);
+}
+
+/**
+ * Take a node out of its container. The others there stay.
  *
  * @param const struct json *node
- *   The node, which is in a container.
+ *   The node, which is in a container, and is freed next. So it may still lead to the others.
  */
 static void close_gap(const struct json *node) {
   if (node->previous == NULL) {
@@ -218,19 +257,6 @@ static void close_gap(const struct json *node) {
   } else {
     node->next->previous = node->previous;
   }
-}
-
-/** {@inheritdoc} */
-struct json* json_detach(struct json *node) {
-  if (node == NULL || node->container == NULL) {
-    return node;
-  }
-
-  close_gap(node);
-  node->container = NULL;
-  node->previous = NULL;
-  node->next = NULL;
-  return node;
 }
 
 /**
@@ -256,16 +282,30 @@ static struct json* take_children(struct json *node) {
  *   The node.
  */
 static void free_node(struct json *node) {
+  if (node->type == JSON_NUMBERS) {
+    json_internal_free_numbers(node);
+  }
   allocator_free(node->text);
-  allocator_free(node->key);
+  allocator_free(node->name);
   allocator_free(node);
 }
 
 /** {@inheritdoc} */
-void json_destroy(struct json *node) {
+void json_destroy(struct json **node) {
+  if (node == NULL || *node == NULL) {
+    return;
+  }
+
+  struct json *current = *node;
+  *node = NULL;
+  if (current->container != NULL) {
+    close_gap(current);
+    current->container = NULL;
+    current->next = NULL;
+  }
+
   // One loop frees all nodes. A call for each level would take a stack frame each, and a
   // deep tree would use up the stack.
-  struct json *current = json_detach(node);
   while (current != NULL) {
     struct json *following = take_children(current);
     if (following == NULL) {

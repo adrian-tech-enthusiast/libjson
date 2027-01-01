@@ -21,22 +21,28 @@
 #ifndef ENCODE_VALUE_H
 #define ENCODE_VALUE_H
 
-#include <strutils.h>
-#include "../include/json.h"
+#include <stddef.h>
+#include <str_buffer.h>
+#include "../include/json_status_codes.h"
+#include "../include/json_tree.h"
 
 /**
  * Append the text of a node, with everything in it.
  *
- * @param struct st_buffer *buffer
+ * @param struct str_buffer *buffer
  *   The buffer. It remembers when the memory is missing.
  * @param const struct json *node
  *   The node.
  * @param size_t level
  *   The number of arrays and objects around the node: 0 for the text's own one.
+ * @param const struct json **wrong_node_out
+ *   Receives the node that can't be written, only when the answer isn't JSON_OK.
  *
- * @return int
- *   0 on success. 1 when something lies deeper than JSON_MAX_DEPTH allows.
+ * @return enum json_status
+ *   JSON_OK when the node is written. JSON_NOT_FINITE for a number, JSON_TOO_LARGE for an array or
+ *   an object that lies deeper than JSON_MAX_DEPTH allows, and for one that could not take a child
+ *   what it remembers.
  */
-int json_internal_encode_value(struct st_buffer *buffer, const struct json *node, size_t level);
+enum json_status json_internal_encode_value(struct str_buffer *buffer, const struct json *node, size_t level, const struct json **wrong_node_out);
 
 #endif // ENCODE_VALUE_H

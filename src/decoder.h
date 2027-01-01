@@ -21,6 +21,8 @@
 #ifndef DECODER_H
 #define DECODER_H
 
+#include "../include/json_status_codes.h"
+
 /**
  * A JSON text that is being decoded.
  */
@@ -41,8 +43,8 @@ struct json_decoder {
   const char *end;
 
   /**
-   * Why the text was refused, or NULL when it wasn't. A decoding that fails
-   * without a reason here had no memory.
+   * Why the text was refused, or NULL when it wasn't. Missing memory has no reason here, because
+   * it has no place.
    *
    * @var const char *reason.
    */
@@ -50,7 +52,7 @@ struct json_decoder {
 };
 
 /**
- * Refuse the text: write down why, and where.
+ * Refuse a text that isn't JSON: write down why, and where.
  *
  * When a zero byte inside of the text ended the reading, that byte is the reason and the place.
  *
@@ -61,7 +63,23 @@ struct json_decoder {
  *   reason belongs to the start of a string, a number or a word.
  * @param const char *reason
  *   Why the text is refused, unless it is for a zero byte.
+ *
+ * @return enum json_status
+ *   JSON_WRONG_FORM, for the caller to return.
  */
-void json_internal_refuse(struct json_decoder *decoder, const char *stop, const char *reason);
+enum json_status json_internal_refuse(struct json_decoder *decoder, const char *stop, const char *reason);
+
+/**
+ * Refuse a text for something at the position that is above a limit.
+ *
+ * @param struct json_decoder *decoder
+ *   The decoder, at the place that the reason belongs to.
+ * @param const char *reason
+ *   Why the text is refused.
+ *
+ * @return enum json_status
+ *   JSON_TOO_LARGE, for the caller to return.
+ */
+enum json_status json_internal_refuse_size(struct json_decoder *decoder, const char *reason);
 
 #endif // DECODER_H

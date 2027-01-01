@@ -21,12 +21,14 @@
 #ifndef JSON_OPEN_UNIT_TESTS_H
 #define JSON_OPEN_UNIT_TESTS_H
 
+#include <stddef.h>
+
 /**
  * Test a right file, a wrong one, an empty one, and one that isn't there.
  *
- * @return int
- *   EXIT_SUCCESS when every test passed; otherwise EXIT_FAILURE.
+ * @return size_t
+ *   The number of failed checks.
  */
-int run_json_open_unit_tests(void);
+size_t run_json_open_unit_tests(void);
 
 #endif // JSON_OPEN_UNIT_TESTS_H

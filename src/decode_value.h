@@ -21,6 +21,8 @@
 #ifndef DECODE_VALUE_H
 #define DECODE_VALUE_H
 
+#include "../include/json_status_codes.h"
+#include "../include/json_tree.h"
 #include "decoder.h"
 
 /**
@@ -28,12 +30,14 @@
  *
  * @param struct json_decoder *decoder
  *   The decoder, at the start of a text and without a reason. It moves behind the white space
- *   that follows the value.
+ *   that follows the value. After a refusal it has the reason, and stands at its place.
+ * @param struct json **value_out
+ *   Receives the tree, and NULL when the answer isn't JSON_OK.
  *
- * @return struct json*
- *   The tree. NULL when the text is refused, with the reason in the decoder, or
- *   when the memory is missing.
+ * @return enum json_status
+ *   JSON_OK when the value is a tree now. JSON_WRONG_FORM or JSON_TOO_LARGE when the text is
+ *   refused, and JSON_NO_MEMORY, which leaves no reason in the decoder.
  */
-struct json* json_internal_decode_value(struct json_decoder *decoder);
+enum json_status json_internal_decode_value(struct json_decoder *decoder, struct json **value_out);
 
 #endif // DECODE_VALUE_H

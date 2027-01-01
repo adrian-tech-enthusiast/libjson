@@ -15,34 +15,115 @@
 
 /**
  * @file encode.c
- * @brief Write a tree as a JSON text. decode.c goes the other way.
+ * @brief Write a tree as a JSON text, or say why it can't be written. decode.c goes the other way.
  */
 
-#include <errno.h>
-#include <strutils.h>
-#include "../include/json.h"
+#include <stddef.h>
+#include <str_buffer.h>
+#include <str_copy.h>
+#include "../include/json_text.h"
 #include "encode_value.h"
+#include "error.h"
+#include "member_reason.h"
+#include "node.h"
 
 /**
  * The room that a text begins with. It grows with the text.
  */
 #define FIRST_TEXT_SIZE 100
 
+/**
+ * Find the name that stands nearest to a node: its own, or the one of a node around it.
+ *
+ * @param const struct json *node
+ *   The node.
+ *
+ * @return const struct json*
+ *   The node with the name. NULL when no node on the way to the root has one.
+ */
+static const struct json* find_named_node(const struct json *node) {
+  const struct json *current = node;
+  while (current != NULL && current->name == NULL) {
+    current = current->container;
+  }
+  return current;
+}
+
+/**
+ * Write a reason about a node, with the name that stands nearest to it.
+ *
+ * @param const struct json *node
+ *   The node.
+ * @param const char *reason
+ *   The reason when no node around it has a name.
+ * @param const char *reason_of_member
+ *   What follows the name otherwise.
+ * @param char reason_out[static JSON_REASON_SIZE]
+ *   Receives the whole reason.
+ */
+static void describe_node(const struct json *node, const char *reason, const char *reason_of_member, char reason_out[static JSON_REASON_SIZE]) {
+  const struct json *named = find_named_node(node);
+  if (named == NULL) {
+    str_copy_text_into(reason, reason_out, JSON_REASON_SIZE);
+    return;
+  }
+
+  json_internal_describe_member(named->name, reason_of_member, reason_out);
+}
+
+/**
+ * Write down why a tree can't be written.
+ *
+ * @param struct json_error *error
+ *   Receives the reason; NULL when the caller doesn't want it.
+ * @param enum json_status status
+ *   The kind of the refusal.
+ * @param const struct json *wrong_node
+ *   The node that can't be written.
+ */
+static void set_error_of_tree(struct json_error *error, enum json_status status, const struct json *wrong_node) {
+  if (status == JSON_NO_MEMORY) {
+    json_internal_set_error(error, status, "the memory is missing");
+    return;
+  }
+  if (status == JSON_TOO_LARGE && wrong_node->refusal != JSON_TOO_LARGE) {
+    json_internal_set_error(error, status, "arrays and objects lie too deep inside each other");
+    return;
+  }
+
+  char reason[JSON_REASON_SIZE];
+  if (status == JSON_NOT_FINITE) {
+    describe_node(wrong_node, "a number isn't finite", "has a number that isn't finite", reason);
+  } else if (status == JSON_TOO_LARGE) {
+    describe_node(wrong_node, "a size above 9007199254740991 was added", "got a size above 9007199254740991", reason);
+  } else {
+    describe_node(wrong_node, "a child was added without a name or a value, or it is in a tree already", "got a child without a name or a value, or one that is in a tree", reason);
+  }
+  json_internal_set_error(error, status, reason);
+}
+
 /** {@inheritdoc} */
-char* json_encode(const struct json *node) {
+char* json_encode(const struct json *node, struct json_error *error) {
   if (node == NULL) {
-    errno = EINVAL;
+    json_internal_set_error(error, JSON_BAD_ARGUMENT, "there is no node");
     return NULL;
   }
 
-  struct st_buffer *buffer = st_buffer_create(FIRST_TEXT_SIZE);
-  int status = json_internal_encode_value(buffer, node, 0);
+  struct str_buffer *buffer = str_buffer_create(FIRST_TEXT_SIZE);
+  const struct json *wrong_node = NULL;
+  enum json_status status = json_internal_encode_value(buffer, node, 0, &wrong_node);
+  if (status != JSON_OK) {
+    str_buffer_destroy(&buffer);
+    set_error_of_tree(error, status, wrong_node);
+    return NULL;
+  }
 
   // Without memory it gives NULL, also when there was none for the buffer itself.
-  char *text = (status == 0) ? st_buffer_take_text(buffer) : NULL;
-  st_buffer_destroy(buffer);
+  char *text = str_buffer_finish(&buffer);
   if (text == NULL) {
-    errno = (status == 0) ? ENOMEM : EINVAL;
+    json_internal_set_error(error, JSON_NO_MEMORY, "the memory is missing");
+  } else {
+    json_internal_clear_error(error);
   }
   return text;
 }
