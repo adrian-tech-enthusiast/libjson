@@ -15,7 +15,7 @@
 
 /**
  * @file find.c
- * @brief Find a node in a tree, by its path or by its place.
+ * @brief Find a node in a tree: by its name, by its path or by its place.
  */
 
 #include <stddef.h>
@@ -87,8 +87,19 @@ static const struct json* find_member(const struct json *object, const struct pa
 }
 
 /** {@inheritdoc} */
-const struct json* json_find_node(const struct json *node, const char *path, char delimiter) {
-  if (node == NULL || path == NULL) {
+const struct json* json_find(const struct json *object, const char *name) {
+  if (object == NULL || name == NULL) {
+    return NULL;
+  }
+
+  size_t length = strlen(name);
+  const struct path_name whole_name = {.start = name, .length = length};
+  return find_member(object, &whole_name);
+}
+
+/** {@inheritdoc} */
+const struct json* json_find_path(const struct json *node, const char *path, char delimiter) {
+  if (node == NULL || path == NULL || delimiter == '\0') {
     return NULL;
   }
 
@@ -104,7 +115,7 @@ const struct json* json_find_node(const struct json *node, const char *path, cha
 }
 
 /** {@inheritdoc} */
-const struct json* json_find_node_by_index(const struct json *array, size_t index) {
+const struct json* json_find_element(const struct json *array, size_t index) {
   if (json_type(array) != JSON_ARRAY) {
     return NULL;
   }
@@ -130,16 +141,16 @@ const struct json* json_find_node_by_index(const struct json *array, size_t inde
  *   The node; NULL when there is none, or it has another type.
  */
 static const struct json* find_node_of_type(const struct json *node, const char *path, enum json_type type) {
-  const struct json *found = json_find_node(node, path, '.');
+  const struct json *found = json_find_path(node, path, '.');
   return (json_type(found) == type) ? found : NULL;
 }
 
 /** {@inheritdoc} */
-const struct json* json_get_array(const struct json *node, const char *path) {
+const struct json* json_find_array(const struct json *node, const char *path) {
   return find_node_of_type(node, path, JSON_ARRAY);
 }
 
 /** {@inheritdoc} */
-const struct json* json_get_object(const struct json *node, const char *path) {
+const struct json* json_find_object(const struct json *node, const char *path) {
   return find_node_of_type(node, path, JSON_OBJECT);
 }

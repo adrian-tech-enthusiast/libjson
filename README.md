@@ -44,7 +44,7 @@ RFC 8259 leaves some things open, or allows a limit (section 9). This is what th
 - **Strings:** `\u0000` is refused, because a C text can't hold it. So is half of a surrogate pair.
   The library doesn't check that the other bytes of a string are UTF-8.
 - **A name that stands twice in one object:** both members stay in the tree and are written again.
-  `json_find_node()` gives the first one.
+  `json_find()` gives the first one.
 - **A byte order mark** at the start of a text is refused, and the reason names it (section 8.1).
 
 ## Requirements
@@ -129,13 +129,13 @@ It reads an array of objects, and prints one line for each of them:
  */
 static enum json_status print_person(const struct json *person) {
   // What isn't there gives NULL, and the next function refuses it. So one look is enough.
-  const struct json *name_node = json_find_node(person, "name", '.');
+  const struct json *name_node = json_find(person, "name");
   const char *name = json_node_to_text(name_node);
   if (name == NULL) {
     return JSON_WRONG_TYPE;
   }
 
-  const struct json *age_node = json_find_node(person, "age", '.');
+  const struct json *age_node = json_find(person, "age");
   int age = 0;
   enum json_status status = json_node_to_int(age_node, &age);
   if (status == JSON_OK) {
@@ -228,7 +228,7 @@ int main(void) {
   // Read the text, and find a value by its path.
   struct json *decoded = json_decode(text, NULL);
   allocator_free(text);
-  const struct json *city_node = json_find_node(decoded, "employee.city", '.');
+  const struct json *city_node = json_find_path(decoded, "employee.city", '.');
   const char *city = json_node_to_text(city_node);
   if (city != NULL) {
     printf("The city is %s.\n", city);
@@ -305,8 +305,8 @@ where it stands:
 | | `json_count()` | counts the elements of an array or the members of an object |
 | | `json_node_to_text()`, `json_node_to_double()`, `json_node_to_int()`, `json_node_to_bool()` | read a node's value, or refuse the node |
 | | `json_destroy()` | frees a node with everything in it |
-| [`json_find.h`](include/json_find.h) | `json_find_node()`, `json_find_node_by_index()` | find a node by its path or its place |
-| | `json_get_object()`, `json_get_array()` | find an object or an array by its path |
+| [`json_find.h`](include/json_find.h) | `json_find()`, `json_find_path()`, `json_find_element()` | find a node by its name, its path or its place |
+| | `json_find_object()`, `json_find_array()` | find an object or an array by its path |
 
 ## How it is built
 

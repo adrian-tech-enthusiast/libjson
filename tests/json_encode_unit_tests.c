@@ -106,11 +106,11 @@ static size_t check_same_numbers(void) {
  */
 static size_t check_inner_nodes(void) {
   struct json *tree = json_decode("{\"a\":{\"b\":[1,2],\"c\":3},\"d\":4}", NULL);
-  const struct json *node = json_find_node(tree, "a", '.');
+  const struct json *node = json_find(tree, "a");
   size_t failure_count = check_tree_text("json_encode() of an object inside a tree", node, "{\"b\":[1,2],\"c\":3}");
-  node = json_find_node(tree, "a.b", '.');
+  node = json_find_path(tree, "a.b", '.');
   failure_count += check_tree_text("json_encode() of an array inside a tree", node, "[1,2]");
-  node = json_find_node_by_index(node, 0);
+  node = json_find_element(node, 0);
   failure_count += check_tree_text("json_encode() of a number inside a tree", node, "1");
   json_destroy(&tree);
   return failure_count;

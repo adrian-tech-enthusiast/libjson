@@ -40,7 +40,7 @@ static size_t check_right_numbers(const char *language) {
   size_t failure_count = 0;
   for (size_t i = 0; i < sizeof(documents) / sizeof(documents[0]); i++) {
     struct json *tree = json_decode(documents[i], NULL);
-    const struct json *first = json_find_node_by_index(tree, 0);
+    const struct json *first = json_find_element(tree, 0);
     double number = 99.0;
     enum json_status status = json_node_to_double(first, &number);
     char name[NAME_SIZE];
