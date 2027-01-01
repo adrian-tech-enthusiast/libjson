@@ -19,24 +19,18 @@
  */
 
 #include <stddef.h>
-#include <stdio.h>
 #include <str_buffer.h>
 #include <str_copy.h>
-#include <utf8.h>
 #include "../include/json_text.h"
 #include "encode_value.h"
 #include "error.h"
+#include "member_reason.h"
 #include "node.h"
 
 /**
  * The room that a text begins with. It grows with the text.
  */
 #define FIRST_TEXT_SIZE 100
-
-/**
- * The room for a name in a reason, with its closing zero byte.
- */
-#define SHOWN_NAME_SIZE 80
 
 /**
  * Find the name that stands nearest to a node: its own, or the one of a node around it.
@@ -74,13 +68,7 @@ static void describe_node(const struct json *node, const char *reason, const cha
     return;
   }
 
-  // A name can have everything, and it can be long.
-  char name[SHOWN_NAME_SIZE];
-  str_copy_text_into(named->name, name, sizeof(name));
-  utf8_replace_controls(name);
-
-  // The room is enough for this name with each of the texts below.
-  (void)snprintf(reason_out, JSON_REASON_SIZE, "the member \"%s\" %s", name, reason_of_member);
+  json_internal_describe_member(named->name, reason_of_member, reason_out);
 }
 
 /**
@@ -98,7 +86,7 @@ static void set_error_of_tree(struct json_error *error, enum json_status status,
     json_internal_set_error(error, status, "the memory is missing");
     return;
   }
-  if (status == JSON_TOO_LARGE) {
+  if (status == JSON_TOO_LARGE && wrong_node->refusal != JSON_TOO_LARGE) {
     json_internal_set_error(error, status, "arrays and objects lie too deep inside each other");
     return;
   }
@@ -106,8 +94,10 @@ static void set_error_of_tree(struct json_error *error, enum json_status status,
   char reason[JSON_REASON_SIZE];
   if (status == JSON_NOT_FINITE) {
     describe_node(wrong_node, "a number isn't finite", "has a number that isn't finite", reason);
+  } else if (status == JSON_TOO_LARGE) {
+    describe_node(wrong_node, "a size above 9007199254740991 was added", "got a size above 9007199254740991", reason);
   } else {
-    describe_node(wrong_node, "a node was added without a name, or it is in a tree already", "got a node without a name, or one that is in a tree already", reason);
+    describe_node(wrong_node, "a child was added without a name or a text, or it is in a tree already", "got a child without a name or a text, or one that is in a tree", reason);
   }
   json_internal_set_error(error, status, reason);
 }

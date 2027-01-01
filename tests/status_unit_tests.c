@@ -65,8 +65,9 @@ static const struct status_case status_cases[] = {
   {"the sentence of JSON_WRONG_TYPE", JSON_WRONG_TYPE, "The value has another type."},
   {"the sentence of JSON_NOT_WHOLE", JSON_NOT_WHOLE, "The number has decimals, and a whole one is needed."},
   {"the sentence of JSON_TOO_SMALL", JSON_TOO_SMALL, "Something is below a limit."},
+  {"the sentence of JSON_MEMBER_MISSING", JSON_MEMBER_MISSING, "The object has no member with this name."},
   {"the sentence of -1", (enum json_status)-1, "This number is no status of libjson."},
-  {"the sentence of the number behind the last status", (enum json_status)(JSON_TOO_SMALL + 1), "This number is no status of libjson."},
+  {"the sentence of the number behind the last status", (enum json_status)(JSON_MEMBER_MISSING + 1), "This number is no status of libjson."},
 };
 
 /** {@inheritdoc} */

@@ -32,6 +32,7 @@
 
 #include "json_file.h"
 #include "json_find.h"
+#include "json_members.h"
 #include "json_status_codes.h"
 #include "json_text.h"
 #include "json_tree.h"

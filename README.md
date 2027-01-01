@@ -18,6 +18,9 @@ nodes, builds and searches that tree, and writes it back as text.
   walk through all children with `json_first_child()` and `json_next()`.
 - **Strings as JSON defines them:** an escape such as `\n` or `\u00e9` becomes its character when a
   text is read, and a character that needs an escape gets one when it is written.
+- **Settings with one call for each:** `json_read_int()` and its siblings read a member with its
+  limits, and the reason names it: the member "port" is above 65535. `json_add_int()` and its
+  siblings add one.
 - **Wrong input is refused, with a status, the reason and its place:** a text that isn't valid JSON
   gives NULL. So does one where arrays and objects lie inside each other more than 512 levels deep
   (`JSON_MAX_DEPTH`).
@@ -62,7 +65,7 @@ that uses libjson doesn't need them:
 
 | Library | Version | What it does here |
 |---|---|---|
-| [libnum](https://github.com/adrian-tech-enthusiast/libnum#installation) | [2.0.0](https://github.com/adrian-tech-enthusiast/libnum/releases/tag/v2.0.0) or later | liballocator is built with it |
+| [libnum](https://github.com/adrian-tech-enthusiast/libnum#installation) | [2.1.0](https://github.com/adrian-tech-enthusiast/libnum/releases/tag/v2.1.0) or later | tells whether a number is a whole one |
 | [libutf8](https://github.com/adrian-tech-enthusiast/libutf8#installation) | [1.0.1](https://github.com/adrian-tech-enthusiast/libutf8/releases/tag/v1.0.1) or later | writes the character of a `\uXXXX`, and finds a byte order mark |
 
 Only the tests need [libtest](https://github.com/adrian-tech-enthusiast/libtest) and
@@ -80,7 +83,7 @@ version 5.3.0:
    VERSION=v5.3.0
    sudo curl -fL https://github.com/adrian-tech-enthusiast/libjson/releases/download/$VERSION/libjson.so.5 -o /usr/local/lib/libjson.so.5
    sudo ln -sf libjson.so.5 /usr/local/lib/libjson.so
-   for header in json json_file json_find json_status_codes json_text json_tree; do
+   for header in json json_file json_find json_members json_status_codes json_text json_tree; do
      sudo curl -fL https://raw.githubusercontent.com/adrian-tech-enthusiast/libjson/$VERSION/include/$header.h -o /usr/local/include/$header.h
    done
    ```
@@ -124,24 +127,23 @@ It reads an array of objects, and prints one line for each of them:
 #define LARGEST_FILE 1000000
 
 /**
- * Print the name and the age of a person. It gives the status of the age, and JSON_WRONG_TYPE for
- * a person without a name.
+ * Print the name and the age of a person, or what is wrong with them. It gives the status.
  */
 static enum json_status print_person(const struct json *person) {
-  // What isn't there gives NULL, and the next function refuses it. So one look is enough.
-  const struct json *name_node = json_find(person, "name");
-  const char *name = json_node_to_text(name_node);
-  if (name == NULL) {
-    return JSON_WRONG_TYPE;
+  struct json_error error;
+  const char *name = NULL;
+  int age = 0;
+  enum json_status status = json_read_text(person, "name", 1, JSON_NO_LIMIT, &name, &error);
+  if (status == JSON_OK) {
+    status = json_read_int(person, "age", 0, 150, &age, &error);
+  }
+  if (status != JSON_OK) {
+    fprintf(stderr, "A person in people.json is wrong: %s.\n", error.reason);
+    return status;
   }
 
-  const struct json *age_node = json_find(person, "age");
-  int age = 0;
-  enum json_status status = json_node_to_int(age_node, &age);
-  if (status == JSON_OK) {
-    printf("%s is %d years old.\n", name, age);
-  }
-  return status;
+  printf("%s is %d years old.\n", name, age);
+  return JSON_OK;
 }
 
 int main(void) {
@@ -154,19 +156,20 @@ int main(void) {
     return EXIT_FAILURE;
   }
 
-  // Anything else than an array of such objects is a mistake in the file.
-  int mistake_count = (json_type(people) == JSON_ARRAY) ? 0 : 1;
+  if (json_type(people) != JSON_ARRAY) {
+    fprintf(stderr, "people.json must be an array of objects.\n");
+    json_destroy(&people);
+    return EXIT_FAILURE;
+  }
+
+  int mistake_count = 0;
   const struct json *person = json_first_child(people);
   while (person != NULL) {
     mistake_count += (print_person(person) != JSON_OK);
     person = json_next(person);
   }
   json_destroy(&people);
-  if (mistake_count != 0) {
-    fprintf(stderr, "people.json must be an array of objects with a name and an age.\n");
-    return EXIT_FAILURE;
-  }
-  return EXIT_SUCCESS;
+  return (mistake_count == 0) ? EXIT_SUCCESS : EXIT_FAILURE;
 }
 ```
 
@@ -192,6 +195,12 @@ Without the comma between the two objects, it prints this instead:
 people.json can't be read: line 3, column 3: a comma or ] is expected here.
 ```
 
+And with 410 as the age of Bob, this is its second line:
+
+```text
+A person in people.json is wrong: the member "age" is above 150.
+```
+
 ### Example 2: write a text and read it
 
 It builds an object, writes it as text, and reads one value back from the text:
@@ -203,19 +212,15 @@ It builds an object, writes it as text, and reads one value back from the text:
 #include <json.h>
 
 int main(void) {
-  // Build {"employee": {"name": "John", "age": 30, "city": "New York"}}. An object takes each node
-  // over, so only the document is left to free.
-  struct json *employee = json_object();
-  struct json *name = json_string("John");
-  json_object_add(employee, "name", name);
-  struct json *age = json_number(30);
-  json_object_add(employee, "age", age);
-  struct json *home = json_string("New York");
-  json_object_add(employee, "city", home);
+  // Build {"employee": {"name": "John", "age": 30, "city": "New York"}}. The inner object is the
+  // document's, so only the document is left to free.
   struct json *document = json_object();
-  json_object_add(document, "employee", employee);
+  struct json *employee = json_add_object(document, "employee");
+  json_add_text(employee, "name", "John");
+  json_add_int(employee, "age", 30);
+  json_add_text(employee, "city", "New York");
 
-  // Whatever went wrong before, such as a node without memory, is said here.
+  // Whatever went wrong before, such as a member without memory, is said here.
   struct json_error error;
   char *text = json_encode(document, &error);
   json_destroy(&document);
@@ -307,6 +312,10 @@ where it stands:
 | | `json_destroy()` | frees a node with everything in it |
 | [`json_find.h`](include/json_find.h) | `json_find()`, `json_find_path()`, `json_find_element()` | find a node by its name, its path or its place |
 | | `json_find_object()`, `json_find_array()` | find an object or an array by its path |
+| [`json_members.h`](include/json_members.h) | `json_read_double()`, `json_read_int()`, `json_read_size()`, `json_read_text()` | read a member with its limits, or say what is wrong with it |
+| | `json_read_bool()`, `json_read_array()`, `json_read_object()` | the same for a member without limits |
+| | `json_add_double()`, `json_add_int()`, `json_add_size()`, `json_add_text()`, `json_add_bool()` | add a member with its value |
+| | `json_add_array()`, `json_add_object()` | add an empty array or object, and give it to fill it |
 
 ## How it is built
 
@@ -315,10 +324,14 @@ Each file of `src/` is one part, and each one calls only those above it:
 | File | What it does |
 |---|---|
 | `status_codes.c` | has the sentence of each status |
+| `number_limits.c` | tells whether a number is one that a call takes |
 | `read_node.c` | gives the type, the name, the neighbors and the value of one node |
 | `node.c` | creates nodes, puts them into each other, and frees them |
-| `find.c` | finds a node in a tree, by its path or by its place |
+| `add_member.c` | adds a member of each type to an object |
+| `find.c` | finds a node in a tree, by its name, its path or its place |
 | `error.c` | writes down why a text, a tree or a file is refused, and finds the line and the column |
+| `member_reason.c` | writes a reason that names a member |
+| `read_member.c` | reads a member with its limits, and says what is wrong with it |
 | `escape.c` | has the list of the short escapes, such as `\n`; `escape.h` tells which characters are control characters |
 | `decoder.c` | refuses a text, and tells its end from a zero byte inside of it |
 | `decode_string.c` | reads a string, and makes its real characters of the escapes |

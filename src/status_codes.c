@@ -45,6 +45,8 @@ const char* json_status_text(enum json_status status) {
       return "The number has decimals, and a whole one is needed.";
     case JSON_TOO_SMALL:
       return "Something is below a limit.";
+    case JSON_MEMBER_MISSING:
+      return "The object has no member with this name.";
     default:
       return "This number is no status of libjson.";
   }

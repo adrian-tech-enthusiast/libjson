@@ -23,8 +23,8 @@
 #include <math.h>
 #include <stdbool.h>
 #include <stddef.h>
-#include <stdint.h>
 #include "node.h"
+#include "number_limits.h"
 
 /**
  * What this file assumes about the machine. A compiler that has it otherwise
@@ -32,11 +32,6 @@
  */
 _Static_assert(INT_MAX == 2147483647, "libjson needs an int of 32 bits: a double must hold its limits exactly");
 _Static_assert(DBL_MANT_DIG == 53 && DBL_MAX_EXP == 1024, "libjson needs the usual double of 64 bits (IEEE 754): it is what the numbers of a text become");
-
-/**
- * From this size on, a double has no room for decimals: 2^52.
- */
-#define FIRST_WITHOUT_DECIMALS 4503599627370496.0
 
 /** {@inheritdoc} */
 enum json_type json_type(const struct json *node) {
@@ -101,50 +96,22 @@ enum json_status json_node_to_double(const struct json *node, double *value_out)
   return status;
 }
 
-/**
- * Tell whether a number is a whole one.
- *
- * @param double number
- *   The number.
- *
- * @return bool
- *   True for a number without decimals, and for both infinities. False for NaN.
- */
-static bool is_whole(double number) {
-  if (fabs(number) >= FIRST_WITHOUT_DECIMALS) {
-    return true;
-  }
-
-  // The cast cuts the decimals off, so a number that had some is another one then.
-  return !isnan(number) && (double)(int64_t)number == number;
-}
-
 /** {@inheritdoc} */
 enum json_status json_node_to_int(const struct json *node, int *value_out) {
   if (value_out == NULL) {
     return JSON_BAD_ARGUMENT;
   }
 
-  *value_out = INT_MIN;
   double number = 0.0;
   enum json_status status = json_node_to_double(node, &number);
-  if (status != JSON_OK) {
-    return status;
+  if (status == JSON_OK) {
+    const struct number_limits limits = {.minimum = INT_MIN, .maximum = INT_MAX, .is_whole = true};
+    status = json_internal_look_at_number(number, &limits);
   }
 
-  if (!is_whole(number)) {
-    return JSON_NOT_WHOLE;
-  }
-
-  // C leaves open what a cast gives outside of these limits.
-  if (number < INT_MIN) {
-    return JSON_TOO_SMALL;
-  }
-  if (number > INT_MAX) {
-    return JSON_TOO_LARGE;
-  }
-  *value_out = (int)number;
-  return JSON_OK;
+  // C leaves open what the cast gives outside of the limits.
+  *value_out = (status == JSON_OK) ? (int)number : INT_MIN;
+  return status;
 }
 
 /** {@inheritdoc} */

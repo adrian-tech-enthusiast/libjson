@@ -17,7 +17,8 @@
  * @file json_find.h
  * @brief Find a value in a tree: by its name, by a path of names, or by its place in an array.
  *
- * A function that finds gives a pointer, and NULL for nothing.
+ * A function that finds gives a pointer, and NULL for nothing. json_members.h has the calls that
+ * say why a member can't be read.
  */
 
 #ifndef JSON_FIND_H

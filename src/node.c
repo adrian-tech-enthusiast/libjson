@@ -162,6 +162,13 @@ static void remember_refusal(struct json *container, enum json_status refusal) {
   }
 }
 
+/** {@inheritdoc} */
+void json_internal_remember_refusal(struct json *object, enum json_status refusal) {
+  if (json_type(object) == JSON_OBJECT) {
+    remember_refusal(object, refusal);
+  }
+}
+
 /**
  * Look whether a node can become a child.
  *

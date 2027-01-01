@@ -37,8 +37,8 @@
 #include "json_status_codes.h"
 
 /**
- * The limit that takes everything: a file of every size for json_open(). A limit of 0 is refused,
- * so this name has to be written.
+ * The limit that takes everything: a file of every size for json_open(), and a text of every
+ * length for json_read_text(). A limit of 0 is refused, so this name has to be written.
  */
 #define JSON_NO_LIMIT SIZE_MAX
 
@@ -177,7 +177,8 @@ void json_array_add(struct json *array, struct json *child);
  * Add a member to the end of an object: a name with its value.
  *
  * The object takes the child over as json_array_add() says it, and remembers the first child that
- * it could not take.
+ * it could not take. json_members.h has a call for each kind of value, which needs no node of the
+ * caller.
  *
  * Nobody looks whether the object has this name already, because that would take longer with each
  * member. Names should be unique, and programs differ in what they do with a second one (RFC 8259,

@@ -38,7 +38,7 @@
  * What follows the name of a member in the two reasons that have one.
  */
 #define NUMBER_REASON "has a number that isn't finite"
-#define CHILD_REASON "got a node without a name, or one that is in a tree already"
+#define CHILD_REASON "got a child without a name or a text, or one that is in a tree"
 
 /**
  * Put a node into a new object.
@@ -193,7 +193,7 @@ static size_t check_children(void) {
   struct json *number = json_number(1);
   struct json *owner = put_into_array(number);
   tree = put_into_array(number);
-  failure_count += check_refusal("an array and a child of another one", tree, JSON_BAD_ARGUMENT, "a node was added without a name, or it is in a tree already");
+  failure_count += check_refusal("an array and a child of another one", tree, JSON_BAD_ARGUMENT, "a child was added without a name or a text, or it is in a tree already");
   tree = put_into_array(number);
   char name[MOST_SHOWN_BYTES + 1];
   memset(name, 'n', sizeof(name) - 1);
@@ -206,7 +206,7 @@ static size_t check_children(void) {
 
   number = json_number(1);
   tree = put_into_object(NULL, number);
-  return failure_count + check_refusal("an object and a child without a name", tree, JSON_BAD_ARGUMENT, "a node was added without a name, or it is in a tree already");
+  return failure_count + check_refusal("an object and a child without a name", tree, JSON_BAD_ARGUMENT, "a child was added without a name or a text, or it is in a tree already");
 }
 
 /**

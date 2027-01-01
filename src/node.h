@@ -106,6 +106,16 @@ struct json {
 };
 
 /**
+ * Let an object remember why it could not take a member, for the one who writes the tree.
+ *
+ * @param struct json *object
+ *   The object. Another node and NULL have no place for a reason, so nothing happens then.
+ * @param enum json_status refusal
+ *   The reason, which isn't JSON_OK. An earlier one stays.
+ */
+void json_internal_remember_refusal(struct json *object, enum json_status refusal);
+
+/**
  * Create a string from characters that were made for it, or free them.
  *
  * @param char *text
