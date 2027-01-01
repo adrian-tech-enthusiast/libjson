@@ -65,8 +65,8 @@ You need a C compiler, such as `gcc` or `clang`. These libraries come first:
 | Library | Version | What it does here |
 |---|---|---|
 | [liballocator](https://github.com/adrian-tech-enthusiast/liballocator#installation) | [4.2.0](https://github.com/adrian-tech-enthusiast/liballocator/releases/tag/v4.2.0) or later | gives the memory, and lets your program replace where it comes from |
-| [libstr](https://github.com/adrian-tech-enthusiast/libstr#installation) | [6.3.0](https://github.com/adrian-tech-enthusiast/libstr/releases/tag/v6.3.0) or later | reads and builds texts |
-| [libfile](https://github.com/adrian-tech-enthusiast/libfile#installation) | [4.2.0](https://github.com/adrian-tech-enthusiast/libfile/releases/tag/v4.2.0) or later | reads and writes files |
+| [libstr](https://github.com/adrian-tech-enthusiast/libstr#installation) | [6.4.0](https://github.com/adrian-tech-enthusiast/libstr/releases/tag/v6.4.0) or later | reads and builds texts |
+| [libfile](https://github.com/adrian-tech-enthusiast/libfile#installation) | [4.2.1](https://github.com/adrian-tech-enthusiast/libfile/releases/tag/v4.2.1) or later | reads and writes files |
 
 The build also needs these two, which are only headers. `.github/build.sh` fetches them. A program
 that uses libjson doesn't need them:
@@ -83,12 +83,12 @@ Only the tests need [libtest](https://github.com/adrian-tech-enthusiast/libtest)
 
 The newest version is on the
 [releases page](https://github.com/adrian-tech-enthusiast/libjson/releases). These commands install
-version 6.2.0:
+version 6.3.0:
 
 1. Download the library and its headers:
 
    ```bash
-   VERSION=v6.2.0
+   VERSION=v6.3.0
    sudo curl -fL https://github.com/adrian-tech-enthusiast/libjson/releases/download/$VERSION/libjson.so.6 -o /usr/local/lib/libjson.so.6
    sudo ln -sf libjson.so.6 /usr/local/lib/libjson.so
    for header in json json_file json_find json_members json_status_codes json_text json_tree; do
@@ -356,6 +356,7 @@ where it stands:
 | [`json_text.h`](include/json_text.h) | `json_decode()`, `json_encode()` | convert between a text and a tree of nodes |
 | [`json_file.h`](include/json_file.h) | `json_open()`, `json_save()` | the same, for a file |
 | [`json_status_codes.h`](include/json_status_codes.h) | `json_error_text()` | makes one sentence of a reason and its place |
+| | `json_refuse()` | writes a refusal of your own into the same error, for what only your library can know about its objects |
 | | `json_status_text()` | gives the sentence for a status |
 | [`json_tree.h`](include/json_tree.h) | `json_string()`, `json_number()`, `json_bool()`, `json_null()`, `json_array()`, `json_object()` | make a node of each type |
 | | `json_numbers()`, `json_node_to_numbers()` | make a node of a whole array of numbers, and give them |

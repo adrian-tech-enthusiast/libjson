@@ -15,7 +15,7 @@
 
 /**
  * @file json_error_unit_tests.c
- * @brief The tests of the reasons, and of json_error_text().
+ * @brief The tests of the reasons, of json_error_text() and of json_refuse().
  */
 
 #include <errno.h>
@@ -65,6 +65,40 @@ struct wrong_text {
    * @var const char *reason.
    */
   const char *reason;
+};
+
+/**
+ * A reason of another library, and what stands in the error.
+ */
+struct own_reason {
+
+  /**
+   * What it is, for the report.
+   *
+   * @var const char *name.
+   */
+  const char *name;
+
+  /**
+   * How many letters stand in front of the text.
+   *
+   * @var size_t letter_count.
+   */
+  size_t letter_count;
+
+  /**
+   * The text behind them.
+   *
+   * @var const char *text.
+   */
+  const char *text;
+
+  /**
+   * What the error has behind the letters.
+   *
+   * @var const char *shown_text.
+   */
+  const char *shown_text;
 };
 
 /**
@@ -471,6 +505,63 @@ static size_t check_empty_errors(void) {
   return failure_count + unit_test_text("json_error_text() after a right text", text, "");
 }
 
+/**
+ * Check what json_refuse() makes of a reason: one that is too long is cut between two characters,
+ * and a control character becomes a space.
+ *
+ * @return size_t
+ *   The number of failures.
+ */
+static size_t check_own_reasons(void) {
+  static const struct own_reason reasons[] = {
+    {"a short reason", 0, "the rows differ in length", "the rows differ in length"},
+    {"a reason that just fits", JSON_REASON_SIZE - 3, "yz", "yz"},
+    {"a reason with one letter too many", JSON_REASON_SIZE - 3, "yzz", "yz"},
+    {"a reason whose last letter has two bytes and fits", JSON_REASON_SIZE - 3, "\xC3\xA9", "\xC3\xA9"},
+    {"a reason whose last letter would be cut in two", JSON_REASON_SIZE - 2, "\xC3\xA9", ""},
+    {"a reason with a line break, a tab and a delete", 2, "\na\tb\x7F", " a b "},
+    {"a reason with a control character of two bytes", 2, "\xC2\x85z", " z"},
+    {"a reason that is the empty text", 0, "", ""},
+  };
+  size_t failure_count = 0;
+  for (size_t i = 0; i < sizeof(reasons) / sizeof(reasons[0]); i++) {
+    char letters[JSON_REASON_SIZE] = "";
+    memset(letters, 'x', reasons[i].letter_count);
+    char reason[2 * JSON_REASON_SIZE];
+    char expected[2 * JSON_REASON_SIZE];
+    (void)snprintf(reason, sizeof(reason), "%s%s", letters, reasons[i].text); // It fits.
+    (void)snprintf(expected, sizeof(expected), "%s%s", letters, reasons[i].shown_text); // It fits.
+    struct json_error error = {.reason = "as before"};
+    json_refuse(&error, JSON_WRONG_FORM, reason);
+    failure_count += unit_test_text(reasons[i].name, error.reason, expected);
+  }
+  return failure_count;
+}
+
+/**
+ * Check what json_refuse() leaves of an earlier error, and its calls without an error and without a
+ * reason.
+ *
+ * @return size_t
+ *   The number of failures.
+ */
+static size_t check_refused_again(void) {
+  struct json_error error = {.status = JSON_READ_FAILED, .line = 3, .column = 14, .system_error = EIO, .reason = "a comma is expected here"};
+  json_refuse(&error, JSON_TOO_SMALL, "the table has no row");
+  size_t failure_count = unit_test_report("a second refusal", "it has the new status", error.status == JSON_TOO_SMALL);
+  failure_count += unit_test_report("a second refusal", "it has no place, and no number of the system", error.line == 0 && error.column == 0 && error.system_error == 0);
+  char text[JSON_ERROR_TEXT_SIZE] = "as before";
+  json_error_text(&error, text);
+  failure_count += unit_test_text("the sentence of a second refusal", text, "the table has no row");
+
+  json_refuse(&error, JSON_WRONG_FORM, &error.reason[4]);
+  failure_count += unit_test_text("a reason that stands in the error itself", error.reason, "table has no row");
+  json_refuse(NULL, JSON_WRONG_FORM, "nobody wants it");
+  json_refuse(&error, JSON_NO_MEMORY, NULL);
+  bool is_empty = (error.status == JSON_NO_MEMORY && error.reason[0] == '\0');
+  return failure_count + unit_test_report("a refusal without a reason", "it has its status and the empty text", is_empty);
+}
+
 /** {@inheritdoc} */
 size_t run_json_error_unit_tests(void) {
   size_t failure_count = check_structure();
@@ -483,5 +574,7 @@ size_t run_json_error_unit_tests(void) {
   failure_count += check_mistakes_beside_zero_bytes();
   failure_count += check_longest_error();
   failure_count += check_empty_errors();
+  failure_count += check_own_reasons();
+  failure_count += check_refused_again();
   return failure_count;
 }
