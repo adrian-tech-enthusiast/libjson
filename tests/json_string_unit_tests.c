@@ -411,7 +411,7 @@ static size_t check_saved_string(void) {
   struct json *value = json_string(characters);
   size_t failure_count = (json_save(value, STRING_FILE, NULL) != JSON_OK);
   json_destroy(&value);
-  struct json *opened = json_open(STRING_FILE, NULL);
+  struct json *opened = json_open(STRING_FILE, JSON_NO_LIMIT, NULL);
   const char *opened_characters = json_node_to_text(opened);
   failure_count += unit_test_text("a string from a file", opened_characters, characters);
   json_destroy(&opened);

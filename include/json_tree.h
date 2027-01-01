@@ -33,7 +33,14 @@
 
 #include <stdbool.h>
 #include <stddef.h>
+#include <stdint.h>
 #include "json_status_codes.h"
+
+/**
+ * The limit that takes everything: a file of every size for json_open(). A limit of 0 is refused,
+ * so this name has to be written.
+ */
+#define JSON_NO_LIMIT SIZE_MAX
 
 /**
  * What a node is.

@@ -21,6 +21,8 @@ nodes, builds and searches that tree, and writes it back as text.
 - **Wrong input is refused, with a status, the reason and its place:** a text that isn't valid JSON
   gives NULL. So does one where arrays and objects lie inside each other more than 512 levels deep
   (`JSON_MAX_DEPTH`).
+- **A file has a limit:** `json_open()` takes the most bytes that your program wants to read, so a
+  path such as `/dev/zero` can't take all the memory.
 - **No surprises for your program:** the library prints nothing, and its memory comes from
   liballocator, so your program decides about both.
 
@@ -117,6 +119,11 @@ It reads an array of objects, and prints one line for each of them:
 #include <json.h>
 
 /**
+ * The most bytes of a file that this program reads: 1 MB. JSON_NO_LIMIT takes every file.
+ */
+#define LARGEST_FILE 1000000
+
+/**
  * Print the name and the age of a person. It gives the status of the age, and JSON_WRONG_TYPE for
  * a person without a name.
  */
@@ -139,7 +146,7 @@ static enum json_status print_person(const struct json *person) {
 
 int main(void) {
   struct json_error error;
-  struct json *people = json_open("people.json", &error);
+  struct json *people = json_open("people.json", LARGEST_FILE, &error);
   if (people == NULL) {
     char reason[JSON_ERROR_TEXT_SIZE];
     json_error_text(&error, reason);

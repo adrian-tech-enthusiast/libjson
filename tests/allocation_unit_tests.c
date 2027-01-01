@@ -375,7 +375,7 @@ static enum allocator_job_result decode_text(void *context) {
 static enum allocator_job_result open_file(void *context) {
   (void)context;
   struct json_error error = {.line = 1, .column = 1};
-  struct json *tree = json_open(OPENED_FILE, &error);
+  struct json *tree = json_open(OPENED_FILE, JSON_NO_LIMIT, &error);
   if (tree == NULL) {
     bool is_memory_missing = is_about_memory(&error) && error.system_error == 0;
     return find_refusal(is_memory_missing);
