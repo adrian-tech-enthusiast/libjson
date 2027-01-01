@@ -182,7 +182,8 @@ void json_array_add(struct json *array, struct json *child);
  *
  * Nobody looks whether the object has this name already, because that would take longer with each
  * member. Names should be unique, and programs differ in what they do with a second one (RFC 8259,
- * section 4). json_find() gives the first one, and json_encode() writes both.
+ * section 4). json_find() gives the first one, json_encode() writes both, and json_check_members()
+ * refuses the second.
  *
  * @param struct json *object
  *   The object. With NULL or another node, the child is freed and nothing else happens.

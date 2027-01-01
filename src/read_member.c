@@ -106,30 +106,28 @@ static enum json_status refuse_call(const struct member_call *call, const char *
  *   The same status, for the caller to give back.
  */
 static enum json_status refuse_member(const struct member_call *call, enum json_status status, const char *what_is_wrong) {
-  char reason[JSON_REASON_SIZE];
-  json_internal_describe_member(call->name, what_is_wrong, reason);
-  json_internal_set_error(call->error, status, reason);
+  json_internal_set_member_error(call->error, status, call->name, what_is_wrong);
   return status;
 }
 
 /**
- * Refuse a node that a member is read from, because it is no object.
+ * Look whether a call has a name, and an object to read from.
  *
  * @param const struct member_call *call
  *   The call.
  *
  * @return enum json_status
- *   JSON_WRONG_TYPE, for the caller to give back.
+ *   JSON_OK when it has both. Otherwise why not.
  */
-static enum json_status refuse_object(const struct member_call *call) {
-  if (call->object->name == NULL) {
-    json_internal_set_error(call->error, JSON_WRONG_TYPE, "the value isn't an object");
+static enum json_status look_at_object(const struct member_call *call) {
+  if (call->object == NULL || call->name == NULL) {
+    return refuse_call(call, (call->object == NULL) ? "there is no object" : "there is no name");
+  }
+  if (call->object->type != JSON_OBJECT) {
+    json_internal_set_object_error(call->error, call->object);
     return JSON_WRONG_TYPE;
   }
-
-  // The node is a member itself, and the reason is about that one.
-  const struct member_call call_of_object = {.object = call->object, .name = call->object->name, .error = call->error};
-  return refuse_member(&call_of_object, JSON_WRONG_TYPE, type_reasons[JSON_OBJECT]);
+  return JSON_OK;
 }
 
 /**
@@ -152,11 +150,9 @@ static enum json_status find_member(const struct member_call *call, enum json_ty
   }
 
   *member_out = NULL;
-  if (call->object == NULL || call->name == NULL) {
-    return refuse_call(call, (call->object == NULL) ? "there is no object" : "there is no name");
-  }
-  if (call->object->type != JSON_OBJECT) {
-    return refuse_object(call);
+  enum json_status status = look_at_object(call);
+  if (status != JSON_OK) {
+    return status;
   }
 
   const struct json *member = json_find(call->object, call->name);

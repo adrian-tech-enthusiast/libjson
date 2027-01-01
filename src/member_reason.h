@@ -22,6 +22,7 @@
 #define MEMBER_REASON_H
 
 #include "../include/json_status_codes.h"
+#include "../include/json_tree.h"
 
 /**
  * Write what is wrong with a member: the member "port" is missing.
@@ -36,5 +37,29 @@
  *   Receives the reason.
  */
 void json_internal_describe_member(const char *name, const char *what_is_wrong, char reason_out[static JSON_REASON_SIZE]);
+
+/**
+ * Write down what is wrong with a member.
+ *
+ * @param struct json_error *error
+ *   Receives the reason; NULL when the caller doesn't want it.
+ * @param enum json_status status
+ *   The kind of the refusal.
+ * @param const char *name
+ *   The name of the member, as json_internal_describe_member() takes it.
+ * @param const char *what_is_wrong
+ *   What follows the name.
+ */
+void json_internal_set_member_error(struct json_error *error, enum json_status status, const char *name, const char *what_is_wrong);
+
+/**
+ * Write down that a node isn't an object, with its name when it has one.
+ *
+ * @param struct json_error *error
+ *   Receives JSON_WRONG_TYPE and the reason; NULL when the caller doesn't want it.
+ * @param const struct json *node
+ *   The node, which isn't NULL.
+ */
+void json_internal_set_object_error(struct json_error *error, const struct json *node);
 
 #endif // MEMBER_REASON_H

@@ -102,6 +102,16 @@ enum json_status {
    * An object has no member with the name.
    */
   JSON_MEMBER_MISSING = 11,
+
+  /**
+   * An object has a member whose name the program doesn't know.
+   */
+  JSON_MEMBER_UNKNOWN = 12,
+
+  /**
+   * An object has two members with one name.
+   */
+  JSON_MEMBER_TWICE = 13,
 };
 
 /**
