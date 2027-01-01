@@ -91,8 +91,8 @@ struct json* json_decode(const char *text, struct json_error *error);
  * All other characters stay as they are, so a tree in UTF-8 gives JSON in UTF-8.
  *
  * The decimal sign of a number is a point, whatever language the program has set, and json_decode()
- * reads the same number back, bit for bit. That can take 17 digits: 0.5 is written as 0.5, and 0.1
- * as 0.10000000000000001.
+ * reads the same number back, bit for bit. It has as few digits as printf() needs for that: 0.1 is
+ * written as 0.1, and 0.1 + 0.2 as 0.30000000000000004.
  *
  * @param const struct json *node
  *   The root of the tree, or any node in it: the text has this node with what is in it, and

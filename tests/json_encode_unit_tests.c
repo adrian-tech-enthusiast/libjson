@@ -53,14 +53,14 @@ static size_t check_documents(void) {
 }
 
 /**
- * Check the texts of numbers: the short form where it is exact, and 17 digits elsewhere.
+ * Check the texts of numbers: as a person types them, and up to 17 digits where they are needed.
  *
  * @return size_t
  *   The number of failures.
  */
 static size_t check_numbers(void) {
-  const double numbers[] = {0.0, -0.0, 30.0, 2.5, 0.1, 100000.0, -2.5e17};
-  const char *const texts[] = {"0", "-0", "30", "2.5", "0.10000000000000001", "100000", "-2.5e+17"};
+  const double numbers[] = {0.0, -0.0, 30.0, 2.5, 0.1, 3.14, 1e-7, 123456789.125, 1.0 / 3.0, 0.1 + 0.2, 100000.0, 9007199254740992.0, 42417000000000000.0, -2.5e17, DBL_TRUE_MIN, DBL_MAX};
+  const char *const texts[] = {"0", "-0", "30", "2.5", "0.1", "3.14", "1e-07", "123456789.125", "0.3333333333333333", "0.30000000000000004", "100000", "9007199254740992", "4.2417e+16", "-2.5e+17", "5e-324", "1.7976931348623157e+308"};
   size_t failure_count = 0;
   for (size_t i = 0; i < sizeof(numbers) / sizeof(numbers[0]); i++) {
     struct json *node = json_number(numbers[i]);

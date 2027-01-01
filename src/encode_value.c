@@ -21,6 +21,7 @@
 #include <math.h>
 #include <stdbool.h>
 #include <stddef.h>
+#include <str_number.h>
 #include "../include/json_text.h"
 #include "encode_string.h"
 #include "encode_value.h"
@@ -109,7 +110,10 @@ static enum json_status encode_number(struct str_buffer *buffer, const struct js
     *wrong_node_out = node;
     return JSON_NOT_FINITE;
   }
-  str_buffer_append_double(buffer, number);
+
+  char text[STR_DOUBLE_TEXT_SIZE];
+  str_write_short_double(number, text);
+  str_buffer_append(buffer, text);
   return JSON_OK;
 }
 

@@ -35,6 +35,7 @@
 #include "json_limits_unit_tests.h"
 #include "json_node_unit_tests.h"
 #include "json_open_unit_tests.h"
+#include "json_number_text_unit_tests.h"
 #include "json_numbers_unit_tests.h"
 #include "json_read_member_unit_tests.h"
 #include "json_refusal_unit_tests.h"
@@ -66,6 +67,7 @@ static const struct unit_test_group groups[] = {
   {"json_numbers()", run_json_numbers_unit_tests, NULL},
   {"adding members", run_json_add_member_unit_tests, NULL},
   {"numbers in every language", run_json_language_unit_tests, NULL},
+  {"random numbers in two languages", run_json_number_text_unit_tests, NULL},
   {"random trees and texts", run_json_round_trip_unit_tests, NULL},
   {"json_status_text()", run_status_unit_tests, NULL},
   {"missing memory", run_allocation_unit_tests, "build"},
