@@ -66,6 +66,10 @@ looks at its type and its limits, and says what is wrong with its name. `json_ad
 siblings add a member without a node of your own. `json_check_members()` refuses the names that your
 program doesn't know.
 
+`json_numbers()` and `json_add_numbers()` put a whole array of numbers into one node, whose type is
+the new `JSON_NUMBERS`. Only a tree that your program built with them has one: `json_decode()` makes
+a `JSON_ARRAY` as before.
+
 ## From version 4 to version 5
 
 **Begin with each `json_push()`.** A refused child stayed yours in version 4. Now the library frees

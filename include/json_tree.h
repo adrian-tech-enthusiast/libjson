@@ -81,6 +81,15 @@ enum json_type {
    * The word null. That is a node, and not the pointer NULL.
    */
   JSON_NULL,
+
+  /**
+   * An array of numbers in one block, which json_numbers() makes and json_node_to_numbers()
+   * reads. It has no child nodes. json_encode() writes it as an array, and a text that
+   * json_decode() reads never gives one: its arrays are JSON_ARRAY, so what was written as this
+   * type comes back as JSON_ARRAY, with a node for each number. A node takes 72 bytes there, and
+   * a number in the block takes 8.
+   */
+  JSON_NUMBERS,
 };
 
 /**
@@ -151,6 +160,23 @@ struct json* json_array(void);
  *   The node. NULL when the memory is missing.
  */
 struct json* json_object(void);
+
+/**
+ * Create an array of numbers in one block.
+ *
+ * A node of its own for each number takes nine times the room of the number. This node takes the
+ * room of the numbers and of one node, so it is for the weights of a model and other long lists.
+ * A number that is NaN or infinite is kept, as json_number() keeps it.
+ *
+ * @param const double *numbers
+ *   The numbers, which the node copies. With a count of 0, it may be NULL.
+ * @param size_t count
+ *   How many there are.
+ *
+ * @return struct json*
+ *   The node. NULL when the numbers are NULL with a count above 0, or the memory is missing.
+ */
+struct json* json_numbers(const double *numbers, size_t count);
 
 /**
  * Add an element to the end of an array.
@@ -246,7 +272,8 @@ const char* json_name(const struct json *node);
  *   The array or the object, or NULL.
  *
  * @return const struct json*
- *   The child. NULL when there is none, or the node is no array and no object.
+ *   The child. NULL when there is none, or the node is no array and no object. A node of
+ *   JSON_NUMBERS has no child nodes.
  */
 const struct json* json_first_child(const struct json *container);
 
@@ -262,9 +289,11 @@ const struct json* json_first_child(const struct json *container);
 const struct json* json_next(const struct json *node);
 
 /**
- * Count the elements of an array, or the members of an object.
+ * Count the elements of an array, the members of an object, or the numbers of a node of
+ * JSON_NUMBERS.
  *
- * What is inside one of them doesn't count. The function walks along all of them.
+ * What is inside one of them doesn't count. For an array and an object, the function walks along
+ * all of them.
  *
  * @param const struct json *container
  *   The node, or NULL.
@@ -335,5 +364,17 @@ enum json_status json_node_to_int(const struct json *node, int *value_out);
  *   JSON_BAD_ARGUMENT when a pointer is NULL.
  */
 enum json_status json_node_to_bool(const struct json *node, bool *value_out);
+
+/**
+ * Give the numbers of a node of JSON_NUMBERS.
+ *
+ * @param const struct json *node
+ *   The node, or NULL.
+ *
+ * @return const double*
+ *   The numbers, as many as json_count() says, which stay the node's. NULL when the node is
+ *   something else, and for a node without numbers.
+ */
+const double* json_node_to_numbers(const struct json *node);
 
 #endif // JSON_TREE_H

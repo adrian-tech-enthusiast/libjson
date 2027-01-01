@@ -302,6 +302,20 @@ void json_add_text(struct json *object, const char *name, const char *text);
 void json_add_bool(struct json *object, const char *name, bool value);
 
 /**
+ * Add a member that is an array of numbers in one block, as json_numbers() makes it.
+ *
+ * @param struct json *object
+ *   The object.
+ * @param const char *name
+ *   The name of the member, which the object copies.
+ * @param const double *numbers
+ *   The numbers, which the object copies. With a count of 0, it may be NULL.
+ * @param size_t count
+ *   How many there are.
+ */
+void json_add_numbers(struct json *object, const char *name, const double *numbers, size_t count);
+
+/**
  * Add a member that is an empty array, and give the array to fill it.
  *
  * @param struct json *object

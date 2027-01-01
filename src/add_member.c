@@ -95,3 +95,14 @@ struct json* json_add_object(struct json *object, const char *name) {
   struct json *new_object = json_object();
   return add_container(object, name, new_object);
 }
+
+/** {@inheritdoc} */
+void json_add_numbers(struct json *object, const char *name, const double *numbers, size_t count) {
+  // Without this question, the missing numbers would look like missing memory.
+  if (numbers == NULL && count > 0) {
+    json_internal_remember_refusal(object, JSON_BAD_ARGUMENT);
+    return;
+  }
+  struct json *node = json_numbers(numbers, count);
+  json_object_add(object, name, node);
+}
