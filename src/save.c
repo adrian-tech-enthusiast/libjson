@@ -19,7 +19,7 @@
  */
 
 #include <allocator.h>
-#include <filehelper.h>
+#include <file.h>
 #include "../include/json_file.h"
 #include "../include/json_text.h"
 #include "file_error.h"

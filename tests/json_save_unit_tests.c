@@ -27,7 +27,7 @@
 #include <stdio.h>
 #include <sys/stat.h>
 #include <unistd.h>
-#include <filehelper.h>
+#include <file.h>
 #include <test.h>
 #include <test_files.h>
 #include <test_surroundings.h>

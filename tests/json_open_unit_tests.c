@@ -28,7 +28,7 @@
 #include <stdio.h>
 #include <string.h>
 #include <unistd.h>
-#include <filehelper.h>
+#include <file.h>
 #include <test.h>
 #include <test_files.h>
 #include "json_open_unit_tests.h"

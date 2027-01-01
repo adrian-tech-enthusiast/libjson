@@ -20,7 +20,7 @@
 
 #include <stddef.h>
 #include <allocator.h>
-#include <filehelper.h>
+#include <file.h>
 #include "../include/json_file.h"
 #include "decode.h"
 #include "error.h"
