@@ -19,8 +19,10 @@
  *   other way.
  */
 
+#include <stddef.h>
 #include <string.h>
-#include <strutils.h>
+#include <utf8.h>
+#include "../include/json_text.h"
 #include "decode.h"
 #include "decode_value.h"
 #include "error.h"
@@ -30,60 +32,56 @@
  *
  * @param struct json_decoder *decoder
  *   The decoder, at the start of the text and without a reason.
+ * @param struct json **tree_out
+ *   Receives the tree, and NULL when the answer isn't JSON_OK.
  *
- * @return struct json*
- *   The tree. NULL when the text is refused, with the reason in the decoder, or
- *   when the memory is missing.
+ * @return enum json_status
+ *   JSON_OK when the text is a tree now. Otherwise why not, with the reason in the decoder, which
+ *   only JSON_NO_MEMORY doesn't have.
  */
-static struct json* decode_text(struct json_decoder *decoder) {
+static enum json_status decode_text(struct json_decoder *decoder, struct json **tree_out) {
+  *tree_out = NULL;
+
   // RFC 8259 lets a parser refuse the mark (section 8.1). An editor doesn't show it, so the
   // usual reason would point at a right character.
   size_t length = (size_t)(decoder->end - decoder->position);
-  if (st_byte_order_mark_length(decoder->position, length) > 0) {
-    json_internal_refuse(decoder, decoder->position, "a byte order mark stands before the JSON text");
-    return NULL;
+  if (utf8_measure_byte_order_mark(decoder->position, length) > 0) {
+    return json_internal_refuse(decoder, decoder->position, "a byte order mark stands before the JSON text");
   }
 
-  struct json *tree = json_internal_decode_value(decoder);
-  if (tree == NULL) {
-    return NULL;
+  enum json_status status = json_internal_decode_value(decoder, tree_out);
+  if (status != JSON_OK) {
+    return status;
   }
 
   // Anything behind the value means that the text holds more than one, or that it is damaged.
   if (decoder->position != decoder->end) {
-    json_internal_refuse(decoder, decoder->position, "nothing may follow the value");
-    json_destroy(tree);
-    return NULL;
+    json_destroy(tree_out);
+    return json_internal_refuse(decoder, decoder->position, "nothing may follow the value");
   }
-  return tree;
+  return JSON_OK;
 }
 
 /** {@inheritdoc} */
 struct json* json_internal_decode_text(const char *text, size_t length, struct json_error *error) {
   struct json_decoder decoder = {.position = text, .end = &text[length], .reason = NULL};
-  struct json *tree = decode_text(&decoder);
-  if (tree != NULL) {
-    return tree;
-  }
-
-  if (decoder.reason == NULL) {
-    json_internal_set_error(error, "the memory is missing", 0, 0);
+  struct json *tree = NULL;
+  enum json_status status = decode_text(&decoder, &tree);
+  if (status == JSON_OK) {
+    json_internal_clear_error(error);
+  } else if (status == JSON_NO_MEMORY) {
+    json_internal_set_error(error, status, "the memory is missing");
   } else {
     size_t position = (size_t)(decoder.position - text);
-    json_internal_set_error_in_text(error, decoder.reason, text, position);
+    json_internal_set_error_in_text(error, status, decoder.reason, text, position);
   }
-  return NULL;
+  return tree;
 }
 
 /** {@inheritdoc} */
-struct json* json_decode(const char *text) {
-  return json_decode_with_error(text, NULL);
-}
-
-/** {@inheritdoc} */
-struct json* json_decode_with_error(const char *text, struct json_error *error) {
+struct json* json_decode(const char *text, struct json_error *error) {
   if (text == NULL) {
-    json_internal_set_error(error, "there is no text", 0, 0);
+    json_internal_set_error(error, JSON_BAD_ARGUMENT, "there is no text");
     return NULL;
   }
 

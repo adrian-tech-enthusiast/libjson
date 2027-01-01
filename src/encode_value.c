@@ -18,95 +18,114 @@
  * @brief Write the value of each type of node as JSON. A string has a file of its own.
  */
 
+#include <math.h>
+#include <stdbool.h>
+#include "../include/json_text.h"
 #include "encode_string.h"
 #include "encode_value.h"
 #include "node.h"
 
 /**
- * Append a part of the text that needs no escapes.
- *
- * @param struct st_buffer *buffer
- *   The buffer.
- * @param const char *part
- *   The part.
- */
-static void append(struct st_buffer *buffer, const char *part) {
-  (void)st_buffer_append(buffer, part); // The buffer remembers when it refuses a piece.
-}
-
-/**
  * Append the children of an array or an object, with the commas between them.
  *
- * @param struct st_buffer *buffer
+ * @param struct str_buffer *buffer
  *   The buffer.
  * @param const struct json *container
  *   The array or the object.
  * @param size_t level
  *   The number of arrays and objects around the children, with this one.
+ * @param const struct json **wrong_node_out
+ *   Receives the node that can't be written, only when the answer isn't JSON_OK.
  *
- * @return int
- *   0 on success. 1 when something lies too deep.
+ * @return enum json_status
+ *   JSON_OK when all of them are written.
  */
-static int encode_children(struct st_buffer *buffer, const struct json *container, size_t level) {
+static enum json_status encode_children(struct str_buffer *buffer, const struct json *container, size_t level, const struct json **wrong_node_out) {
   for (const struct json *child = container->first_child; child != NULL; child = child->next) {
     if (child->previous != NULL) {
-      append(buffer, ",");
+      str_buffer_append(buffer, ",");
     }
-    if (child->key != NULL) {
-      json_internal_encode_string(buffer, child->key);
-      append(buffer, ":");
+    if (child->name != NULL) {
+      json_internal_encode_string(buffer, child->name);
+      str_buffer_append(buffer, ":");
     }
-    if (json_internal_encode_value(buffer, child, level) != 0) {
-      return 1;
+    enum json_status status = json_internal_encode_value(buffer, child, level, wrong_node_out);
+    if (status != JSON_OK) {
+      return status;
     }
   }
-  return 0;
+  return JSON_OK;
 }
 
 /**
  * Append an array or an object.
  *
- * @param struct st_buffer *buffer
+ * @param struct str_buffer *buffer
  *   The buffer.
  * @param const struct json *container
  *   The array or the object.
  * @param size_t level
  *   The number of arrays and objects around this one.
+ * @param const struct json **wrong_node_out
+ *   Receives the node that can't be written, only when the answer isn't JSON_OK.
  *
- * @return int
- *   0 on success. 1 when something lies too deep.
+ * @return enum json_status
+ *   JSON_OK when it is written. Otherwise why not.
  */
-static int encode_container(struct st_buffer *buffer, const struct json *container, size_t level) {
+static enum json_status encode_container(struct str_buffer *buffer, const struct json *container, size_t level, const struct json **wrong_node_out) {
   // One level more than the limit is refused: json_decode() couldn't read the text again,
   // and the calls inside each other could use up the stack.
-  if (level >= JSON_MAX_DEPTH) {
-    return 1;
+  enum json_status status = (level >= JSON_MAX_DEPTH) ? JSON_TOO_LARGE : container->refusal;
+  if (status != JSON_OK) {
+    *wrong_node_out = container;
+    return status;
   }
 
-  int is_array = (container->type == JSON_ARRAY);
-  append(buffer, (is_array != 0) ? "[" : "{");
-  if (encode_children(buffer, container, level + 1) != 0) {
-    return 1;
+  bool is_array = (container->type == JSON_ARRAY);
+  str_buffer_append(buffer, is_array ? "[" : "{");
+  status = encode_children(buffer, container, level + 1, wrong_node_out);
+  str_buffer_append(buffer, is_array ? "]" : "}");
+  return status;
+}
+
+/**
+ * Append a number.
+ *
+ * @param struct str_buffer *buffer
+ *   The buffer.
+ * @param const struct json *node
+ *   The number.
+ * @param const struct json **wrong_node_out
+ *   Receives the node when the number isn't finite.
+ *
+ * @return enum json_status
+ *   JSON_OK, or JSON_NOT_FINITE for a number that JSON doesn't have.
+ */
+static enum json_status encode_number(struct str_buffer *buffer, const struct json *node, const struct json **wrong_node_out) {
+  if (!isfinite(node->number)) {
+    *wrong_node_out = node;
+    return JSON_NOT_FINITE;
   }
-  append(buffer, (is_array != 0) ? "]" : "}");
-  return 0;
+  str_buffer_append_double(buffer, node->number);
+  return JSON_OK;
 }
 
 /** {@inheritdoc} */
-int json_internal_encode_value(struct st_buffer *buffer, const struct json *node, size_t level) {
+enum json_status json_internal_encode_value(struct str_buffer *buffer, const struct json *node, size_t level, const struct json **wrong_node_out) {
   if (node->type == JSON_ARRAY || node->type == JSON_OBJECT) {
-    return encode_container(buffer, node, level);
+    return encode_container(buffer, node, level, wrong_node_out);
+  }
+  if (node->type == JSON_NUMBER) {
+    return encode_number(buffer, node, wrong_node_out);
   }
 
   if (node->type == JSON_STRING) {
     json_internal_encode_string(buffer, node->text);
-  } else if (node->type == JSON_NUMBER) {
-    (void)st_buffer_append_double(buffer, node->number); // As in append().
   } else if (node->type == JSON_BOOLEAN) {
-    append(buffer, (node->is_true != 0) ? "true" : "false");
+    str_buffer_append(buffer, (node->number > 0.0) ? "true" : "false");
   } else {
     // JSON_NULL is the only type that is left.
-    append(buffer, "null");
+    str_buffer_append(buffer, "null");
   }
-  return 0;
+  return JSON_OK;
 }

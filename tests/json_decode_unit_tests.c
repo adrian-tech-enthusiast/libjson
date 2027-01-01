@@ -22,7 +22,7 @@
 #include <stddef.h>
 #include <string.h>
 #include <allocator.h>
-#include <strutils.h>
+#include <str_copy.h>
 #include <test.h>
 #include <test_damaged_texts.h>
 #include "json_decode_unit_tests.h"
@@ -92,12 +92,12 @@ static size_t check_right_numbers(void) {
   const double numbers[] = {0.0, -0.0, 10.0, 1.5, 100000.0, 0.002, -5000000000.0, -12.25, 5e-324, 0.0};
   size_t failure_count = 0;
   for (size_t i = 0; i < sizeof(documents) / sizeof(documents[0]); i++) {
-    struct json *node = json_decode(documents[i]);
+    struct json *node = json_decode(documents[i], NULL);
     double number = 99.0;
-    int status = json_node_to_double(node, &number);
-    int is_same = unit_test_is_same_number(number, numbers[i]);
-    failure_count += unit_test_report("json_decode() of a number", documents[i], status == 0 && is_same != 0);
-    json_destroy(node);
+    enum json_status status = json_node_to_double(node, &number);
+    bool is_same = unit_test_is_same_number(number, numbers[i]);
+    failure_count += unit_test_report("json_decode() of a number", documents[i], status == JSON_OK && is_same);
+    json_destroy(&node);
   }
   return failure_count;
 }
@@ -148,17 +148,17 @@ static size_t check_more_behind_value(void) {
  * @param const struct json_error *error
  *   The refusal.
  *
- * @return int
- *   1 when it is; otherwise 0.
+ * @return bool
+ *   True when it is.
  */
-static int is_place_in_text(const char *text, const struct json_error *error) {
+static bool is_place_in_text(const char *text, const struct json_error *error) {
   const char *line = text;
   for (size_t i = 1; i < error->line && line != NULL; i++) {
     const char *line_end = strchr(line, '\n');
     line = (line_end != NULL) ? line_end + 1 : NULL;
   }
   if (line == NULL || error->line == 0) {
-    return 0;
+    return false;
   }
 
   size_t length = strcspn(line, "\n");
@@ -171,14 +171,14 @@ static int is_place_in_text(const char *text, const struct json_error *error) {
  * @param const char *document
  *   A right text, whose value isn't a number.
  *
- * @return int
- *   1 when it is refused; otherwise 0.
+ * @return bool
+ *   True when it is refused.
  */
-static int is_refused_with_more(const char *document) {
+static bool is_refused_with_more(const char *document) {
   char *longer_document = join_texts(document, "x", "");
-  struct json *tree = json_decode(longer_document);
-  int is_refused = longer_document != NULL && tree == NULL;
-  json_destroy(tree);
+  struct json *tree = json_decode(longer_document, NULL);
+  bool is_refused = longer_document != NULL && tree == NULL;
+  json_destroy(&tree);
   allocator_free(longer_document);
   return is_refused;
 }
@@ -200,16 +200,16 @@ static int is_refused_with_more(const char *document) {
  */
 static bool read_damaged_copy(const char *bytes, size_t length, void *context) {
   (void)context; // unit_test_damaged_texts() asks for this argument.
-  char *document = (length > 0) ? st_copy_characters(bytes, length) : st_copy_string("");
-  struct json_error error = {.line = 99, .column = 99, .reason = ""};
-  struct json *tree = json_decode_with_error(document, &error);
+  char *document = (length > 0) ? str_copy_characters(bytes, length) : str_copy_text("");
+  struct json_error error = {.status = JSON_OK, .line = 99, .column = 99};
+  struct json *tree = json_decode(document, &error);
   bool is_right = false;
   if (tree == NULL) {
-    is_right = error.reason[0] != '\0' && is_place_in_text(document, &error);
+    is_right = error.status == JSON_WRONG_FORM && error.reason[0] != '\0' && is_place_in_text(document, &error);
   } else {
     is_right = is_same_after_reading(tree) && is_refused_with_more(document);
   }
-  json_destroy(tree);
+  json_destroy(&tree);
   allocator_free(document);
   return is_right;
 }

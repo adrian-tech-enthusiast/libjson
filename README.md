@@ -11,14 +11,15 @@ nodes, builds and searches that tree, and writes it back as text.
 
 - **Reading and writing:** `json_decode()` and `json_encode()` for a text, `json_open()` and
   `json_save()` for a file.
-- **Building:** one function for each type of value, and `json_array_add()` and `json_object_add()`
-  to put one node into another.
+- **Building without a question after each step:** one function for each type of value, and
+  `json_array_add()` and `json_object_add()` to put one node into another. A tree remembers what
+  went wrong, and `json_encode()` and `json_save()` refuse it and say why.
 - **Searching:** find a node by its path, such as `employee.name`, or by its place in an array, or
   walk through all children with `json_first_child()` and `json_next()`.
 - **Strings as JSON defines them:** an escape such as `\n` or `\u00e9` becomes its character when a
   text is read, and a character that needs an escape gets one when it is written.
-- **Wrong input is refused, with the reason and its place:** a text that isn't valid JSON gives
-  NULL. So does one where arrays and objects lie inside each other more than 512 levels deep
+- **Wrong input is refused, with a status, the reason and its place:** a text that isn't valid JSON
+  gives NULL. So does one where arrays and objects lie inside each other more than 512 levels deep
   (`JSON_MAX_DEPTH`).
 - **No surprises for your program:** the library prints nothing, and its memory comes from
   liballocator, so your program decides about both.
@@ -50,16 +51,17 @@ You need a C compiler, such as `gcc` or `clang`. These libraries come first:
 
 | Library | Version | What it does here |
 |---|---|---|
-| [liballocator](https://github.com/adrian-tech-enthusiast/liballocator#installation) | [3.3.0](https://github.com/adrian-tech-enthusiast/liballocator/releases/tag/v3.3.0) or later | gives the memory, and lets your program replace where it comes from |
-| [libstr](https://github.com/adrian-tech-enthusiast/libstr#installation) | [5.8.0](https://github.com/adrian-tech-enthusiast/libstr/releases/tag/v5.8.0) or later | reads and builds texts |
-| [libfile](https://github.com/adrian-tech-enthusiast/libfile#installation) | [3.7.0](https://github.com/adrian-tech-enthusiast/libfile/releases/tag/v3.7.0) or later | reads and writes files |
+| [liballocator](https://github.com/adrian-tech-enthusiast/liballocator#installation) | [4.0.0](https://github.com/adrian-tech-enthusiast/liballocator/releases/tag/v4.0.0) or later | gives the memory, and lets your program replace where it comes from |
+| [libstr](https://github.com/adrian-tech-enthusiast/libstr#installation) | [6.0.0](https://github.com/adrian-tech-enthusiast/libstr/releases/tag/v6.0.0) or later | reads and builds texts |
+| [libfile](https://github.com/adrian-tech-enthusiast/libfile#installation) | [4.0.0](https://github.com/adrian-tech-enthusiast/libfile/releases/tag/v4.0.0) or later | reads and writes files |
 
-The build also needs this one, which is only a header. `.github/build.sh` fetches it. A program
-that uses libjson doesn't need it:
+The build also needs these two, which are only headers. `.github/build.sh` fetches them. A program
+that uses libjson doesn't need them:
 
 | Library | Version | What it does here |
 |---|---|---|
-| [libnum](https://github.com/adrian-tech-enthusiast/libnum#installation) | [1.9.0](https://github.com/adrian-tech-enthusiast/libnum/releases/tag/v1.9.0) or later | tells whether a number fits an int |
+| [libnum](https://github.com/adrian-tech-enthusiast/libnum#installation) | [2.0.0](https://github.com/adrian-tech-enthusiast/libnum/releases/tag/v2.0.0) or later | liballocator is built with it |
+| [libutf8](https://github.com/adrian-tech-enthusiast/libutf8#installation) | [1.0.1](https://github.com/adrian-tech-enthusiast/libutf8/releases/tag/v1.0.1) or later | writes the character of a `\uXXXX`, and finds a byte order mark |
 
 Only the tests need [libtest](https://github.com/adrian-tech-enthusiast/libtest) and
 [libprng](https://github.com/adrian-tech-enthusiast/libprng), and `.github/build.sh` fetches them.
@@ -70,12 +72,15 @@ The newest version is on the
 [releases page](https://github.com/adrian-tech-enthusiast/libjson/releases). These commands install
 version 5.3.0:
 
-1. Download the library and its header:
+1. Download the library and its headers:
 
    ```bash
    VERSION=v5.3.0
-   sudo curl -fL https://github.com/adrian-tech-enthusiast/libjson/releases/download/$VERSION/libjson.so -o /usr/local/lib/libjson.so
-   sudo curl -fL https://raw.githubusercontent.com/adrian-tech-enthusiast/libjson/$VERSION/include/json.h -o /usr/local/include/json.h
+   sudo curl -fL https://github.com/adrian-tech-enthusiast/libjson/releases/download/$VERSION/libjson.so.5 -o /usr/local/lib/libjson.so.5
+   sudo ln -sf libjson.so.5 /usr/local/lib/libjson.so
+   for header in json json_file json_find json_status_codes json_text json_tree; do
+     sudo curl -fL https://raw.githubusercontent.com/adrian-tech-enthusiast/libjson/$VERSION/include/$header.h -o /usr/local/include/$header.h
+   done
    ```
 
 2. Tell the system where it is. The second command prints the path when it is found:
@@ -92,11 +97,15 @@ the folder in `PREFIX`.
 
 ## Usage
 
-**Who frees what:** a tree is yours, and one `json_destroy()` of its root frees all of it. A node
-that you add to an array or an object belongs to that tree from then on, and a call that refuses it
-frees it. Only a node that is part of a tree already is refused and stays where it is, until
-`json_detach()` gives it back to you. A key, a text or a node that you find in a tree belongs to the
-tree, so you never free it. The text of `json_encode()` is yours, and `allocator_free()` frees it.
+**Who frees what:** a tree is yours, and one `json_destroy(&tree)` of its root frees all of it and
+sets your pointer to NULL. A node that you add to an array or an object belongs to that tree from
+then on, and one that can't be added is freed. Only a node that is part of a tree already stays
+where it is. A name, a text or a node that you find in a tree belongs to the tree, so you never free
+it. The text of `json_encode()` is yours, and `allocator_free()` frees it.
+
+**What a call answers:** a call that can fail in more than one way gives an `enum json_status`, and
+`JSON_OK` is 0. A call that gives a tree or a text gives NULL when it refuses, and writes the status
+and the reason into a `struct json_error`. Who doesn't want to know gives NULL in its place.
 
 ### Example 1: read a file
 
@@ -108,39 +117,45 @@ It reads an array of objects, and prints one line for each of them:
 #include <json.h>
 
 /**
- * Print the name and the age of a person. It gives 1 when one of them is missing or wrong.
+ * Print the name and the age of a person. It gives the status of the age, and JSON_WRONG_TYPE for
+ * a person without a name.
  */
-static int print_person(const struct json *person) {
+static enum json_status print_person(const struct json *person) {
   // What isn't there gives NULL, and the next function refuses it. So one look is enough.
   const struct json *name_node = json_find_node(person, "name", '.');
   const char *name = json_node_to_text(name_node);
-  const struct json *age_node = json_find_node(person, "age", '.');
-  int age = 0;
-  if (name == NULL || json_node_to_int(age_node, &age) != 0) {
-    return 1;
+  if (name == NULL) {
+    return JSON_WRONG_TYPE;
   }
 
-  printf("%s is %d years old.\n", name, age);
-  return 0;
+  const struct json *age_node = json_find_node(person, "age", '.');
+  int age = 0;
+  enum json_status status = json_node_to_int(age_node, &age);
+  if (status == JSON_OK) {
+    printf("%s is %d years old.\n", name, age);
+  }
+  return status;
 }
 
 int main(void) {
   struct json_error error;
-  struct json *people = json_open_with_error("people.json", &error);
+  struct json *people = json_open("people.json", &error);
   if (people == NULL) {
     char reason[JSON_ERROR_TEXT_SIZE];
-    (void)json_error_text(&error, reason, sizeof(reason)); // Each reason fits into this size.
+    json_error_text(&error, reason);
     fprintf(stderr, "people.json can't be read: %s.\n", reason);
     return EXIT_FAILURE;
   }
 
   // Anything else than an array of such objects is a mistake in the file.
-  int failure_count = (json_type(people) == JSON_ARRAY) ? 0 : 1;
-  for (struct json *person = json_first_child(people); person != NULL; person = json_next(person)) {
-    failure_count += print_person(person);
+  int mistake_count = (json_type(people) == JSON_ARRAY) ? 0 : 1;
+  const struct json *person = json_first_child(people);
+  while (person != NULL) {
+    mistake_count += (print_person(person) != JSON_OK);
+    person = json_next(person);
   }
-  json_destroy(people);
-  if (failure_count != 0) {
+  json_destroy(&people);
+  if (mistake_count != 0) {
     fprintf(stderr, "people.json must be an array of objects with a name and an age.\n");
     return EXIT_FAILURE;
   }
@@ -181,44 +196,37 @@ It builds an object, writes it as text, and reads one value back from the text:
 #include <json.h>
 
 int main(void) {
-  // Build {"employee": {"name": "John", "age": 30, "city": "New York"}}. A node that is part of a
-  // tree already would stay where it is. Each call takes every other one over, also when it refuses
-  // it, so only the document is left to free.
+  // Build {"employee": {"name": "John", "age": 30, "city": "New York"}}. An object takes each node
+  // over, so only the document is left to free.
   struct json *employee = json_object();
   struct json *name = json_string("John");
+  json_object_add(employee, "name", name);
   struct json *age = json_number(30);
+  json_object_add(employee, "age", age);
   struct json *home = json_string("New York");
-  int failure_count = json_object_add(employee, "name", name);
-  failure_count += json_object_add(employee, "age", age);
-  failure_count += json_object_add(employee, "city", home);
+  json_object_add(employee, "city", home);
   struct json *document = json_object();
-  failure_count += json_object_add(document, "employee", employee);
+  json_object_add(document, "employee", employee);
 
-  // A node that couldn't be made is refused too, so one look at the sum is enough.
-  if (failure_count != 0) {
-    json_destroy(document);
-    return EXIT_FAILURE;
-  }
-
-  // The text is the caller's to free.
-  char *text = json_encode(document);
-  json_destroy(document);
+  // Whatever went wrong before, such as a node without memory, is said here.
+  struct json_error error;
+  char *text = json_encode(document, &error);
+  json_destroy(&document);
   if (text == NULL) {
+    fprintf(stderr, "The document can't be written: %s.\n", error.reason);
     return EXIT_FAILURE;
   }
   printf("%s\n", text);
 
   // Read the text, and find a value by its path.
-  struct json *decoded = json_decode(text);
+  struct json *decoded = json_decode(text, NULL);
   allocator_free(text);
   const struct json *city_node = json_find_node(decoded, "employee.city", '.');
   const char *city = json_node_to_text(city_node);
-  if (city == NULL) {
-    json_destroy(decoded);
-    return EXIT_FAILURE;
+  if (city != NULL) {
+    printf("The city is %s.\n", city);
   }
-  printf("The city is %s.\n", city);
-  json_destroy(decoded);
+  json_destroy(&decoded);
   return EXIT_SUCCESS;
 }
 ```
@@ -241,13 +249,13 @@ The comma after the second number is missing:
 
 int main(void) {
   struct json_error error;
-  struct json *numbers = json_decode_with_error("[\n  1,\n  2\n  3\n]", &error);
+  struct json *numbers = json_decode("[\n  1,\n  2\n  3\n]", &error);
   if (numbers == NULL) {
     char text[JSON_ERROR_TEXT_SIZE];
-    (void)json_error_text(&error, text, sizeof(text)); // Each reason fits into this size.
+    json_error_text(&error, text);
     printf("The numbers can't be read: %s.\n", text);
   }
-  json_destroy(numbers);
+  json_destroy(&numbers);
   return EXIT_SUCCESS;
 }
 ```
@@ -275,22 +283,23 @@ gcc -o my_program my_program.c libjson.a libfile.a libstr.a liballocator.a
 
 ## API
 
-Each function is described in [`include/json.h`](include/json.h):
+`json.h` includes the other headers, and each of them can stand alone. Each function is described
+where it stands:
 
-| Function | What it does |
-|---|---|
-| `json_decode()`, `json_encode()` | convert between a text and a tree of nodes |
-| `json_open()`, `json_save()` | the same, for a file |
-| `json_decode_with_error()`, `json_open_with_error()`, `json_error_text()` | read a text or a file, and say why and where it was refused |
-| `json_string()`, `json_number()`, `json_bool()`, `json_null()`, `json_array()`, `json_object()` | make a node of each type |
-| `json_array_add()`, `json_object_add()` | put a node into an array, or into an object under a key |
-| `json_detach()` | take a node out of its array or object |
-| `json_find_node()`, `json_find_node_by_index()` | find a node by its path or its place |
-| `json_count()` | count the elements of an array or the members of an object |
-| `json_get_object()`, `json_get_array()` | find an object or an array by its path |
-| `json_type()`, `json_key()`, `json_first_child()`, `json_next()` | tell what a node is and what it is called, and walk through a tree |
-| `json_node_to_text()`, `json_node_to_double()`, `json_node_to_int()`, `json_node_to_bool()` | read a node's value, or refuse the node |
-| `json_destroy()` | free a node with everything in it |
+| Header | Function | What it does |
+|---|---|---|
+| [`json_text.h`](include/json_text.h) | `json_decode()`, `json_encode()` | convert between a text and a tree of nodes |
+| [`json_file.h`](include/json_file.h) | `json_open()`, `json_save()` | the same, for a file |
+| [`json_status_codes.h`](include/json_status_codes.h) | `json_error_text()` | makes one sentence of a reason and its place |
+| | `json_status_text()` | gives the sentence for a status |
+| [`json_tree.h`](include/json_tree.h) | `json_string()`, `json_number()`, `json_bool()`, `json_null()`, `json_array()`, `json_object()` | make a node of each type |
+| | `json_array_add()`, `json_object_add()` | put a node into an array, or into an object under a name |
+| | `json_type()`, `json_name()`, `json_first_child()`, `json_next()` | tell what a node is and what it is called, and walk through a tree |
+| | `json_count()` | counts the elements of an array or the members of an object |
+| | `json_node_to_text()`, `json_node_to_double()`, `json_node_to_int()`, `json_node_to_bool()` | read a node's value, or refuse the node |
+| | `json_destroy()` | frees a node with everything in it |
+| [`json_find.h`](include/json_find.h) | `json_find_node()`, `json_find_node_by_index()` | find a node by its path or its place |
+| | `json_get_object()`, `json_get_array()` | find an object or an array by its path |
 
 ## How it is built
 
@@ -298,20 +307,22 @@ Each file of `src/` is one part, and each one calls only those above it:
 
 | File | What it does |
 |---|---|
-| `read_node.c` | gives the type, the key, the neighbors and the value of one node |
+| `status_codes.c` | has the sentence of each status |
+| `read_node.c` | gives the type, the name, the neighbors and the value of one node |
 | `node.c` | creates nodes, puts them into each other, and frees them |
 | `find.c` | finds a node in a tree, by its path or by its place |
-| `error.c` | writes down why a text or a file is refused, and finds the line and the column |
+| `error.c` | writes down why a text, a tree or a file is refused, and finds the line and the column |
 | `escape.c` | has the list of the short escapes, such as `\n`; `escape.h` tells which characters are control characters |
 | `decoder.c` | refuses a text, and tells its end from a zero byte inside of it |
 | `decode_string.c` | reads a string, and makes its real characters of the escapes |
 | `decode_number.c` | reads a number |
 | `decode_value.c` | reads the values of a text, from the outer one to the inner ones |
 | `decode.c` | reads a whole text into a tree |
+| `file_error.c` | says with a status of this library why libfile could not read or write a file |
 | `open.c` | reads a file, and decodes its text |
 | `encode_string.c` | writes a string, with its escapes |
 | `encode_value.c` | writes the value of each type of node |
-| `encode.c` | writes a tree as a text |
+| `encode.c` | writes a tree as a text, or says which node has none |
 | `save.c` | writes the text of a tree to a file |
 
 So `json_open()` in `open.c` reads the file, and hands its text to `decode.c`. That lets

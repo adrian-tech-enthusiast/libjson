@@ -20,6 +20,7 @@
 
 #include <float.h>
 #include <math.h>
+#include <stdbool.h>
 #include <stddef.h>
 #include <stdio.h>
 #include <test.h>
@@ -45,11 +46,11 @@ static size_t check_new_node(const char *name, struct json *node, enum json_type
   size_t failure_count = check_tree_text(name, node, text);
   enum json_type actual_type = json_type(node);
   failure_count += unit_test_report(name, "it has its type", actual_type == type);
-  const char *key = json_key(node);
+  const char *member_name = json_name(node);
   const struct json *next = json_next(node);
   const struct json *child = json_first_child(node);
-  failure_count += unit_test_report(name, "it stands alone", key == NULL && next == NULL && child == NULL);
-  json_destroy(node);
+  failure_count += unit_test_report(name, "it stands alone", member_name == NULL && next == NULL && child == NULL);
+  json_destroy(&node);
   return failure_count;
 }
 
@@ -66,37 +67,16 @@ static size_t check_every_type(void) {
   failure_count += check_new_node("json_string() of an empty text", node, JSON_STRING, "\"\"");
   node = json_number(-2.75);
   failure_count += check_new_node("json_number()", node, JSON_NUMBER, "-2.75");
-  node = json_bool(1);
-  failure_count += check_new_node("json_bool(1)", node, JSON_BOOLEAN, "true");
-  node = json_bool(0);
-  failure_count += check_new_node("json_bool(0)", node, JSON_BOOLEAN, "false");
+  node = json_bool(true);
+  failure_count += check_new_node("json_bool(true)", node, JSON_BOOLEAN, "true");
+  node = json_bool(false);
+  failure_count += check_new_node("json_bool(false)", node, JSON_BOOLEAN, "false");
   node = json_null();
   failure_count += check_new_node("json_null()", node, JSON_NULL, "null");
   node = json_array();
   failure_count += check_new_node("json_array()", node, JSON_ARRAY, "[]");
   node = json_object();
   return failure_count + check_new_node("json_object()", node, JSON_OBJECT, "{}");
-}
-
-/**
- * Check that every number but 0 is true, and that the node holds a 1 for it.
- *
- * @return size_t
- *   The number of failures.
- */
-static size_t check_other_truths(void) {
-  const int values[] = {2, -1, 256};
-  size_t failure_count = 0;
-  for (size_t i = 0; i < sizeof(values) / sizeof(values[0]); i++) {
-    struct json *node = json_bool(values[i]);
-    int value = 0;
-    int status = json_node_to_bool(node, &value);
-    char name[NAME_SIZE];
-    (void)snprintf(name, sizeof(name), "json_bool(%d)", values[i]);
-    failure_count += unit_test_report(name, "any other number than 0 is true", status == 0 && value == 1);
-    json_destroy(node);
-  }
-  return failure_count;
 }
 
 /**
@@ -110,12 +90,13 @@ static size_t check_own_copy(void) {
   struct json *node = json_string(text);
   text[0] = 'H';
   size_t failure_count = check_tree_text("json_string() after the text has changed", node, "\"hello\"");
-  json_destroy(node);
+  json_destroy(&node);
   return failure_count;
 }
 
 /**
- * Check the numbers that JSON has at the ends of the range, and the three that it doesn't.
+ * Check the numbers that JSON has at the ends of the range, and the three that it doesn't: a node
+ * keeps them too, and only its text is refused.
  *
  * @return size_t
  *   The number of failures.
@@ -127,18 +108,23 @@ static size_t check_limits_of_numbers(void) {
   for (size_t i = 0; i < sizeof(right_numbers) / sizeof(right_numbers[0]); i++) {
     struct json *node = json_number(right_numbers[i]);
     double number = 1.0;
-    int status = json_node_to_double(node, &number);
-    int is_same = unit_test_is_same_number(number, right_numbers[i]);
+    enum json_status status = json_node_to_double(node, &number);
+    bool is_same = unit_test_is_same_number(number, right_numbers[i]);
     char name[NAME_SIZE];
     (void)snprintf(name, sizeof(name), "json_number(%g)", right_numbers[i]);
-    failure_count += unit_test_report(name, "a finite number is kept as it is", status == 0 && is_same != 0);
-    json_destroy(node);
+    failure_count += unit_test_report(name, "a finite number is kept as it is", status == JSON_OK && is_same);
+    json_destroy(&node);
   }
   for (size_t i = 0; i < sizeof(wrong_numbers) / sizeof(wrong_numbers[0]); i++) {
-    const struct json *node = json_number(wrong_numbers[i]);
+    struct json *node = json_number(wrong_numbers[i]);
+    double number = 1.0;
+    enum json_status status = json_node_to_double(node, &number);
+    bool is_same = unit_test_is_same_number(number, wrong_numbers[i]);
     char name[NAME_SIZE];
     (void)snprintf(name, sizeof(name), "json_number(%g)", wrong_numbers[i]);
-    failure_count += unit_test_report(name, "NaN and the infinities are refused", node == NULL);
+    failure_count += unit_test_report(name, "NaN and the infinities are kept as they are", status == JSON_OK && is_same);
+    failure_count += check_tree_text(name, node, NULL);
+    json_destroy(&node);
   }
   return failure_count;
 }
@@ -146,7 +132,6 @@ static size_t check_limits_of_numbers(void) {
 /** {@inheritdoc} */
 size_t run_json_create_unit_tests(void) {
   size_t failure_count = check_every_type();
-  failure_count += check_other_truths();
   failure_count += check_own_copy();
   failure_count += check_limits_of_numbers();
   const struct json *node = json_string(NULL);

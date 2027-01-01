@@ -22,6 +22,8 @@
 #ifndef ESCAPE_H
 #define ESCAPE_H
 
+#include <stdbool.h>
+
 /**
  * Tell whether a character is a control character, which can't stand in a string as it is.
  *
@@ -31,10 +33,10 @@
  * @param char character
  *   The character.
  *
- * @return int
- *   1 below the space, so also for the closing zero byte of a text; otherwise 0.
+ * @return bool
+ *   True below the space, so also for the closing zero byte of a text.
  */
-static inline int json_internal_is_control_character(char character) {
+static inline bool json_internal_is_control_character(char character) {
   return (unsigned char)character < ' ';
 }
 

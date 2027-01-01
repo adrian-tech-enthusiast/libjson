@@ -39,15 +39,15 @@ static size_t check_right_numbers(const char *language) {
   const double first_numbers[] = {1.5, -0.125, 1.5e22, 1.0};
   size_t failure_count = 0;
   for (size_t i = 0; i < sizeof(documents) / sizeof(documents[0]); i++) {
-    struct json *tree = json_decode(documents[i]);
+    struct json *tree = json_decode(documents[i], NULL);
     const struct json *first = json_find_node_by_index(tree, 0);
     double number = 99.0;
-    int status = json_node_to_double(first, &number);
+    enum json_status status = json_node_to_double(first, &number);
     char name[NAME_SIZE];
     (void)snprintf(name, sizeof(name), "%s in %s", documents[i], language);
-    failure_count += unit_test_report("the first number", name, status == 0 && number == first_numbers[i]);
+    failure_count += unit_test_report("the first number", name, status == JSON_OK && number == first_numbers[i]);
     failure_count += check_tree_text(name, tree, documents[i]);
-    json_destroy(tree);
+    json_destroy(&tree);
   }
   return failure_count;
 }
@@ -86,7 +86,7 @@ static size_t check_numbers(void *context) {
   char name[NAME_SIZE];
   (void)snprintf(name, sizeof(name), "json_number() in %s", language);
   failure_count += check_tree_text(name, number, "-1.5");
-  json_destroy(number);
+  json_destroy(&number);
   return failure_count;
 }
 

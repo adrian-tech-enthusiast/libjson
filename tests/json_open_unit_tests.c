@@ -30,6 +30,7 @@
 #include <unistd.h>
 #include <filehelper.h>
 #include <test.h>
+#include <test_files.h>
 #include "json_open_unit_tests.h"
 #include "tree_checks.h"
 
@@ -54,38 +55,40 @@ static const char *reason_ending = NULL;
  * Write the reason of a failure as libfile does it, under the name that the linker gives its
  * function.
  *
+ * @param enum file_status status
+ *   What libfile gave.
+ * @param int system_error
+ *   The system's number.
  * @param const char *path
  *   The path, which stands behind the reason; NULL for the reason alone.
- * @param char *text
+ * @param char *text_out
  *   Receives the text.
  * @param size_t size
- *   The number of bytes at text.
- *
- * @return int
- *   0 when the whole text is written; otherwise 1.
+ *   The number of bytes at text_out.
  */
-int __real_file_error_text(const char *path, char *text, size_t size);
+void __real_file_error_text(enum file_status status, int system_error, const char *path, char *text_out, size_t size);
 
 /**
  * Take the place of file_error_text(): it does the same, and puts reason_ending behind the
  * reason when there is one.
  *
+ * @param enum file_status status
+ *   What libfile gave.
+ * @param int system_error
+ *   The system's number.
  * @param const char *path
  *   The path, or NULL.
- * @param char *text
+ * @param char *text_out
  *   Receives the text.
  * @param size_t size
- *   The number of bytes at text.
- *
- * @return int
- *   0 when the whole text is written; otherwise 1.
+ *   The number of bytes at text_out.
  */
-int __wrap_file_error_text(const char *path, char *text, size_t size);
+void __wrap_file_error_text(enum file_status status, int system_error, const char *path, char *text_out, size_t size);
 
 /** {@inheritdoc} */
-int __wrap_file_error_text(const char *path, char *text, size_t size) {
+void __wrap_file_error_text(enum file_status status, int system_error, const char *path, char *text_out, size_t size) {
   const char *ending = (reason_ending != NULL) ? reason_ending : path;
-  return __real_file_error_text(ending, text, size);
+  __real_file_error_text(status, system_error, ending, text_out, size);
 }
 
 /**
@@ -102,11 +105,10 @@ int __wrap_file_error_text(const char *path, char *text, size_t size) {
  *   The number of failures.
  */
 static size_t check_file(const char *name, const char *text, const char *expected) {
-  int status = file_put_contents(DOCUMENT_FILE, text);
-  size_t failure_count = unit_test_report(name, "it is written", status == 0);
-  struct json *tree = json_open(DOCUMENT_FILE);
+  size_t failure_count = unit_test_write_text(DOCUMENT_FILE, text);
+  struct json *tree = json_open(DOCUMENT_FILE, NULL);
   failure_count += check_tree_text(name, tree, expected);
-  json_destroy(tree);
+  json_destroy(&tree);
   (void)remove(DOCUMENT_FILE); // A file that stays is noticed at the end of the program.
   return failure_count;
 }
@@ -128,11 +130,11 @@ static size_t check_pipe(void) {
   (void)close(ends[1]); // What was written is in the pipe already.
   char path[NAME_SIZE];
   (void)snprintf(path, sizeof(path), "/dev/fd/%d", ends[0]);
-  struct json *tree = json_open(path);
+  struct json *tree = json_open(path, NULL);
   (void)close(ends[0]); // It was only read.
   size_t failure_count = unit_test_report("write()", "the text is in the pipe", written == (ssize_t)(sizeof(text) - 1));
   failure_count += check_tree_text("a pipe", tree, text);
-  json_destroy(tree);
+  json_destroy(&tree);
   return failure_count;
 }
 
@@ -170,12 +172,13 @@ static void fill_with_letters(char *text, size_t size, const char *start) {
 static size_t check_long_reason(const char *name, const char *first_letters) {
   char ending[2 * JSON_REASON_SIZE];
   fill_with_letters(ending, sizeof(ending), first_letters);
-  struct json_error error = {.line = 7, .column = 7, .reason = ""};
+  struct json_error error = {.line = 7, .column = 7};
   reason_ending = ending;
-  struct json *tree = json_open_with_error(MISSING_FILE, &error);
+  struct json *tree = json_open(MISSING_FILE, &error);
   reason_ending = NULL;
-  size_t failure_count = unit_test_report(name, "the file is refused, and the reason has no place", tree == NULL && error.line == 0);
-  json_destroy(tree);
+  size_t failure_count = unit_test_report(name, "the file is refused, and the reason has no place", tree == NULL && error.line + error.column == 0);
+  failure_count += unit_test_report(name, "the system's number stands beside the reason", error.status == JSON_READ_FAILED && error.system_error == ENOENT);
+  json_destroy(&tree);
 
   char start[JSON_REASON_SIZE];
   const char *system_reason = strerror(ENOENT);
@@ -196,9 +199,9 @@ size_t run_json_open_unit_tests(void) {
   // of the two.
   failure_count += check_long_reason("a long reason", "a");
   failure_count += check_long_reason("a long reason with one more byte", "ab");
-  const struct json *tree = json_open(MISSING_FILE);
+  const struct json *tree = json_open(MISSING_FILE, NULL);
   failure_count += unit_test_report("json_open()", "a file that isn't there gives NULL", tree == NULL);
-  tree = json_open(NULL);
+  tree = json_open(NULL, NULL);
   failure_count += unit_test_report("json_open()", "no path gives NULL", tree == NULL);
   return failure_count;
 }

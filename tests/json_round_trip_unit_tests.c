@@ -23,7 +23,6 @@
 #include <stddef.h>
 #include <stdint.h>
 #include <stdio.h>
-#include <stdlib.h>
 #include <string.h>
 #include <allocator.h>
 #include <prng.h>
@@ -148,8 +147,8 @@ static struct json* build_random_value(struct prng *prng) {
     return json_number(number);
   }
   if (kind == 2) {
-    int is_true = (int)prng_next_below(prng, 2);
-    return json_bool(is_true);
+    uint64_t truth = prng_next_below(prng, 2);
+    return json_bool(truth == 1);
   }
   return json_null();
 }
@@ -163,7 +162,7 @@ static struct json* build_random_value(struct prng *prng) {
  *   The most levels below its root. With 0, it is a value without children.
  *
  * @return struct json*
- *   The tree, which json_destroy() frees. NULL when a node couldn't be added.
+ *   The tree, which json_destroy() frees. NULL when the memory for its root is missing.
  */
 static struct json* build_random_tree(struct prng *prng, int level_count) {
   uint64_t kind = prng_next_below(prng, 3);
@@ -177,10 +176,10 @@ static struct json* build_random_tree(struct prng *prng, int level_count) {
     char key[MOST_STRING_CHARACTERS + 1];
     fill_random_text(prng, key, MOST_STRING_CHARACTERS);
     struct json *child = build_random_tree(prng, level_count - 1);
-    int status = (kind == 1) ? json_array_add(tree, child) : json_object_add(tree, key, child);
-    if (status != 0) {
-      json_destroy(tree);
-      return NULL;
+    if (kind == 1) {
+      json_array_add(tree, child);
+    } else {
+      json_object_add(tree, key, child);
     }
   }
   return tree;
@@ -197,8 +196,8 @@ static struct json* build_random_tree(struct prng *prng, int level_count) {
  */
 static char* write_random_tree(struct prng *prng) {
   struct json *tree = build_random_tree(prng, MOST_LEVELS);
-  char *text = json_encode(tree);
-  json_destroy(tree);
+  char *text = json_encode(tree, NULL);
+  json_destroy(&tree);
   return text;
 }
 
@@ -290,14 +289,14 @@ static size_t check_random_trees(struct prng *prng) {
  *   The answer.
  */
 static enum reading read_text(const char *text) {
-  struct json *tree = json_decode(text);
+  struct json *tree = json_decode(text, NULL);
   if (tree == NULL) {
     return READING_REFUSED;
   }
 
-  int is_same = is_same_after_reading(tree);
-  json_destroy(tree);
-  return (is_same != 0) ? READING_KEPT : READING_WRONG;
+  bool is_same = is_same_after_reading(tree);
+  json_destroy(&tree);
+  return is_same ? READING_KEPT : READING_WRONG;
 }
 
 /**
@@ -314,8 +313,8 @@ static enum reading read_text(const char *text) {
  */
 static size_t report_readings(const char *subject, const int counts[READING_COUNT]) {
   printf("  Of the %s, %d are refused, and %d are kept.\n", subject, counts[READING_REFUSED], counts[READING_KEPT]);
-  int has_both = counts[READING_REFUSED] > 0 && counts[READING_KEPT] > 0;
-  return unit_test_report(subject, "each one is refused or kept", has_both != 0 && counts[READING_WRONG] == 0);
+  bool has_both = counts[READING_REFUSED] > 0 && counts[READING_KEPT] > 0;
+  return unit_test_report(subject, "each one is refused or kept", has_both && counts[READING_WRONG] == 0);
 }
 
 /**
@@ -374,14 +373,10 @@ static size_t check_changed_texts(struct prng *prng) {
 /** {@inheritdoc} */
 size_t run_json_round_trip_unit_tests(void) {
   // It starts with the same number in each run, so that a failure comes back.
-  struct prng *prng = prng_create(1);
-  if (prng == NULL) {
-    return unit_test_report("prng_create()", "there is a generator", false);
-  }
+  struct prng prng = prng_start(1);
 
-  size_t failure_count = check_random_trees(prng);
-  failure_count += check_random_texts(prng);
-  failure_count += check_changed_texts(prng);
-  prng_destroy(prng);
+  size_t failure_count = check_random_trees(&prng);
+  failure_count += check_random_texts(&prng);
+  failure_count += check_changed_texts(&prng);
   return failure_count;
 }

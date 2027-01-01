@@ -19,6 +19,8 @@
  */
 
 #include <limits.h>
+#include <stdbool.h>
+#include <stddef.h>
 #include "encode_string.h"
 #include "escape.h"
 
@@ -65,10 +67,10 @@ struct string_part {
  * @param char character
  *   The character.
  *
- * @return int
- *   1 for a quote, a backslash and a control character; otherwise 0.
+ * @return bool
+ *   True for a quote, a backslash and a control character.
  */
-static int needs_escape(char character) {
+static bool needs_escape(char character) {
   return json_internal_is_control_character(character) || character == '"' || character == '\\';
 }
 
@@ -123,19 +125,19 @@ static size_t write_character(char *output, char character) {
 /**
  * Append a part of a string to the buffer, and empty the part.
  *
- * @param struct st_buffer *buffer
+ * @param struct str_buffer *buffer
  *   The buffer.
  * @param struct string_part *part
  *   The part, with room for its closing zero byte.
  */
-static void append_part(struct st_buffer *buffer, struct string_part *part) {
+static void append_part(struct str_buffer *buffer, struct string_part *part) {
   part->text[part->length] = '\0';
   part->length = 0;
-  (void)st_buffer_append(buffer, part->text); // The buffer remembers when it refuses a piece.
+  str_buffer_append(buffer, part->text);
 }
 
 /** {@inheritdoc} */
-void json_internal_encode_string(struct st_buffer *buffer, const char *text) {
+void json_internal_encode_string(struct str_buffer *buffer, const char *text) {
   struct string_part part;
   part.text[0] = '"';
   part.length = 1;

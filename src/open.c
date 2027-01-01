@@ -18,51 +18,53 @@
  * @brief Read a file, and decode its text.
  */
 
+#include <stddef.h>
 #include <allocator.h>
 #include <filehelper.h>
+#include "../include/json_file.h"
 #include "decode.h"
 #include "error.h"
+#include "file_error.h"
 
 /**
- * Read a file, or say why it can't be read.
+ * Write down why libfile could not read a file.
  *
- * @param const char *path
- *   The path of the file.
- * @param size_t *length_out
- *   Receives the number of its bytes, on success only.
  * @param struct json_error *error
- *   Receives the reason, only when the function gives NULL. It can be NULL.
- *
- * @return char*
- *   The contents, which the caller frees with allocator_free(). NULL when the file can't
- *   be read.
+ *   Receives the reason; NULL when the caller doesn't want it.
+ * @param enum file_status file_status
+ *   What libfile gave.
+ * @param int system_error
+ *   The system's number.
  */
-static char* read_contents(const char *path, size_t *length_out, struct json_error *error) {
-  char *contents = file_read(path, length_out);
-  if (contents == NULL) {
-    // libfile left the reason in errno.
-    char reason[JSON_REASON_SIZE];
-    (void)file_error_text(NULL, reason, sizeof(reason)); // A reason that is too long loses its end.
-    json_internal_set_error(error, reason, 0, 0);
+static void set_error_of_file(struct json_error *error, enum file_status file_status, int system_error) {
+  enum json_status status = json_internal_translate_file_status(file_status, JSON_READ_FAILED);
+  if (status == JSON_NO_MEMORY) {
+    json_internal_set_error(error, status, "the memory is missing");
+    return;
   }
-  return contents;
+
+  // The reason of the system is in the language of the program. One that is too long loses its end.
+  char reason[JSON_REASON_SIZE];
+  file_error_text(file_status, system_error, NULL, reason, sizeof(reason));
+  json_internal_set_error(error, status, reason);
+  if (error != NULL) {
+    error->system_error = system_error;
+  }
 }
 
 /** {@inheritdoc} */
-struct json* json_open(const char *path) {
-  return json_open_with_error(path, NULL);
-}
-
-/** {@inheritdoc} */
-struct json* json_open_with_error(const char *path, struct json_error *error) {
+struct json* json_open(const char *path, struct json_error *error) {
   if (path == NULL) {
-    json_internal_set_error(error, "there is no path", 0, 0);
+    json_internal_set_error(error, JSON_BAD_ARGUMENT, "there is no path");
     return NULL;
   }
 
+  char *text = NULL;
   size_t length = 0;
-  char *text = read_contents(path, &length, error);
-  if (text == NULL) {
+  int system_error = 0;
+  enum file_status status = file_read(path, FILE_NO_LIMIT, &text, &length, &system_error);
+  if (status != FILE_OK) {
+    set_error_of_file(error, status, system_error);
     return NULL;
   }
   struct json *tree = json_internal_decode_text(text, length, error);

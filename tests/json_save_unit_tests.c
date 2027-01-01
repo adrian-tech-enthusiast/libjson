@@ -23,12 +23,10 @@
  */
 #define _POSIX_C_SOURCE 200809L
 
-#include <errno.h>
 #include <stdbool.h>
 #include <stdio.h>
 #include <sys/stat.h>
 #include <unistd.h>
-#include <allocator.h>
 #include <filehelper.h>
 #include <test.h>
 #include <test_files.h>
@@ -43,6 +41,11 @@
 #define SAVED_FILE "json_save_unit_tests.json"
 #define MISSING_FOLDER_FILE "json_save_unit_tests_missing/output.json"
 #define REFUSED_FILE "json_save_unit_tests_refused.json"
+
+/**
+ * A device, which no file may replace.
+ */
+#define DEVICE "/dev/full"
 
 /**
  * A symbolic link, the name that it leads to in the same folder, and the path of that file.
@@ -65,14 +68,16 @@ static enum file_sync last_sync;
  *   The text.
  * @param enum file_sync sync
  *   Whether to wait until the text is on the disk.
+ * @param int *system_error_out
+ *   Receives the system's number. It can be NULL.
  *
- * @return int
- *   0 when the whole text is in the file; otherwise 1, with the reason in errno.
+ * @return enum file_status
+ *   FILE_OK when the whole text is in the file. Otherwise why not.
  */
-int __real_file_replace_contents(const char *path, const char *text, enum file_sync sync);
+enum file_status __real_file_put_contents(const char *path, const char *text, enum file_sync sync, int *system_error_out);
 
 /**
- * Take the place of file_replace_contents(): it keeps the last argument, and does the same.
+ * Take the place of file_put_contents(): it keeps whether to wait, and does the same.
  *
  * @param const char *path
  *   The path of the file.
@@ -80,16 +85,18 @@ int __real_file_replace_contents(const char *path, const char *text, enum file_s
  *   The text.
  * @param enum file_sync sync
  *   Whether to wait until the text is on the disk.
+ * @param int *system_error_out
+ *   Receives the system's number. It can be NULL.
  *
- * @return int
- *   0 when the whole text is in the file; otherwise 1, with the reason in errno.
+ * @return enum file_status
+ *   FILE_OK when the whole text is in the file. Otherwise why not.
  */
-int __wrap_file_replace_contents(const char *path, const char *text, enum file_sync sync);
+enum file_status __wrap_file_put_contents(const char *path, const char *text, enum file_sync sync, int *system_error_out);
 
 /** {@inheritdoc} */
-int __wrap_file_replace_contents(const char *path, const char *text, enum file_sync sync) {
+enum file_status __wrap_file_put_contents(const char *path, const char *text, enum file_sync sync, int *system_error_out) {
   last_sync = sync;
-  return __real_file_replace_contents(path, text, sync);
+  return __real_file_put_contents(path, text, sync, system_error_out);
 }
 
 /**
@@ -102,15 +109,13 @@ static size_t check_saved_text(void) {
   const char *const documents[] = {"{\"name\":\"John\",\"age\":30}", "[1]"};
   size_t failure_count = 0;
   for (size_t i = 0; i < sizeof(documents) / sizeof(documents[0]); i++) {
-    struct json *tree = json_decode(documents[i]);
-    int status = json_save(tree, SAVED_FILE);
-    failure_count += unit_test_report("json_save()", documents[i], status == 0);
-    char *saved = file_get_contents(SAVED_FILE);
+    struct json *tree = json_decode(documents[i], NULL);
+    enum json_status status = json_save(tree, SAVED_FILE);
+    failure_count += unit_test_report("json_save()", documents[i], status == JSON_OK);
     char name[NAME_SIZE];
     (void)snprintf(name, sizeof(name), "the file with %s", documents[i]);
-    failure_count += unit_test_text(name, saved, documents[i]);
-    allocator_free(saved);
-    json_destroy(tree);
+    failure_count += unit_test_file_text(name, SAVED_FILE, documents[i]);
+    json_destroy(&tree);
   }
   (void)remove(SAVED_FILE); // A file that stays is noticed at the end of the program.
   return failure_count;
@@ -124,30 +129,37 @@ static size_t check_saved_text(void) {
  *   The number of failures.
  */
 static size_t check_wait_for_disk(void) {
-  struct json *tree = json_decode("[1]");
+  struct json *tree = json_decode("[1]", NULL);
   last_sync = FILE_NOT_SYNCED;
-  int status = json_save(tree, SAVED_FILE);
-  json_destroy(tree);
+  enum json_status status = json_save(tree, SAVED_FILE);
+  json_destroy(&tree);
   (void)remove(SAVED_FILE); // A file that stays is noticed at the end of the program.
-  return unit_test_report("json_save()", "it waits until the text is on the disk", status == 0 && last_sync == FILE_SYNCED);
+  return unit_test_report("json_save()", "it waits until the text is on the disk", status == JSON_OK && last_sync == FILE_SYNCED);
 }
 
 /**
- * Check a folder that isn't there, and a tree that has no text.
+ * Check a folder that isn't there, a device, a call without a path or a tree, and a tree that has
+ * no text.
  *
  * @return size_t
  *   The number of failures.
  */
 static size_t check_refusals(void) {
-  struct json *tree = json_decode("[1]");
-  int status = json_save(tree, MISSING_FOLDER_FILE);
-  size_t failure_count = unit_test_report("json_save()", "a missing folder gives 1", status == 1);
-  json_destroy(tree);
+  struct json *tree = json_decode("[1]", NULL);
+  enum json_status status = json_save(tree, MISSING_FOLDER_FILE);
+  size_t failure_count = unit_test_report("json_save()", "a missing folder is refused", status == JSON_WRITE_FAILED);
+  status = json_save(tree, DEVICE);
+  failure_count += unit_test_report("json_save()", "a device is refused", status == JSON_WRITE_FAILED);
+  status = json_save(tree, NULL);
+  failure_count += unit_test_report("json_save()", "no path is refused", status == JSON_BAD_ARGUMENT);
+  status = json_save(NULL, REFUSED_FILE);
+  failure_count += unit_test_report("json_save()", "no tree is refused", status == JSON_BAD_ARGUMENT);
+  json_destroy(&tree);
 
   tree = build_nested_tree(JSON_ARRAY, JSON_MAX_DEPTH + 1);
   status = json_save(tree, REFUSED_FILE);
-  failure_count += unit_test_report("json_save()", "a tree that is too deep gives 1", tree != NULL && status == 1);
-  json_destroy(tree);
+  failure_count += unit_test_report("json_save()", "a tree that is too deep is refused", tree != NULL && status == JSON_TOO_LARGE);
+  json_destroy(&tree);
   int remove_status = remove(REFUSED_FILE);
   failure_count += unit_test_report("json_save()", "a tree that is too deep leaves no file", remove_status != 0);
   return failure_count;
@@ -168,16 +180,9 @@ struct saving {
   /**
    * What json_save() gave.
    *
-   * @var int status.
+   * @var enum json_status status.
    */
-  int status;
-
-  /**
-   * The reason in errno.
-   *
-   * @var int system_error.
-   */
-  int system_error;
+  enum json_status status;
 };
 
 /**
@@ -189,7 +194,6 @@ struct saving {
 static void save_tree(void *context) {
   struct saving *saving = context;
   saving->status = json_save(saving->tree, SAVED_FILE);
-  saving->system_error = errno;
 }
 
 /**
@@ -199,17 +203,16 @@ static void save_tree(void *context) {
  *   The number of failures.
  */
 static size_t check_full_disk(void) {
-  struct json *tree = json_decode("[1]");
-  size_t failure_count = (json_save(tree, SAVED_FILE) == 0) ? 0 : 1;
-  json_destroy(tree);
-  tree = json_decode("[1,2,3,4,5]");
-  struct saving saving = {.tree = tree, .status = 0, .system_error = 0};
+  struct json *tree = json_decode("[1]", NULL);
+  enum json_status status = json_save(tree, SAVED_FILE);
+  size_t failure_count = unit_test_report("json_save()", "an earlier file", status == JSON_OK);
+  json_destroy(&tree);
+  tree = json_decode("[1,2,3,4,5]", NULL);
+  struct saving saving = {.tree = tree, .status = JSON_OK};
   failure_count += unit_test_with_file_limit(4, save_tree, &saving);
-  failure_count += unit_test_report("json_save()", "a text that doesn't fit gives 1, with the reason", saving.status == 1 && saving.system_error == EFBIG);
-  json_destroy(tree);
-  char *saved = file_get_contents(SAVED_FILE);
-  failure_count += unit_test_text("the earlier file after that", saved, "[1]");
-  allocator_free(saved);
+  failure_count += unit_test_report("json_save()", "a text that doesn't fit is refused", saving.status == JSON_WRITE_FAILED);
+  json_destroy(&tree);
+  failure_count += unit_test_file_text("the earlier file after that", SAVED_FILE, "[1]");
   (void)remove(SAVED_FILE); // A file that stays is noticed at the end of the program.
   bool is_gone = (unit_test_find_file(SAVED_FILE ".unfinished") == UNIT_TEST_NOT_FOUND);
   return failure_count + unit_test_report("json_save()", "it leaves no unfinished file", is_gone);
@@ -222,19 +225,18 @@ static size_t check_full_disk(void) {
  *   The number of failures.
  */
 static size_t check_two_at_once(void) {
-  struct file_draft *draft = file_draft_start(SAVED_FILE);
-  if (draft == NULL) {
+  struct file_draft *draft = NULL;
+  if (file_draft_start(SAVED_FILE, &draft, NULL) != FILE_OK) {
     return unit_test_report("file_draft_start()", "there is a draft", false);
   }
-  struct json *tree = json_decode("[1]");
-  errno = 0;
-  int status = json_save(tree, SAVED_FILE);
-  size_t failure_count = unit_test_report("json_save()", "a path that another one is saving to gives 1", status == 1 && errno == EWOULDBLOCK);
-  status = file_draft_finish(draft, FILE_NOT_SYNCED);
-  failure_count += unit_test_report("file_draft_finish()", "the other one isn't disturbed", status == 0);
+  struct json *tree = json_decode("[1]", NULL);
+  enum json_status status = json_save(tree, SAVED_FILE);
+  size_t failure_count = unit_test_report("json_save()", "a path that another one is saving to is refused", status == JSON_WRITE_FAILED);
+  enum file_status file_status = file_draft_finish(&draft, FILE_NOT_SYNCED, NULL);
+  failure_count += unit_test_report("file_draft_finish()", "the other one isn't disturbed", file_status == FILE_OK);
   status = json_save(tree, SAVED_FILE);
-  failure_count += unit_test_report("json_save()", "after that, the path is free", status == 0);
-  json_destroy(tree);
+  failure_count += unit_test_report("json_save()", "after that, the path is free", status == JSON_OK);
+  json_destroy(&tree);
   (void)remove(SAVED_FILE); // A file that stays is noticed at the end of the program.
   return failure_count;
 }
@@ -247,21 +249,16 @@ static size_t check_two_at_once(void) {
  *   The number of failures.
  */
 static size_t check_symbolic_link(void) {
-  struct json *tree = json_decode("[1]");
-  size_t failure_count = json_save(tree, LINKED_FILE);
-  json_destroy(tree);
-  failure_count += (symlink(LINKED_NAME, LINK_FILE) != 0);
-  tree = json_decode("[2]");
-  failure_count += json_save(tree, LINK_FILE);
-  json_destroy(tree);
-  failure_count = unit_test_report("json_save()", "a tree is saved over a symbolic link", failure_count == 0);
-
-  char *saved = file_get_contents(LINK_FILE);
-  failure_count += unit_test_text("the file in the place of the link", saved, "[2]");
-  allocator_free(saved);
-  saved = file_get_contents(LINKED_FILE);
-  failure_count += unit_test_text("the file that the link led to", saved, "[1]");
-  allocator_free(saved);
+  struct json *tree = json_decode("[1]", NULL);
+  enum json_status first_status = json_save(tree, LINKED_FILE);
+  json_destroy(&tree);
+  int link_result = symlink(LINKED_NAME, LINK_FILE);
+  tree = json_decode("[2]", NULL);
+  enum json_status status = json_save(tree, LINK_FILE);
+  json_destroy(&tree);
+  size_t failure_count = unit_test_report("json_save()", "a tree is saved over a symbolic link", first_status == JSON_OK && link_result == 0 && status == JSON_OK);
+  failure_count += unit_test_file_text("the file in the place of the link", LINK_FILE, "[2]");
+  failure_count += unit_test_file_text("the file that the link led to", LINKED_FILE, "[1]");
   (void)remove(LINK_FILE); // A file that stays is noticed at the end of the program.
   (void)remove(LINKED_FILE);
   return failure_count;
@@ -274,11 +271,11 @@ static size_t check_symbolic_link(void) {
  *   The number of failures.
  */
 static size_t check_permissions(void) {
-  struct json *tree = json_decode("[1]");
-  size_t failure_count = json_save(tree, SAVED_FILE);
+  struct json *tree = json_decode("[1]", NULL);
+  size_t failure_count = (json_save(tree, SAVED_FILE) != JSON_OK);
   failure_count += (chmod(SAVED_FILE, S_IRUSR | S_IWUSR) != 0);
-  failure_count += json_save(tree, SAVED_FILE);
-  json_destroy(tree);
+  failure_count += (json_save(tree, SAVED_FILE) != JSON_OK);
+  json_destroy(&tree);
   struct stat state = {.st_mode = 0};
   failure_count += (stat(SAVED_FILE, &state) != 0);
   (void)remove(SAVED_FILE); // A file that stays is noticed at the end of the program.

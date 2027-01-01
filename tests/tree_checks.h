@@ -21,8 +21,8 @@
 #ifndef TREE_CHECKS_H
 #define TREE_CHECKS_H
 
+#include <stdbool.h>
 #include <stddef.h>
-
 #include "../include/json.h"
 
 /**
@@ -76,15 +76,34 @@ size_t check_document(const char *name, const char *document, const char *expect
 size_t check_refused_documents(const char *subject, const char *const *documents, size_t document_count);
 
 /**
+ * Check an array or an object that could not take a child: it remembers why, and its other children
+ * are as they were.
+ *
+ * @param const char *name
+ *   What is checked, for the report.
+ * @param const struct json *container
+ *   The array or the object.
+ * @param enum json_status status
+ *   What json_encode() has to say about it.
+ * @param const char *expected_children
+ *   Its children, each as a text, with a comma between two of them: "1,[2]", or "a:1,b:2" with
+ *   their names.
+ *
+ * @return size_t
+ *   The number of failures.
+ */
+size_t check_remembered_refusal(const char *name, const struct json *container, enum json_status status, const char *expected_children);
+
+/**
  * Tell whether a tree gives the same text again after its text was read.
  *
  * @param const struct json *tree
  *   The tree.
  *
- * @return int
- *   1 when it does; 0 when it doesn't, or when a text is refused.
+ * @return bool
+ *   True when it does. False when it doesn't, or when a text is refused.
  */
-int is_same_after_reading(const struct json *tree);
+bool is_same_after_reading(const struct json *tree);
 
 /**
  * Build arrays or objects that lie inside each other, from the inner one to the outer one.
@@ -95,7 +114,7 @@ int is_same_after_reading(const struct json *tree);
  *   Their number, from 1.
  *
  * @return struct json*
- *   The outer one, which json_destroy() frees. NULL when one couldn't be added.
+ *   The outer one, which json_destroy() frees. NULL when the memory for it is missing.
  */
 struct json* build_nested_tree(enum json_type type, size_t level_count);
 

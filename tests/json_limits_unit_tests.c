@@ -19,11 +19,12 @@
  */
 
 #include <limits.h>
+#include <stdbool.h>
 #include <stddef.h>
 #include <stdio.h>
 #include <string.h>
 #include <allocator.h>
-#include <strutils.h>
+#include <str_buffer.h>
 #include <test.h>
 #include "json_limits_unit_tests.h"
 #include "tree_checks.h"
@@ -66,11 +67,11 @@ struct divided_text {
   const char *compact_text;
 
   /**
-   * 1 when a part is a number, which a visible character can make another number; otherwise 0.
+   * True when a part is a number, which a visible character can make another number.
    *
-   * @var int has_numbers.
+   * @var bool has_numbers.
    */
-  int has_numbers;
+  bool has_numbers;
 };
 
 /**
@@ -112,21 +113,22 @@ static void join_with_byte(const struct divided_text *divided, size_t place, int
  * @param int byte
  *   The byte.
  *
- * @return int
- *   1 when it does; otherwise 0.
+ * @return bool
+ *   True when it does.
  */
-static int is_treated_right(const struct divided_text *divided, size_t place, int byte) {
+static bool is_treated_right(const struct divided_text *divided, size_t place, int byte) {
   char text[JOINED_SIZE];
   join_with_byte(divided, place, byte, text);
-  struct json *tree = json_decode(text);
+  struct json *tree = json_decode(text, NULL);
   if (strchr(" \t\n\r", byte) == NULL) {
-    json_destroy(tree);
-    return tree == NULL;
+    bool is_refused = (tree == NULL);
+    json_destroy(&tree);
+    return is_refused;
   }
 
-  char *encoded = json_encode(tree);
-  json_destroy(tree);
-  int is_same = encoded != NULL && strcmp(encoded, divided->compact_text) == 0;
+  char *encoded = json_encode(tree, NULL);
+  json_destroy(&tree);
+  bool is_same = encoded != NULL && strcmp(encoded, divided->compact_text) == 0;
   allocator_free(encoded);
   return is_same;
 }
@@ -144,8 +146,8 @@ static size_t check_every_byte(const struct divided_text *divided) {
   int wrong_count = 0;
   for (size_t place = 0; place <= divided->part_count; place++) {
     for (int byte = 1; byte <= UCHAR_MAX; byte++) {
-      int is_visible = byte > ' ' && byte <= '~';
-      if (is_visible != 0 && divided->has_numbers != 0) {
+      bool is_visible = byte > ' ' && byte <= '~';
+      if (is_visible && divided->has_numbers) {
         continue;
       }
       if (!is_treated_right(divided, place, byte)) {
@@ -165,9 +167,9 @@ static size_t check_every_byte(const struct divided_text *divided) {
  */
 static size_t check_bytes_between_parts(void) {
   const char *const word_parts[] = {"[", "true", ",", "{", "\"a\"", ":", "null", "}", ",", "\"b\"", "]"};
-  const struct divided_text words = {word_parts, sizeof(word_parts) / sizeof(word_parts[0]), "[true,{\"a\":null},\"b\"]", 0};
+  const struct divided_text words = {word_parts, sizeof(word_parts) / sizeof(word_parts[0]), "[true,{\"a\":null},\"b\"]", false};
   const char *const number_parts[] = {"{", "\"a\"", ":", "-1.5", ",", "\"b\"", ":", "[", "2", ",", "3", "]", "}"};
-  const struct divided_text numbers = {number_parts, sizeof(number_parts) / sizeof(number_parts[0]), "{\"a\":-1.5,\"b\":[2,3]}", 1};
+  const struct divided_text numbers = {number_parts, sizeof(number_parts) / sizeof(number_parts[0]), "{\"a\":-1.5,\"b\":[2,3]}", true};
   return check_every_byte(&words) + check_every_byte(&numbers);
 }
 
@@ -187,18 +189,15 @@ static size_t check_bytes_between_parts(void) {
  *   The text, which the caller frees with allocator_free(). NULL when the memory is missing.
  */
 static char* write_nested_text(const char *opening, size_t level_count, const char *middle, const char *closing) {
-  struct st_buffer *buffer = st_buffer_create(0);
-
-  // The buffer remembers when it refuses a piece, and then it gives no text.
+  struct str_buffer *buffer = str_buffer_create(0);
   for (size_t i = 0; i < level_count; i++) {
-    (void)st_buffer_append(buffer, opening);
+    str_buffer_append(buffer, opening);
   }
-  (void)st_buffer_append(buffer, middle);
+  str_buffer_append(buffer, middle);
   for (size_t i = 0; i < level_count; i++) {
-    (void)st_buffer_append(buffer, closing);
+    str_buffer_append(buffer, closing);
   }
-  char *text = st_buffer_take_text(buffer);
-  st_buffer_destroy(buffer);
+  char *text = str_buffer_finish(&buffer);
   return text;
 }
 
@@ -220,11 +219,11 @@ static char* write_nested_text(const char *opening, size_t level_count, const ch
 static size_t check_depth(const char *opening, size_t level_count, const char *middle, const char *closing) {
   char name[NAME_SIZE];
   char *text = write_nested_text(opening, level_count, middle, closing);
-  struct json *tree = json_decode(text);
+  struct json *tree = json_decode(text, NULL);
   (void)snprintf(name, sizeof(name), "%zu times '%s' around '%s' is read and written", level_count, opening, middle);
   size_t failure_count = check_tree_text(name, tree, text);
   failure_count += unit_test_report(name, "there is a text, and a tree", text != NULL && tree != NULL);
-  json_destroy(tree);
+  json_destroy(&tree);
   allocator_free(text);
 
   text = write_nested_text(opening, level_count + 1, middle, closing);
@@ -232,9 +231,9 @@ static size_t check_depth(const char *opening, size_t level_count, const char *m
   failure_count += unit_test_report(name, "there is such a text", text != NULL);
 
   // json_encode() refuses such a tree too, so only the tree says what json_decode() does.
-  tree = json_decode(text);
+  tree = json_decode(text, NULL);
   failure_count += unit_test_report(name, "json_decode() gives no tree", tree == NULL);
-  json_destroy(tree);
+  json_destroy(&tree);
   allocator_free(text);
   return failure_count;
 }
@@ -259,9 +258,9 @@ static size_t check_depth_of_texts(void) {
   failure_count += check_depth("[[[[1]]],", limit - 3, "1", "]");
   char *text = write_nested_text("[", VERY_DEEP_TEXT_LEVELS, "", "");
   failure_count += unit_test_report("json_decode()", "there is a text of ten million levels", text != NULL);
-  struct json *tree = json_decode(text);
+  struct json *tree = json_decode(text, NULL);
   failure_count += unit_test_report("json_decode()", "a text of ten million levels is refused", tree == NULL);
-  json_destroy(tree);
+  json_destroy(&tree);
   allocator_free(text);
   return failure_count;
 }
@@ -278,21 +277,21 @@ static size_t check_depth_of_texts(void) {
 static size_t check_depth_of_trees(enum json_type type) {
   const char *levels = (type == JSON_ARRAY) ? "nested arrays" : "nested objects";
   struct json *tree = build_nested_tree(type, JSON_MAX_DEPTH);
-  char *text = json_encode(tree);
+  char *text = json_encode(tree, NULL);
   size_t failure_count = unit_test_report(levels, "json_encode() writes as many as json_decode() reads", text != NULL);
   allocator_free(text);
-  json_destroy(tree);
+  json_destroy(&tree);
 
   tree = build_nested_tree(type, JSON_MAX_DEPTH + 1);
   failure_count += unit_test_report(levels, "there is a tree with one level more", tree != NULL);
   char name[NAME_SIZE];
   (void)snprintf(name, sizeof(name), "%s with one level more have no text", levels);
   failure_count += check_tree_text(name, tree, NULL);
-  json_destroy(tree);
+  json_destroy(&tree);
 
   tree = build_nested_tree(type, VERY_DEEP_TREE_LEVELS);
   failure_count += unit_test_report(levels, "json_destroy() frees a million", tree != NULL);
-  json_destroy(tree);
+  json_destroy(&tree);
   return failure_count;
 }
 
