@@ -74,7 +74,8 @@ const struct json* json_find_path(const struct json *node, const char *path, cha
  *   The path, with points between its names, as json_find_path() reads it.
  *
  * @return const struct json*
- *   The array, also an empty one. NULL when there is nothing, or something else.
+ *   The array, also an empty one. NULL when there is nothing, or something else. A node of
+ *   JSON_NUMBERS is something else here.
  */
 const struct json* json_find_array(const struct json *node, const char *path);
 

@@ -23,6 +23,7 @@
 #include <allocator.h>
 #include <str_copy.h>
 #include "node.h"
+#include "number_block.h"
 
 /**
  * Create a node without a value.
@@ -281,6 +282,9 @@ static struct json* take_children(struct json *node) {
  *   The node.
  */
 static void free_node(struct json *node) {
+  if (node->type == JSON_NUMBERS) {
+    json_internal_free_numbers(node);
+  }
   allocator_free(node->text);
   allocator_free(node->name);
   allocator_free(node);

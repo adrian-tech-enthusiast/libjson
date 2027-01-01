@@ -97,7 +97,7 @@ static void set_error_of_tree(struct json_error *error, enum json_status status,
   } else if (status == JSON_TOO_LARGE) {
     describe_node(wrong_node, "a size above 9007199254740991 was added", "got a size above 9007199254740991", reason);
   } else {
-    describe_node(wrong_node, "a child was added without a name or a text, or it is in a tree already", "got a child without a name or a text, or one that is in a tree", reason);
+    describe_node(wrong_node, "a child was added without a name or a value, or it is in a tree already", "got a child without a name or a value, or one that is in a tree", reason);
   }
   json_internal_set_error(error, status, reason);
 }

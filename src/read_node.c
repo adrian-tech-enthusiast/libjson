@@ -24,6 +24,7 @@
 #include <stdbool.h>
 #include <stddef.h>
 #include "node.h"
+#include "number_block.h"
 #include "number_limits.h"
 
 /**
@@ -55,6 +56,10 @@ const struct json* json_next(const struct json *node) {
 
 /** {@inheritdoc} */
 size_t json_count(const struct json *container) {
+  if (json_type(container) == JSON_NUMBERS) {
+    return json_internal_count_numbers(container);
+  }
+
   size_t count = 0;
   for (const struct json *child = json_first_child(container); child != NULL; child = child->next) {
     count++;

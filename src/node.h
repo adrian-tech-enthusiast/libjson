@@ -28,7 +28,8 @@
  * One value of a tree.
  *
  * What doesn't belong to its type is 0 or NULL. A tree has one node for each number of a text, so a
- * field more would be felt: a node has 72 bytes.
+ * field more would be felt: a node has 72 bytes. The numbers of a JSON_NUMBERS stand in
+ * number_block.h for this reason.
  */
 struct json {
 

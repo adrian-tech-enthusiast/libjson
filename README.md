@@ -14,6 +14,9 @@ nodes, builds and searches that tree, and writes it back as text.
 - **Building without a question after each step:** one function for each type of value, and
   `json_array_add()` and `json_object_add()` to put one node into another. A tree remembers what
   went wrong, and `json_encode()` and `json_save()` refuse it and say why.
+- **Long lists of numbers in one block:** `json_numbers()` and `json_add_numbers()` take a whole
+  array, such as the weights of a model. Each number takes 8 bytes there, and 72 as a node of its
+  own.
 - **Searching:** find a node by its path, such as `employee.name`, or by its place in an array, or
   walk through all children with `json_first_child()` and `json_next()`.
 - **Strings as JSON defines them:** an escape such as `\n` or `\u00e9` becomes its character when a
@@ -283,6 +286,42 @@ It prints:
 The numbers can't be read: line 4, column 3: a comma or ] is expected here.
 ```
 
+### Example 4: write a long list of numbers
+
+One call takes the whole array, and the tree holds it in one block:
+
+```c
+#include <stdio.h>
+#include <stdlib.h>
+#include <allocator.h>
+#include <json.h>
+
+int main(void) {
+  const double weights[] = {0.5, -1.25, 3.0};
+  struct json *layer = json_object();
+  json_add_numbers(layer, "weights", weights, 3);
+
+  struct json_error error;
+  char *text = json_encode(layer, &error);
+  json_destroy(&layer);
+  if (text == NULL) {
+    fprintf(stderr, "The layer can't be written: %s.\n", error.reason);
+    return EXIT_FAILURE;
+  }
+  printf("%s\n", text);
+  allocator_free(text);
+  return EXIT_SUCCESS;
+}
+```
+
+It prints:
+
+```text
+{"weights":[0.5,-1.25,3]}
+```
+
+`json_decode()` makes an array of this text as of every other one, with a node for each number.
+
 ### Compiling
 
 Save an example as `my_program.c`, and link it with the libraries:
@@ -310,9 +349,10 @@ where it stands:
 | [`json_status_codes.h`](include/json_status_codes.h) | `json_error_text()` | makes one sentence of a reason and its place |
 | | `json_status_text()` | gives the sentence for a status |
 | [`json_tree.h`](include/json_tree.h) | `json_string()`, `json_number()`, `json_bool()`, `json_null()`, `json_array()`, `json_object()` | make a node of each type |
+| | `json_numbers()`, `json_node_to_numbers()` | make a node of a whole array of numbers, and give them |
 | | `json_array_add()`, `json_object_add()` | put a node into an array, or into an object under a name |
 | | `json_type()`, `json_name()`, `json_first_child()`, `json_next()` | tell what a node is and what it is called, and walk through a tree |
-| | `json_count()` | counts the elements of an array or the members of an object |
+| | `json_count()` | counts the elements of an array, the members of an object, or the numbers of one node |
 | | `json_node_to_text()`, `json_node_to_double()`, `json_node_to_int()`, `json_node_to_bool()` | read a node's value, or refuse the node |
 | | `json_destroy()` | frees a node with everything in it |
 | [`json_find.h`](include/json_find.h) | `json_find()`, `json_find_path()`, `json_find_element()` | find a node by its name, its path or its place |
@@ -321,6 +361,7 @@ where it stands:
 | | `json_read_bool()`, `json_read_array()`, `json_read_object()` | the same for a member without limits |
 | | `json_check_members()` | refuses a member that the program doesn't know, or that is there twice |
 | | `json_add_double()`, `json_add_int()`, `json_add_size()`, `json_add_text()`, `json_add_bool()` | add a member with its value |
+| | `json_add_numbers()` | adds a whole array of numbers in one block |
 | | `json_add_array()`, `json_add_object()` | add an empty array or object, and give it to fill it |
 
 ## How it is built
@@ -331,6 +372,7 @@ Each file of `src/` is one part, and each one calls only those above it:
 |---|---|
 | `status_codes.c` | has the sentence of each status |
 | `number_limits.c` | tells whether a number is one that a call takes |
+| `number_block.c` | makes the node that holds a whole array of numbers |
 | `read_node.c` | gives the type, the name, the neighbors and the value of one node |
 | `node.c` | creates nodes, puts them into each other, and frees them |
 | `add_member.c` | adds a member of each type to an object |

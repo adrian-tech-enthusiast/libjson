@@ -20,6 +20,7 @@
 
 #include <math.h>
 #include <stdbool.h>
+#include <stddef.h>
 #include "../include/json_text.h"
 #include "encode_string.h"
 #include "encode_value.h"
@@ -94,6 +95,8 @@ static enum json_status encode_container(struct str_buffer *buffer, const struct
  * @param struct str_buffer *buffer
  *   The buffer.
  * @param const struct json *node
+ *   The node that has the number.
+ * @param double number
  *   The number.
  * @param const struct json **wrong_node_out
  *   Receives the node when the number isn't finite.
@@ -101,12 +104,50 @@ static enum json_status encode_container(struct str_buffer *buffer, const struct
  * @return enum json_status
  *   JSON_OK, or JSON_NOT_FINITE for a number that JSON doesn't have.
  */
-static enum json_status encode_number(struct str_buffer *buffer, const struct json *node, const struct json **wrong_node_out) {
-  if (!isfinite(node->number)) {
+static enum json_status encode_number(struct str_buffer *buffer, const struct json *node, double number, const struct json **wrong_node_out) {
+  if (!isfinite(number)) {
     *wrong_node_out = node;
     return JSON_NOT_FINITE;
   }
-  str_buffer_append_double(buffer, node->number);
+  str_buffer_append_double(buffer, number);
+  return JSON_OK;
+}
+
+/**
+ * Append the numbers of one node as an array.
+ *
+ * @param struct str_buffer *buffer
+ *   The buffer.
+ * @param const struct json *node
+ *   The node, whose type is JSON_NUMBERS.
+ * @param size_t level
+ *   The number of arrays and objects around it.
+ * @param const struct json **wrong_node_out
+ *   Receives the node when it can't be written.
+ *
+ * @return enum json_status
+ *   JSON_OK when all of them are written. Otherwise why not.
+ */
+static enum json_status encode_numbers(struct str_buffer *buffer, const struct json *node, size_t level, const struct json **wrong_node_out) {
+  // In the text it is an array as every other one, so it counts as a level.
+  if (level >= JSON_MAX_DEPTH) {
+    *wrong_node_out = node;
+    return JSON_TOO_LARGE;
+  }
+
+  const double *numbers = json_node_to_numbers(node);
+  size_t count = json_count(node);
+  str_buffer_append(buffer, "[");
+  for (size_t i = 0; i < count; i++) {
+    if (i > 0) {
+      str_buffer_append(buffer, ",");
+    }
+    enum json_status status = encode_number(buffer, node, numbers[i], wrong_node_out);
+    if (status != JSON_OK) {
+      return status;
+    }
+  }
+  str_buffer_append(buffer, "]");
   return JSON_OK;
 }
 
@@ -116,7 +157,10 @@ enum json_status json_internal_encode_value(struct str_buffer *buffer, const str
     return encode_container(buffer, node, level, wrong_node_out);
   }
   if (node->type == JSON_NUMBER) {
-    return encode_number(buffer, node, wrong_node_out);
+    return encode_number(buffer, node, node->number, wrong_node_out);
+  }
+  if (node->type == JSON_NUMBERS) {
+    return encode_numbers(buffer, node, level, wrong_node_out);
   }
 
   if (node->type == JSON_STRING) {
