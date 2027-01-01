@@ -318,7 +318,7 @@ Each file of `src/` is one part, and each one calls only those above it:
 | `decode_number.c` | reads a number |
 | `decode_value.c` | reads the values of a text, from the outer one to the inner ones |
 | `decode.c` | reads a whole text into a tree |
-| `file_error.c` | says with a status of this library why libfile could not read or write a file |
+| `file_error.c` | writes down why libfile could not read or write a file |
 | `open.c` | reads a file, and decodes its text |
 | `encode_string.c` | writes a string, with its escapes |
 | `encode_value.c` | writes the value of each type of node |

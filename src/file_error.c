@@ -15,18 +15,26 @@
 
 /**
  * @file file_error.c
- * @brief Say with a status of libjson why libfile could not read or write a file.
+ * @brief Write down why libfile could not read or write a file.
  */
 
+#include <stddef.h>
+#include <file.h>
+#include "error.h"
 #include "file_error.h"
 
 /** {@inheritdoc} */
-enum json_status json_internal_translate_file_status(enum file_status status, enum json_status other_status) {
-  if (status == FILE_OK) {
-    return JSON_OK;
+void json_internal_set_file_error(struct json_error *error, enum file_status file_status, enum json_status file_refusal, int system_error) {
+  if (file_status == FILE_NO_MEMORY) {
+    json_internal_set_error(error, JSON_NO_MEMORY, "the memory is missing");
+    return;
   }
-  if (status == FILE_BAD_ARGUMENT) {
-    return JSON_BAD_ARGUMENT;
+
+  // The reason of the system is in the language of the program. One that is too long loses its end.
+  char reason[JSON_REASON_SIZE];
+  file_error_text(file_status, system_error, NULL, reason, sizeof(reason));
+  json_internal_set_error(error, file_refusal, reason);
+  if (error != NULL) {
+    error->system_error = system_error;
   }
-  return (status == FILE_NO_MEMORY) ? JSON_NO_MEMORY : other_status;
 }

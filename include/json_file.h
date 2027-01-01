@@ -71,16 +71,20 @@ struct json* json_open(const char *path, struct json_error *error);
  *   The root of the tree, or any node in it, as json_encode() takes it.
  * @param const char *path
  *   The path of the file.
+ * @param struct json_error *error
+ *   Receives the kind and the reason of a refusal, and the system's number for a write that
+ *   failed. It may be NULL.
  *
  * @return enum json_status
  *   JSON_OK when the whole text is in the file. After every other answer an earlier file is as it
  *   was, but in one case, when the file has its name and the folder can't be synced:
  *
  *   - What json_encode() gives for a tree that can't be written, such as JSON_NOT_FINITE.
- *   - JSON_WRITE_FAILED when the file can't be written: the folder isn't there, the disk is full,
- *     another program or thread is saving to this path, or the path leads to a pipe or a device.
+ *   - JSON_WRITE_FAILED when the system refuses, with its number: ENOENT for a folder that isn't
+ *     there, ENOSPC for a full disk, EWOULDBLOCK while another program or thread is saving to
+ *     this path, and EINVAL for a path that leads to a pipe or a device.
  *   - JSON_NO_MEMORY, and JSON_BAD_ARGUMENT for a pointer that is NULL.
  */
-enum json_status json_save(const struct json *node, const char *path);
+enum json_status json_save(const struct json *node, const char *path, struct json_error *error);
 
 #endif // JSON_FILE_H

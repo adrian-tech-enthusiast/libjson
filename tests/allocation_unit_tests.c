@@ -305,9 +305,11 @@ static enum allocator_job_result encode_tree(void *context) {
  *   How it ended.
  */
 static enum allocator_job_result save_tree(void *context) {
-  enum json_status status = json_save(context, SAVED_FILE);
+  struct json_error error = {.line = 1, .column = 1};
+  enum json_status status = json_save(context, SAVED_FILE, &error);
   if (status != JSON_OK) {
-    return find_refusal(status == JSON_NO_MEMORY);
+    bool is_memory_missing = status == JSON_NO_MEMORY && is_about_memory(&error) && error.system_error == 0;
+    return find_refusal(is_memory_missing);
   }
   return ALLOCATOR_JOB_DONE;
 }

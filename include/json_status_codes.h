@@ -130,7 +130,7 @@ struct json_error {
   size_t column;
 
   /**
-   * The number that the system gave for a read that failed, as errno has it. 0 when the
+   * The number that the system gave for a read or a write that failed, as errno has it. 0 when the
    * system refused nothing.
    *
    * @var int system_error.

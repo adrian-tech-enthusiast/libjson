@@ -15,7 +15,7 @@
 
 /**
  * @file file_error.h
- * @brief Say with a status of libjson why libfile could not read or write a file.
+ * @brief Write down why libfile could not read or write a file.
  */
 
 #ifndef FILE_ERROR_H
@@ -25,17 +25,18 @@
 #include "../include/json_status_codes.h"
 
 /**
- * Translate a status of libfile.
+ * Write down why libfile refused a file: JSON_NO_MEMORY when the memory is missing, and the status
+ * for the file otherwise.
  *
- * @param enum file_status status
- *   What libfile gave.
- * @param enum json_status other_status
- *   The status for what the system refuses: JSON_READ_FAILED or JSON_WRITE_FAILED.
- *
- * @return enum json_status
- *   JSON_OK, JSON_BAD_ARGUMENT or JSON_NO_MEMORY for the same answer of libfile, and the other
- *   status for each answer that is about the file.
+ * @param struct json_error *error
+ *   Receives the reason and the system's number; NULL when the caller doesn't want it.
+ * @param enum file_status file_status
+ *   What libfile gave, which isn't FILE_OK.
+ * @param enum json_status file_refusal
+ *   The status for what is about the file: JSON_READ_FAILED or JSON_WRITE_FAILED.
+ * @param int system_error
+ *   The system's number.
  */
-enum json_status json_internal_translate_file_status(enum file_status status, enum json_status other_status);
+void json_internal_set_file_error(struct json_error *error, enum file_status file_status, enum json_status file_refusal, int system_error);
 
 #endif // FILE_ERROR_H
