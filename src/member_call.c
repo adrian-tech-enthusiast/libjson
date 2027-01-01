@@ -42,7 +42,7 @@ static const char *const type_reasons[] = {
 
 /** {@inheritdoc} */
 enum json_status json_internal_refuse_call(const struct member_call *call, const char *reason) {
-  json_internal_set_error(call->error, JSON_BAD_ARGUMENT, reason);
+  json_refuse(call->error, JSON_BAD_ARGUMENT, reason);
   return JSON_BAD_ARGUMENT;
 }
 

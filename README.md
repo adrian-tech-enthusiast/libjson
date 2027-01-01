@@ -356,6 +356,7 @@ where it stands:
 | [`json_text.h`](include/json_text.h) | `json_decode()`, `json_encode()` | convert between a text and a tree of nodes |
 | [`json_file.h`](include/json_file.h) | `json_open()`, `json_save()` | the same, for a file |
 | [`json_status_codes.h`](include/json_status_codes.h) | `json_error_text()` | makes one sentence of a reason and its place |
+| | `json_refuse()` | writes a refusal of your own into the same error, for what only your library can know about its objects |
 | | `json_status_text()` | gives the sentence for a status |
 | [`json_tree.h`](include/json_tree.h) | `json_string()`, `json_number()`, `json_bool()`, `json_null()`, `json_array()`, `json_object()` | make a node of each type |
 | | `json_numbers()`, `json_node_to_numbers()` | make a node of a whole array of numbers, and give them |

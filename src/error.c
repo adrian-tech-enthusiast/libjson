@@ -20,27 +20,12 @@
 
 #include <stdio.h>
 #include <str_copy.h>
+#include <utf8.h>
 #include "error.h"
 
 /** {@inheritdoc} */
 void json_internal_clear_error(struct json_error *error) {
-  json_internal_set_error(error, JSON_OK, "");
-}
-
-/** {@inheritdoc} */
-void json_internal_set_error(struct json_error *error, enum json_status status, const char *reason) {
-  if (error == NULL) {
-    return;
-  }
-
-  error->status = status;
-  error->line = 0;
-  error->column = 0;
-  error->system_error = 0;
-
-  // It fits: a reason is a short text of the library, or one that was written into a room of the
-  // same size.
-  str_copy_text_into(reason, error->reason, sizeof(error->reason));
+  json_refuse(error, JSON_OK, "");
 }
 
 /** {@inheritdoc} */
@@ -57,7 +42,7 @@ void json_internal_set_error_in_text(struct json_error *error, enum json_status 
       line_start = i + 1;
     }
   }
-  json_internal_set_error(error, status, reason);
+  json_refuse(error, status, reason);
   error->line = line;
   error->column = position - line_start + 1;
 }
@@ -76,4 +61,18 @@ void json_error_text(const struct json_error *error, char text_out[static JSON_E
 
   // The room is enough for the reason with two numbers of 64 bits in front.
   (void)snprintf(text_out, JSON_ERROR_TEXT_SIZE, "line %zu, column %zu: %s", error->line, error->column, error->reason);
+}
+
+/** {@inheritdoc} */
+void json_refuse(struct json_error *error, enum json_status status, const char *reason) {
+  if (error == NULL) {
+    return;
+  }
+
+  error->status = status;
+  error->line = 0;
+  error->column = 0;
+  error->system_error = 0;
+  str_copy_text_into(reason, error->reason, sizeof(error->reason));
+  utf8_replace_controls(error->reason);
 }

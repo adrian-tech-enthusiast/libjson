@@ -117,7 +117,7 @@ enum json_status json_check_members(const struct json *object, const char *const
   *wrong_place = NULL;
   const char *wrong_argument = find_wrong_argument(object, names, name_count);
   if (wrong_argument != NULL) {
-    json_internal_set_error(error, JSON_BAD_ARGUMENT, wrong_argument);
+    json_refuse(error, JSON_BAD_ARGUMENT, wrong_argument);
     return JSON_BAD_ARGUMENT;
   }
   if (object->type != JSON_OBJECT) {
