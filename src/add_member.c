@@ -22,6 +22,7 @@
 #include <stddef.h>
 #include "../include/json_members.h"
 #include "node.h"
+#include "number_block.h"
 
 /** {@inheritdoc} */
 void json_add_double(struct json *object, const char *name, double value) {
@@ -104,5 +105,48 @@ void json_add_numbers(struct json *object, const char *name, const double *numbe
     return;
   }
   struct json *node = json_numbers(numbers, count);
+  json_object_add(object, name, node);
+}
+
+/**
+ * Write counts or sizes as numbers, until one is too large.
+ *
+ * @param const size_t *sizes
+ *   The counts or sizes.
+ * @param double *numbers_out
+ *   Receives the numbers.
+ * @param size_t count
+ *   How many there are.
+ *
+ * @return enum json_status
+ *   JSON_OK when all are written. JSON_TOO_LARGE for one above JSON_LARGEST_WHOLE.
+ */
+static enum json_status convert_sizes(const size_t *sizes, double *numbers_out, size_t count) {
+  for (size_t i = 0; i < count; i++) {
+    if (sizes[i] > JSON_LARGEST_WHOLE) {
+      return JSON_TOO_LARGE;
+    }
+    numbers_out[i] = (double)sizes[i];
+  }
+  return JSON_OK;
+}
+
+/** {@inheritdoc} */
+void json_add_sizes(struct json *object, const char *name, const size_t *sizes, size_t count) {
+  // Without this question, the missing sizes would look like missing memory.
+  if (sizes == NULL && count > 0) {
+    json_internal_remember_refusal(object, JSON_BAD_ARGUMENT);
+    return;
+  }
+
+  // The memory comes first: a count that no memory can hold is refused before a size is read.
+  struct number_block *block = json_internal_create_block(count);
+  enum json_status status = (block != NULL) ? convert_sizes(sizes, block->numbers, count) : JSON_OK;
+  struct json *node = (struct json *)block;
+  if (status != JSON_OK) {
+    json_destroy(&node);
+    json_internal_remember_refusal(object, status);
+    return;
+  }
   json_object_add(object, name, node);
 }

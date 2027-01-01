@@ -24,7 +24,7 @@
 #include <stddef.h>
 
 /**
- * Test finding by a path and by a place, with every kind of name.
+ * Test the members that a program doesn't know, and those that are there twice.
  *
  * @return size_t
  *   The number of failed checks.

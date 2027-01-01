@@ -23,31 +23,8 @@
 #include <allocator.h>
 #include "number_block.h"
 
-/**
- * Copy an array of numbers.
- *
- * @param const double *numbers
- *   The numbers.
- * @param size_t count
- *   How many there are, from 1.
- *
- * @return double*
- *   The copy, which the caller frees with allocator_free(). NULL when the memory is missing.
- */
-static double* copy_numbers(const double *numbers, size_t count) {
-  double *copy = allocator_allocate_double(count);
-  if (copy != NULL) {
-    memcpy(copy, numbers, count * sizeof(*copy));
-  }
-  return copy;
-}
-
 /** {@inheritdoc} */
-struct json* json_numbers(const double *numbers, size_t count) {
-  if (numbers == NULL && count > 0) {
-    return NULL;
-  }
-
+struct number_block* json_internal_create_block(size_t count) {
   struct number_block *block = allocator_allocate_zeroed(1, sizeof(*block));
   if (block == NULL) {
     return NULL;
@@ -55,11 +32,23 @@ struct json* json_numbers(const double *numbers, size_t count) {
   block->node.type = JSON_NUMBERS;
   block->count = count;
   if (count > 0) {
-    block->numbers = copy_numbers(numbers, count);
+    block->numbers = allocator_allocate_double(count);
     if (block->numbers == NULL) {
       allocator_free(block);
       return NULL;
     }
+  }
+  return block;
+}
+
+/** {@inheritdoc} */
+struct json* json_numbers(const double *numbers, size_t count) {
+  if (numbers == NULL && count > 0) {
+    return NULL;
+  }
+  struct number_block *block = json_internal_create_block(count);
+  if (block != NULL && count > 0) {
+    memcpy(block->numbers, numbers, count * sizeof(*numbers));
   }
   return (struct json *)block;
 }
