@@ -382,7 +382,8 @@ Each file of `src/` is one part, and each one calls only those above it:
 | `find.c` | finds a node in a tree, by its name, its path or its place |
 | `error.c` | writes down why a text, a tree or a file is refused, and finds the line and the column |
 | `member_reason.c` | writes a reason that names a member |
-| `read_member.c` | reads a member with its limits, and says what is wrong with it |
+| `member_call.c` | finds the member that a call reads, and says what is wrong with it |
+| `read_member.c` | reads a member with its limits |
 | `check_members.c` | refuses a member that the program doesn't know, or that is there twice |
 | `escape.c` | has the list of the short escapes, such as `\n`; `escape.h` tells which characters are control characters |
 | `decoder.c` | refuses a text, and tells its end from a zero byte inside of it |
