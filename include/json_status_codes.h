@@ -62,8 +62,8 @@ enum json_status {
 
   /**
    * Something is above a limit: a file has more bytes than the call allows, arrays and objects lie
-   * deeper inside each other than JSON_MAX_DEPTH levels, or a number or a text is above the largest
-   * value or the greatest length of the call.
+   * deeper inside each other than JSON_MAX_DEPTH levels, a number of a text is above the largest
+   * double, or a number or a text is above the largest value or the greatest length of the call.
    */
   JSON_TOO_LARGE = 4,
 
@@ -97,6 +97,11 @@ enum json_status {
    * A number is below the least value of the call, or a text is shorter than its least length.
    */
   JSON_TOO_SMALL = 10,
+
+  /**
+   * An object has no member with the name.
+   */
+  JSON_MEMBER_MISSING = 11,
 };
 
 /**

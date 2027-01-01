@@ -48,6 +48,7 @@ The compiler finds each of these places:
 
 The compiler finds none of these:
 
+- **A reason says "name" where it said "key":** `a name in double quotes is expected here`.
 - **`json_node_to_double()`, `json_node_to_int()` and `json_node_to_bool()` write in every case.**
   Version 5 left the variable alone when it refused the node, so it kept a usual value of yours. Now
   it holds NaN, `INT_MIN` or `false` then, and the status says why. Ask for the status before you
@@ -58,6 +59,11 @@ The compiler finds none of these:
   was read.
 - **A `struct json_error` is written in every case.** After a right text its status is `JSON_OK`,
   and its reason is empty. Version 5 left it as it was.
+
+Nobody has to change this, but most programs get shorter by it: `json_members.h` has a call for each
+step of reading settings. `json_read_int(object, "port", 1, 65535, &port, &error)` finds the member,
+looks at its type and its limits, and says what is wrong with its name. `json_add_int()` and its
+siblings add a member without a node of your own.
 
 ## From version 4 to version 5
 

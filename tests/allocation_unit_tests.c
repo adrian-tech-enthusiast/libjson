@@ -244,6 +244,25 @@ static struct json* build_member(void) {
 }
 
 /**
+ * Create an object with a member of each call that adds one. Without memory for one of them, the
+ * object remembers it.
+ *
+ * @return struct json*
+ *   The object, or NULL.
+ */
+static struct json* build_members(void) {
+  struct json *object = json_object();
+  json_add_double(object, "double", 1.5);
+  json_add_int(object, "int", 1);
+  json_add_size(object, "size", 2);
+  json_add_text(object, "text", "text");
+  json_add_bool(object, "bool", true);
+  (void)json_add_array(object, "array"); // The object has it, and the count of its members shows it.
+  (void)json_add_object(object, "object");
+  return object;
+}
+
+/**
  * Build a small tree, and free it.
  *
  * @param void *context
@@ -416,6 +435,7 @@ static size_t check_buildings(void) {
     {"json_object()", json_object, JSON_OBJECT, 0, 1},
     {"json_array_add()", build_element, JSON_ARRAY, 1, 3},
     {"json_object_add()", build_member, JSON_OBJECT, 1, 4},
+    {"the calls that add a member", build_members, JSON_OBJECT, 7, 16},
   };
   size_t failure_count = 0;
   for (size_t i = 0; i < sizeof(buildings) / sizeof(buildings[0]); i++) {

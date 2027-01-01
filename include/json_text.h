@@ -78,7 +78,8 @@
  * @return struct json*
  *   The tree, which the caller frees with json_destroy(). NULL when it is refused, and the status
  *   of the error is then JSON_WRONG_FORM for a text that isn't JSON, JSON_TOO_LARGE for one that
- *   is nested too deep, JSON_NO_MEMORY, or JSON_BAD_ARGUMENT for a text that is NULL.
+ *   is nested too deep or has a number that is too large for a double, JSON_NO_MEMORY, or
+ *   JSON_BAD_ARGUMENT for a text that is NULL.
  */
 struct json* json_decode(const char *text, struct json_error *error);
 
@@ -105,8 +106,8 @@ struct json* json_decode(const char *text, struct json_error *error);
  *   - JSON_NOT_FINITE for a number that is NaN or infinite. The reason names its member.
  *   - JSON_TOO_LARGE when arrays and objects lie deeper inside each other than JSON_MAX_DEPTH
  *     levels, because json_decode() couldn't read the text again.
- *   - What an array or an object remembers of a child that it could not take: JSON_NO_MEMORY or
- *     JSON_BAD_ARGUMENT.
+ *   - What an array or an object remembers of a child that it could not take: JSON_NO_MEMORY,
+ *     JSON_BAD_ARGUMENT, or JSON_TOO_LARGE for a size above JSON_LARGEST_WHOLE.
  *   - JSON_NO_MEMORY when the memory for the text is missing.
  *   - JSON_BAD_ARGUMENT for a node that is NULL.
  */

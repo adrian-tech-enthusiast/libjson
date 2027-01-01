@@ -284,7 +284,7 @@ static enum json_status decode_member_value(struct json_decoder *decoder, size_t
  */
 static enum json_status decode_member(struct json_decoder *decoder, struct json *object, size_t level) {
   if (*decoder->position != '"') {
-    return json_internal_refuse(decoder, decoder->position, "a key in double quotes is expected here");
+    return json_internal_refuse(decoder, decoder->position, "a name in double quotes is expected here");
   }
 
   char *name = NULL;
