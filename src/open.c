@@ -24,7 +24,6 @@
 #include <file.h>
 #include "../include/json_file.h"
 #include "decode.h"
-#include "error.h"
 #include "file_error.h"
 
 /**
@@ -53,13 +52,13 @@ static void set_read_error(struct json_error *error, enum file_status status, in
   // The system has refused nothing here, so its number stays 0.
   char reason[JSON_REASON_SIZE];
   (void)snprintf(reason, sizeof(reason), "the file has more than %zu bytes", max_length); // It always fits.
-  json_internal_set_error(error, JSON_TOO_LARGE, reason);
+  json_refuse(error, JSON_TOO_LARGE, reason);
 }
 
 /** {@inheritdoc} */
 struct json* json_open(const char *path, size_t max_length, struct json_error *error) {
   if (path == NULL || max_length == 0) {
-    json_internal_set_error(error, JSON_BAD_ARGUMENT, (path == NULL) ? "there is no path" : "a limit of 0 bytes takes no file");
+    json_refuse(error, JSON_BAD_ARGUMENT, (path == NULL) ? "there is no path" : "a limit of 0 bytes takes no file");
     return NULL;
   }
 

@@ -33,18 +33,6 @@
 void json_internal_clear_error(struct json_error *error);
 
 /**
- * Write down a reason that has no place.
- *
- * @param struct json_error *error
- *   Receives the reason; NULL when the caller doesn't want it.
- * @param enum json_status status
- *   The kind of the refusal.
- * @param const char *reason
- *   The reason.
- */
-void json_internal_set_error(struct json_error *error, enum json_status status, const char *reason);
-
-/**
  * Write down a reason, and find the line and the column of its place in a text.
  *
  * @param struct json_error *error

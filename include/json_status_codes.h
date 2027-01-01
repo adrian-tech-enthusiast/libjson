@@ -197,4 +197,30 @@ const char* json_status_text(enum json_status status);
  */
 void json_error_text(const struct json_error *error, char text_out[static JSON_ERROR_TEXT_SIZE]);
 
+/**
+ * Refuse something that this library can't judge, in the same error.
+ *
+ * A library that reads its own objects knows more about them: that the rows of a table have to be
+ * equally long, for example. With this function its refusal looks like the others, so the program
+ * prints each of them with json_error_text():
+ *
+ *   if (row_length != column_count) {
+ *     json_refuse(error, JSON_WRONG_FORM, "the rows differ in length");
+ *     return NULL;
+ *   }
+ *
+ * A reason that is too long for the error is cut between two characters. A control character, such
+ * as a line break, becomes a space.
+ *
+ * @param struct json_error *error
+ *   Receives the status and the reason, without a line, a column and a number of the system. NULL
+ *   when the caller doesn't want it: then nothing happens.
+ * @param enum json_status status
+ *   The kind of the refusal: the one that fits best, and not JSON_OK.
+ * @param const char *reason
+ *   The reason, without a point at its end. It may stand in the error itself. NULL gives the empty
+ *   text.
+ */
+void json_refuse(struct json_error *error, enum json_status status, const char *reason);
+
 #endif // JSON_STATUS_CODES_H

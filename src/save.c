@@ -23,7 +23,6 @@
 #include <file.h>
 #include "../include/json_file.h"
 #include "../include/json_text.h"
-#include "error.h"
 #include "file_error.h"
 
 /** {@inheritdoc} */
@@ -32,7 +31,7 @@ enum json_status json_save(const struct json *node, const char *path, struct jso
   struct json_error own_error;
   struct json_error *result = (error != NULL) ? error : &own_error;
   if (path == NULL) {
-    json_internal_set_error(result, JSON_BAD_ARGUMENT, "there is no path");
+    json_refuse(result, JSON_BAD_ARGUMENT, "there is no path");
     return result->status;
   }
 

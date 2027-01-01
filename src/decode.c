@@ -70,7 +70,7 @@ struct json* json_internal_decode_text(const char *text, size_t length, struct j
   if (status == JSON_OK) {
     json_internal_clear_error(error);
   } else if (status == JSON_NO_MEMORY) {
-    json_internal_set_error(error, status, "the memory is missing");
+    json_refuse(error, status, "the memory is missing");
   } else {
     size_t position = (size_t)(decoder.position - text);
     json_internal_set_error_in_text(error, status, decoder.reason, text, position);
@@ -81,7 +81,7 @@ struct json* json_internal_decode_text(const char *text, size_t length, struct j
 /** {@inheritdoc} */
 struct json* json_decode(const char *text, struct json_error *error) {
   if (text == NULL) {
-    json_internal_set_error(error, JSON_BAD_ARGUMENT, "there is no text");
+    json_refuse(error, JSON_BAD_ARGUMENT, "there is no text");
     return NULL;
   }
 
