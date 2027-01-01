@@ -167,7 +167,7 @@ static size_t check_other_calls(void) {
   struct json_error error = {.status = JSON_OK};
   status = json_read_array(object, "list", &array, &error);
   failure_count += unit_test_report("json_read_array()", "numbers in one block are refused", status == JSON_WRONG_TYPE && array == NULL);
-  failure_count += unit_test_text("json_read_array()", error.reason, "the member \"list\" isn't an array");
+  failure_count += unit_test_text("json_read_array()", error.reason, "the member \"list\" is a list of numbers, which json_read_numbers() reads");
   json_destroy(&object);
 
   // It can't take a child, so the child is freed.

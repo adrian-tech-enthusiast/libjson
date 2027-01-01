@@ -38,6 +38,8 @@
  * - The place of the caller gets its value only with JSON_OK. After every other answer a double
  *   is NaN, an int is INT_MIN, a size is SIZE_MAX, a pointer is NULL, and a yes or no is false. A
  *   member that may be missing gets its usual value after JSON_MEMBER_MISSING.
+ * - The two calls that read a list are the exception: after a refusal the list of the caller is as
+ *   before.
  * - With two members of one name, the first one is read. json_check_members() refuses the second.
  * - JSON_BAD_ARGUMENT is for a pointer that is NULL, and for a least value above the largest one.
  *   The error may be NULL.
@@ -203,6 +205,10 @@ enum json_status json_read_bool(const struct json *object, const char *name, boo
 /**
  * Read a member that is an array.
  *
+ * A list that json_add_numbers() added is refused with JSON_WRONG_TYPE: it is one node without
+ * children, so json_first_child() would find nothing in it. json_read_numbers() reads it. After
+ * json_encode() and json_decode() it is an array like every other.
+ *
  * @param const struct json *object
  *   The object.
  * @param const char *name
@@ -233,6 +239,57 @@ enum json_status json_read_array(const struct json *object, const char *name, co
  *   JSON_OK for an object. Otherwise as the top of this file says.
  */
 enum json_status json_read_object(const struct json *object, const char *name, const struct json **object_out, struct json_error *error);
+
+/**
+ * Read a member that is a list of numbers, such as the one that json_add_numbers() adds.
+ *
+ * After a refusal the numbers of the program are as before, also when only the last element is
+ * wrong.
+ *
+ * @param const struct json *object
+ *   The object.
+ * @param const char *name
+ *   The name of the member.
+ * @param double *values_out
+ *   Receives the numbers, count of them, and only with JSON_OK. With a count of 0, it may be NULL.
+ * @param size_t count
+ *   How many elements the list has to have. With 0, only an empty list is taken.
+ * @param struct json_error *error
+ *   Receives the reason. One about an element names its place, from 1: element 3 of the member
+ *   "weights" isn't a number.
+ *
+ * @return enum json_status
+ *   JSON_OK for a list with count finite numbers. Otherwise as the top of this file says, where:
+ *   - JSON_WRONG_TYPE is for a member that is no array, and for an element that is no number.
+ *   - JSON_TOO_SMALL and JSON_TOO_LARGE are for a list with fewer and with more elements.
+ *   - JSON_NOT_FINITE is for an element that is NaN or infinite: only a tree that a program built
+ *     can have one.
+ */
+enum json_status json_read_numbers(const struct json *object, const char *name, double *values_out, size_t count, struct json_error *error);
+
+/**
+ * Read a member that is a list of counts or sizes, such as the sizes of some layers.
+ *
+ * After a refusal the numbers of the program are as before, as with json_read_numbers().
+ *
+ * @param const struct json *object
+ *   The object.
+ * @param const char *name
+ *   The name of the member.
+ * @param size_t *values_out
+ *   Receives the numbers, count of them, and only with JSON_OK. With a count of 0, it may be NULL.
+ * @param size_t count
+ *   How many elements the list has to have. With 0, only an empty list is taken.
+ * @param struct json_error *error
+ *   Receives the reason, as from json_read_numbers().
+ *
+ * @return enum json_status
+ *   JSON_OK for a list with count whole numbers from 0 to JSON_LARGEST_WHOLE, and to SIZE_MAX
+ *   where that is less. Otherwise as json_read_numbers() says, and JSON_NOT_WHOLE is for an
+ *   element with decimals. JSON_TOO_SMALL is also for an element below 0, and JSON_TOO_LARGE for
+ *   one above the largest value: the reason tells it from a wrong number of elements.
+ */
+enum json_status json_read_sizes(const struct json *object, const char *name, size_t *values_out, size_t count, struct json_error *error);
 
 /**
  * Add a member that is a number.

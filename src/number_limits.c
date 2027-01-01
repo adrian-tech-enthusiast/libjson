@@ -19,8 +19,17 @@
  */
 
 #include <math.h>
+#include <stdbool.h>
+#include <stddef.h>
 #include <num_check.h>
+#include "../include/json_members.h"
 #include "number_limits.h"
+
+/** {@inheritdoc} */
+struct number_limits json_internal_size_limits(size_t minimum, size_t maximum) {
+  size_t largest = (maximum < JSON_LARGEST_WHOLE) ? maximum : (size_t)JSON_LARGEST_WHOLE;
+  return (struct number_limits){.minimum = (double)minimum, .maximum = (double)largest, .is_whole = true};
+}
 
 /** {@inheritdoc} */
 enum json_status json_internal_look_at_number(double number, const struct number_limits *limits) {

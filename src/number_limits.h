@@ -22,6 +22,7 @@
 #define NUMBER_LIMITS_H
 
 #include <stdbool.h>
+#include <stddef.h>
 #include "../include/json_status_codes.h"
 
 /**
@@ -50,6 +51,20 @@ struct number_limits {
    */
   bool is_whole;
 };
+
+/**
+ * Make the limits of a size. A double holds every whole number only up to JSON_LARGEST_WHOLE, so
+ * the largest value is never above it. So each number that the limits take also fits into a size_t.
+ *
+ * @param size_t minimum
+ *   The least value.
+ * @param size_t maximum
+ *   The largest value. SIZE_MAX stands for no limit of the caller.
+ *
+ * @return struct number_limits
+ *   The limits, for whole numbers.
+ */
+struct number_limits json_internal_size_limits(size_t minimum, size_t maximum);
 
 /**
  * Look whether a call takes a number.
