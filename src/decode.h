@@ -22,7 +22,8 @@
 #define DECODE_H
 
 #include <stddef.h>
-#include "../include/json.h"
+#include "../include/json_status_codes.h"
+#include "../include/json_tree.h"
 
 /**
  * Read a JSON text into a tree. A zero byte inside of it is a mistake, like every other
@@ -33,7 +34,7 @@
  * @param size_t length
  *   The number of its bytes, without the closing one.
  * @param struct json_error *error
- *   Receives the reason, only when the function gives NULL. It can be NULL.
+ *   Receives the reason, or JSON_OK. It can be NULL.
  *
  * @return struct json*
  *   The tree, which json_destroy() frees. NULL when the text is refused, or the memory is

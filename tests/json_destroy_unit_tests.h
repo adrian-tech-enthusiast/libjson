@@ -21,12 +21,14 @@
 #ifndef JSON_DESTROY_UNIT_TESTS_H
 #define JSON_DESTROY_UNIT_TESTS_H
 
+#include <stddef.h>
+
 /**
  * Test taking nodes out of a tree and freeing them, from every side.
  *
- * @return int
- *   EXIT_SUCCESS when every test passed; otherwise EXIT_FAILURE.
+ * @return size_t
+ *   The number of failed checks.
  */
-int run_json_destroy_unit_tests(void);
+size_t run_json_destroy_unit_tests(void);
 
 #endif // JSON_DESTROY_UNIT_TESTS_H

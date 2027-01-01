@@ -15,30 +15,36 @@
 
 /**
  * @file error.c
- * @brief Write down why a text or a file was refused, and make a message of it.
+ * @brief Write down why a text, a tree or a file was refused, and make a message of it.
  */
 
-#include <stdint.h>
 #include <stdio.h>
-#include <strutils.h>
+#include <str_copy.h>
 #include "error.h"
 
 /** {@inheritdoc} */
-void json_internal_set_error(struct json_error *error, const char *reason, size_t line, size_t column) {
+void json_internal_clear_error(struct json_error *error) {
+  json_internal_set_error(error, JSON_OK, "");
+}
+
+/** {@inheritdoc} */
+void json_internal_set_error(struct json_error *error, enum json_status status, const char *reason) {
   if (error == NULL) {
     return;
   }
 
-  error->line = line;
-  error->column = column;
+  error->status = status;
+  error->line = 0;
+  error->column = 0;
+  error->system_error = 0;
 
-  // It fits: a reason is a short text of the library, or one that libfile wrote into a room
-  // of the same size.
-  (void)st_copy_start(reason, SIZE_MAX, error->reason, sizeof(error->reason));
+  // It fits: a reason is a short text of the library, or one that was written into a room of the
+  // same size.
+  str_copy_text_into(reason, error->reason, sizeof(error->reason));
 }
 
 /** {@inheritdoc} */
-void json_internal_set_error_in_text(struct json_error *error, const char *reason, const char *text, size_t position) {
+void json_internal_set_error_in_text(struct json_error *error, enum json_status status, const char *reason, const char *text, size_t position) {
   if (error == NULL) {
     return;
   }
@@ -51,20 +57,23 @@ void json_internal_set_error_in_text(struct json_error *error, const char *reaso
       line_start = i + 1;
     }
   }
-  json_internal_set_error(error, reason, line, position - line_start + 1);
+  json_internal_set_error(error, status, reason);
+  error->line = line;
+  error->column = position - line_start + 1;
 }
 
 /** {@inheritdoc} */
-int json_error_text(const struct json_error *error, char *text, size_t size) {
-  if (error == NULL || text == NULL) {
-    return 1;
+void json_error_text(const struct json_error *error, char text_out[static JSON_ERROR_TEXT_SIZE]) {
+  if (error == NULL) {
+    text_out[0] = '\0';
+    return;
   }
 
-  int length = 0;
   if (error->line == 0) {
-    length = snprintf(text, size, "%s", error->reason);
-  } else {
-    length = snprintf(text, size, "line %zu, column %zu: %s", error->line, error->column, error->reason);
+    str_copy_text_into(error->reason, text_out, JSON_ERROR_TEXT_SIZE);
+    return;
   }
-  return st_end_cut_text(text, size, length);
+
+  // The room is enough for the reason with two numbers of 64 bits in front.
+  (void)snprintf(text_out, JSON_ERROR_TEXT_SIZE, "line %zu, column %zu: %s", error->line, error->column, error->reason);
 }

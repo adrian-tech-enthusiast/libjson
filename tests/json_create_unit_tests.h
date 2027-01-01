@@ -21,12 +21,14 @@
 #ifndef JSON_CREATE_UNIT_TESTS_H
 #define JSON_CREATE_UNIT_TESTS_H
 
+#include <stddef.h>
+
 /**
  * Test the new nodes of every type, and the values that JSON doesn't have.
  *
- * @return int
- *   EXIT_SUCCESS when every test passed; otherwise EXIT_FAILURE.
+ * @return size_t
+ *   The number of failed checks.
  */
-int run_json_create_unit_tests(void);
+size_t run_json_create_unit_tests(void);
 
 #endif // JSON_CREATE_UNIT_TESTS_H

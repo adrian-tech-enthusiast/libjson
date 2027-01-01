@@ -21,12 +21,14 @@
 #ifndef JSON_STRING_UNIT_TESTS_H
 #define JSON_STRING_UNIT_TESTS_H
 
+#include <stddef.h>
+
 /**
  * Test every escape in values and in keys, from a text to a tree and back.
  *
- * @return int
- *   EXIT_SUCCESS when every test passed; otherwise EXIT_FAILURE.
+ * @return size_t
+ *   The number of failed checks.
  */
-int run_json_string_unit_tests(void);
+size_t run_json_string_unit_tests(void);
 
 #endif // JSON_STRING_UNIT_TESTS_H

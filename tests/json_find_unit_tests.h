@@ -21,12 +21,14 @@
 #ifndef JSON_FIND_UNIT_TESTS_H
 #define JSON_FIND_UNIT_TESTS_H
 
+#include <stddef.h>
+
 /**
  * Test finding by a path and by a place, with every kind of name.
  *
- * @return int
- *   EXIT_SUCCESS when every test passed; otherwise EXIT_FAILURE.
+ * @return size_t
+ *   The number of failed checks.
  */
-int run_json_find_unit_tests(void);
+size_t run_json_find_unit_tests(void);
 
 #endif // JSON_FIND_UNIT_TESTS_H

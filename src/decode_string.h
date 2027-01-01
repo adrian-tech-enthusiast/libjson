@@ -21,6 +21,7 @@
 #ifndef DECODE_STRING_H
 #define DECODE_STRING_H
 
+#include "../include/json_status_codes.h"
 #include "decoder.h"
 
 /**
@@ -32,12 +33,14 @@
  * @param struct json_decoder *decoder
  *   The decoder, on the opening quote. When the string is refused, it gets the reason and
  *   its place.
+ * @param char **text_out
+ *   Receives the characters, which the caller frees with allocator_free(), and NULL when the
+ *   answer isn't JSON_OK.
  *
- * @return char*
- *   The characters, which the caller frees with allocator_free(). NULL when the
- *   string never closes, or it has a wrong escape or a control character that
- *   isn't escaped, and NULL without a reason when the memory is missing.
+ * @return enum json_status
+ *   JSON_OK for a string. JSON_WRONG_FORM when it never closes, or it has a wrong escape or a
+ *   control character that isn't escaped. JSON_NO_MEMORY, which leaves no reason in the decoder.
  */
-char* json_internal_decode_string(struct json_decoder *decoder);
+enum json_status json_internal_decode_string(struct json_decoder *decoder, char **text_out);
 
 #endif // DECODE_STRING_H

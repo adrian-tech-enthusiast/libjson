@@ -19,17 +19,20 @@
  */
 
 #include <allocator.h>
-#include <filehelper.h>
-#include "../include/json.h"
+#include <file.h>
+#include "../include/json_file.h"
+#include "../include/json_text.h"
+#include "file_error.h"
 
 /** {@inheritdoc} */
-int json_save(const struct json *node, const char *path) {
-  char *text = json_encode(node);
+enum json_status json_save(const struct json *node, const char *path) {
+  struct json_error error;
+  char *text = json_encode(node, &error);
   if (text == NULL) {
-    return 1;
+    return error.status;
   }
 
-  int status = file_replace_contents(path, text, FILE_SYNCED);
+  enum file_status status = file_put_contents(path, text, FILE_SYNCED, NULL);
   allocator_free(text);
-  return status;
+  return json_internal_translate_file_status(status, JSON_WRITE_FAILED);
 }

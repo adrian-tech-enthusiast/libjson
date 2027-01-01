@@ -2,6 +2,60 @@
 
 What a program has to change for each new major version of libjson, with the newest first.
 
+## From version 5 to version 6
+
+Each answer has a type of its own now: a call that can fail in more than one way gives an
+`enum json_status`, and a yes or no is a `bool`. Version 6 is linked with liballocator 4, libstr 6
+and libfile 4. A program that calls one of them itself finds what changes there on the page
+`UPGRADING.md` of each.
+
+**A tree is built without a question after each step.** An array or an object remembers the first
+child that it could not take, and `json_encode()` and `json_save()` say what it was:
+
+```diff
+-int failure_count = json_array_add(list, json_number(1));
+-failure_count += json_array_add(list, json_number(ratio));
+-char *text = (failure_count == 0) ? json_encode(list) : NULL;
++json_array_add(list, json_number(1));
++json_array_add(list, json_number(ratio));
++struct json_error error;
++char *text = json_encode(list, &error);
+ if (text == NULL) {
+-  printf("The list has no text.\n");
++  printf("The list has no text: %s.\n", error.reason);
+ }
+```
+
+The compiler finds each of these places:
+
+| Version 5 | Version 6 |
+|---|---|
+| `json_decode(text)`, `json_decode_with_error(text, &error)` | `json_decode(text, NULL)`, `json_decode(text, &error)` |
+| `json_open(path)`, `json_open_with_error(path, &error)` | `json_open(path, NULL)`, `json_open(path, &error)` |
+| `json_encode(node)`, and then `errno` | `json_encode(node, &error)`, and then `error.status` |
+| `(void)json_error_text(&error, text, sizeof(text))` | `json_error_text(&error, text)`, for an array of `JSON_ERROR_TEXT_SIZE` |
+| the `int` of `json_array_add()` and `json_object_add()` | nothing. See above |
+| `json_destroy(node)` | `json_destroy(&node)`, which sets your pointer to `NULL` |
+| `json_key(node)` | `json_name(node)` |
+| `struct json *child = json_first_child(node)`, and the same for `json_next()` and each call that finds a node | `const struct json *child`. Who wants to change or free a node keeps the pointer that the create function gave |
+| `json_node_to_bool(node, &number)` with an `int` | the same with a `bool` |
+| `json_detach()` | gone. Build the other tree from the start, or read the value and make a new node |
+
+The compiler finds none of these:
+
+- **`json_save()` gives a status, and no reason in `errno`.** A comparison with 0 stays right, and
+  one with 1 doesn't.
+- **`json_node_to_double()`, `json_node_to_int()` and `json_node_to_bool()` write in every case.**
+  Version 5 left the variable alone when it refused the node, so it kept a usual value of yours. Now
+  it holds NaN, `INT_MIN` or `false` then, and the status says why. Ask for the status before you
+  take the value.
+- **`json_number()` takes a number that isn't finite,** and `json_encode()` and `json_save()` refuse
+  the tree with `JSON_NOT_FINITE` and the name of the member. Version 5 gave NULL for it. So
+  `json_node_to_double()` can give NaN for a tree that your program built, and never for one that
+  was read.
+- **A `struct json_error` is written in every case.** After a right text its status is `JSON_OK`,
+  and its reason is empty. Version 5 left it as it was.
+
 ## From version 4 to version 5
 
 **Begin with each `json_push()`.** A refused child stayed yours in version 4. Now the library frees

@@ -27,11 +27,13 @@
  * \u of its own, and they are called a surrogate pair (RFC 8259, section 7).
  */
 
+#include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
 #include <string.h>
 #include <allocator.h>
-#include <strutils.h>
+#include <str_number.h>
+#include <utf8.h>
 #include "decode_string.h"
 #include "escape.h"
 
@@ -114,12 +116,12 @@ struct string_reader {
  * @param const char *reason
  *   Why the escape is refused.
  *
- * @return int
- *   1, for the caller to return.
+ * @return enum json_status
+ *   JSON_WRONG_FORM, for the caller to return.
  */
-static int refuse_escape(struct string_reader *reader, const char *reason) {
+static enum json_status refuse_escape(struct string_reader *reader, const char *reason) {
   reader->reason = reason;
-  return 1;
+  return JSON_WRONG_FORM;
 }
 
 /**
@@ -130,22 +132,18 @@ static int refuse_escape(struct string_reader *reader, const char *reason) {
  * @param uint32_t *unit_out
  *   Receives the unit, on success only.
  *
- * @return int
- *   0 on success, or 1 with the reason when one of the four characters is no such digit.
+ * @return enum json_status
+ *   JSON_OK, or JSON_WRONG_FORM with the reason when one of the four characters is no such digit.
  */
-static int read_unit(struct string_reader *reader, uint32_t *unit_out) {
-  uint32_t unit = 0;
-  for (size_t i = 0; i < UNIT_DIGIT_COUNT; i++) {
-    // The closing quote is no digit, so the loop can't leave the string.
-    int digit = st_hexadecimal_value(*reader->text);
-    if (digit < 0) {
-      return refuse_escape(reader, "four hexadecimal digits must follow \\u");
-    }
-    unit = unit * 16 + (uint32_t)digit;
-    reader->text++;
+static enum json_status read_unit(struct string_reader *reader, uint32_t *unit_out) {
+  // The closing quote is no digit, so libstr doesn't read behind the string.
+  size_t unit = 0;
+  if (str_parse_hexadecimal_size(reader->text, UNIT_DIGIT_COUNT, &unit) != STR_OK) {
+    return refuse_escape(reader, "four hexadecimal digits must follow \\u");
   }
-  *unit_out = unit;
-  return 0;
+  reader->text += UNIT_DIGIT_COUNT;
+  *unit_out = (uint32_t)unit;
+  return JSON_OK;
 }
 
 /**
@@ -154,10 +152,10 @@ static int read_unit(struct string_reader *reader, uint32_t *unit_out) {
  * @param uint32_t unit
  *   The unit.
  *
- * @return int
- *   1 when it is; otherwise 0.
+ * @return bool
+ *   True when it is.
  */
-static int is_first_half(uint32_t unit) {
+static bool is_first_half(uint32_t unit) {
   return unit >= FIRST_HALF_START && unit < SECOND_HALF_START;
 }
 
@@ -167,10 +165,10 @@ static int is_first_half(uint32_t unit) {
  * @param uint32_t unit
  *   The unit.
  *
- * @return int
- *   1 when it is; otherwise 0.
+ * @return bool
+ *   True when it is.
  */
-static int is_second_half(uint32_t unit) {
+static bool is_second_half(uint32_t unit) {
   return unit >= SECOND_HALF_START && unit < SECOND_HALF_END;
 }
 
@@ -199,25 +197,25 @@ static uint32_t join_halves(uint32_t first_half, uint32_t second_half) {
  * @param uint32_t *half_out
  *   Receives the second half. After a refusal, what is there has no meaning.
  *
- * @return int
- *   0 on success, or 1 with the reason when no second half follows.
+ * @return enum json_status
+ *   JSON_OK, or JSON_WRONG_FORM with the reason when no second half follows.
  */
-static int read_second_half(struct string_reader *reader, uint32_t *half_out) {
+static enum json_status read_second_half(struct string_reader *reader, uint32_t *half_out) {
   if (reader->text[0] != '\\' || reader->text[1] != 'u') {
     return refuse_escape(reader, missing_half);
   }
 
   const char *second_escape = reader->text;
   reader->text += strlen("\\u");
-  if (read_unit(reader, half_out) != 0) {
+  if (read_unit(reader, half_out) != JSON_OK) {
     // The first escape is right, so this one is the place of the mistake.
     reader->escape = second_escape;
-    return 1;
+    return JSON_WRONG_FORM;
   }
   if (!is_second_half(*half_out)) {
     return refuse_escape(reader, missing_half);
   }
-  return 0;
+  return JSON_OK;
 }
 
 /**
@@ -227,18 +225,18 @@ static int read_second_half(struct string_reader *reader, uint32_t *half_out) {
  * @param struct string_reader *reader
  *   The reader, on the first digit. It moves past the last one.
  *
- * @return int
- *   0 on success, or 1 with the reason when the escape is refused.
+ * @return enum json_status
+ *   JSON_OK, or JSON_WRONG_FORM with the reason when the escape is refused.
  */
-static int read_unicode_escape(struct string_reader *reader) {
+static enum json_status read_unicode_escape(struct string_reader *reader) {
   uint32_t character = 0;
-  if (read_unit(reader, &character) != 0) {
-    return 1;
+  if (read_unit(reader, &character) != JSON_OK) {
+    return JSON_WRONG_FORM;
   }
   if (is_first_half(character)) {
     uint32_t second_half = 0;
-    if (read_second_half(reader, &second_half) != 0) {
-      return 1;
+    if (read_second_half(reader, &second_half) != JSON_OK) {
+      return JSON_WRONG_FORM;
     }
     character = join_halves(character, second_half);
   }
@@ -249,14 +247,14 @@ static int read_unicode_escape(struct string_reader *reader) {
     return refuse_escape(reader, "a C text can't hold \\u0000");
   }
 
-  // libstr writes UTF-8 (RFC 3629, section 3), and no half of a pair. So a second half that
+  // libutf8 writes UTF-8 (RFC 3629, section 3), and no half of a pair. So a second half that
   // comes first is refused.
-  size_t byte_count = st_write_utf8(character, reader->output);
+  size_t byte_count = utf8_write_character(character, reader->output);
   if (byte_count == 0) {
     return refuse_escape(reader, missing_half);
   }
   reader->output += byte_count;
-  return 0;
+  return JSON_OK;
 }
 
 /**
@@ -265,10 +263,10 @@ static int read_unicode_escape(struct string_reader *reader) {
  * @param struct string_reader *reader
  *   The reader, on the backslash. Both of its places move past the escape.
  *
- * @return int
- *   0 on success, or 1 with the reason when the escape is refused.
+ * @return enum json_status
+ *   JSON_OK, or JSON_WRONG_FORM with the reason when the escape is refused.
  */
-static int read_escape(struct string_reader *reader) {
+static enum json_status read_escape(struct string_reader *reader) {
   // The character behind the backslash says which escape it is.
   char letter = reader->text[1];
   reader->text += 2;
@@ -282,7 +280,7 @@ static int read_escape(struct string_reader *reader) {
   }
   *reader->output = character;
   reader->output++;
-  return 0;
+  return JSON_OK;
 }
 
 /**
@@ -307,21 +305,21 @@ static void copy_plain_characters(struct string_reader *reader) {
  *   The reader, at the start of the string. It ends on the closing quote. After a refusal,
  *   its escape is the one that is wrong.
  *
- * @return int
- *   0 on success, or 1 with the reason when an escape is refused.
+ * @return enum json_status
+ *   JSON_OK, or JSON_WRONG_FORM with the reason when an escape is refused.
  */
-static int read_characters(struct string_reader *reader) {
+static enum json_status read_characters(struct string_reader *reader) {
   copy_plain_characters(reader);
 
   // Before the end, the reader stops on escapes only.
   while (reader->text < reader->end) {
     reader->escape = reader->text;
-    if (read_escape(reader) != 0) {
-      return 1;
+    if (read_escape(reader) != JSON_OK) {
+      return JSON_WRONG_FORM;
     }
     copy_plain_characters(reader);
   }
-  return 0;
+  return JSON_OK;
 }
 
 /**
@@ -329,27 +327,30 @@ static int read_characters(struct string_reader *reader) {
  *
  * @param struct string_reader *reader
  *   The reader, at the start of the string. It moves as read_characters() says.
+ * @param char **text_out
+ *   Receives the text, which the caller frees with allocator_free(), only when the answer is
+ *   JSON_OK.
  *
- * @return char*
- *   The text, which the caller frees with allocator_free(). NULL when an escape is refused,
- *   and NULL without a reason when the memory is missing.
+ * @return enum json_status
+ *   JSON_OK, JSON_WRONG_FORM with the reason when an escape is refused, or JSON_NO_MEMORY.
  */
-static char* read_real_text(struct string_reader *reader) {
+static enum json_status read_real_text(struct string_reader *reader, char **text_out) {
   // No escape is shorter than the bytes that it stands for, so the length of the string is
   // room enough.
   size_t length = (size_t)(reader->end - reader->text);
   char *text = allocator_allocate(length + sizeof(""), sizeof(*text));
   if (text == NULL) {
-    return NULL;
+    return JSON_NO_MEMORY;
   }
 
   reader->output = text;
-  if (read_characters(reader) != 0) {
+  if (read_characters(reader) != JSON_OK) {
     allocator_free(text);
-    return NULL;
+    return JSON_WRONG_FORM;
   }
   *reader->output = '\0';
-  return text;
+  *text_out = text;
+  return JSON_OK;
 }
 
 /**
@@ -376,28 +377,28 @@ static const char* find_string_end(const char *text) {
 }
 
 /** {@inheritdoc} */
-char* json_internal_decode_string(struct json_decoder *decoder) {
+enum json_status json_internal_decode_string(struct json_decoder *decoder, char **text_out) {
+  *text_out = NULL;
   const char *start = decoder->position + 1;
   const char *end = find_string_end(start);
 
   // A string that never closes is shown by its beginning, so the position stays.
   if (*end == '\0') {
-    json_internal_refuse(decoder, end, "this string never closes");
-    return NULL;
+    return json_internal_refuse(decoder, end, "this string never closes");
   }
   if (*end != '"') {
     decoder->position = end;
-    json_internal_refuse(decoder, end, "a control character in a string needs an escape");
-    return NULL;
+    return json_internal_refuse(decoder, end, "a control character in a string needs an escape");
   }
 
   struct string_reader reader = {.text = start, .escape = start, .end = end, .output = NULL, .reason = NULL};
-  char *text = read_real_text(&reader);
-  if (text == NULL) {
-    decoder->reason = reader.reason;
+  enum json_status status = read_real_text(&reader, text_out);
+  if (status == JSON_WRONG_FORM) {
     decoder->position = reader.escape;
-    return NULL;
+    return json_internal_refuse(decoder, reader.escape, reader.reason);
   }
-  decoder->position = end + 1;
-  return text;
+  if (status == JSON_OK) {
+    decoder->position = end + 1;
+  }
+  return status;
 }

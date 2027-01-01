@@ -21,12 +21,14 @@
 #ifndef JSON_SAVE_UNIT_TESTS_H
 #define JSON_SAVE_UNIT_TESTS_H
 
+#include <stddef.h>
+
 /**
  * Test the text in the file, a folder that isn't there, and a tree without a text.
  *
- * @return int
- *   EXIT_SUCCESS when every test passed; otherwise EXIT_FAILURE.
+ * @return size_t
+ *   The number of failed checks.
  */
-int run_json_save_unit_tests(void);
+size_t run_json_save_unit_tests(void);
 
 #endif // JSON_SAVE_UNIT_TESTS_H

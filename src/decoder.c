@@ -21,13 +21,20 @@
 #include "decoder.h"
 
 /** {@inheritdoc} */
-void json_internal_refuse(struct json_decoder *decoder, const char *stop, const char *reason) {
+enum json_status json_internal_refuse(struct json_decoder *decoder, const char *stop, const char *reason) {
+  decoder->reason = reason;
+
   // Whoever reads the text stops at a zero byte, as at the end. Only here somebody asks which
   // of the two it was.
   if (*stop == '\0' && stop != decoder->end) {
     decoder->position = stop;
     decoder->reason = "JSON has no zero byte";
-    return;
   }
+  return JSON_WRONG_FORM;
+}
+
+/** {@inheritdoc} */
+enum json_status json_internal_refuse_size(struct json_decoder *decoder, const char *reason) {
   decoder->reason = reason;
+  return JSON_TOO_LARGE;
 }
