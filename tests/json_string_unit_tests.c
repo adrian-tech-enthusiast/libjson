@@ -409,7 +409,7 @@ static size_t check_every_length(void) {
 static size_t check_saved_string(void) {
   const char *characters = "say \"hi\"\n\x01 C:\\ \xc3\xa9";
   struct json *value = json_string(characters);
-  size_t failure_count = (json_save(value, STRING_FILE) != JSON_OK);
+  size_t failure_count = (json_save(value, STRING_FILE, NULL) != JSON_OK);
   json_destroy(&value);
   struct json *opened = json_open(STRING_FILE, NULL);
   const char *opened_characters = json_node_to_text(opened);

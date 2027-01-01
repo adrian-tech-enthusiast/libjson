@@ -34,6 +34,7 @@ The compiler finds each of these places:
 | `json_open(path)`, `json_open_with_error(path, &error)` | `json_open(path, NULL)`, `json_open(path, &error)` |
 | `json_encode(node)`, and then `errno` | `json_encode(node, &error)`, and then `error.status` |
 | `(void)json_error_text(&error, text, sizeof(text))` | `json_error_text(&error, text)`, for an array of `JSON_ERROR_TEXT_SIZE` |
+| `json_save(node, path)`, and then `errno` | `json_save(node, path, &error)`, and then `error.status` and `error.system_error` |
 | the `int` of `json_array_add()` and `json_object_add()` | nothing. See above |
 | `json_destroy(node)` | `json_destroy(&node)`, which sets your pointer to `NULL` |
 | `json_key(node)` | `json_name(node)` |
@@ -43,8 +44,6 @@ The compiler finds each of these places:
 
 The compiler finds none of these:
 
-- **`json_save()` gives a status, and no reason in `errno`.** A comparison with 0 stays right, and
-  one with 1 doesn't.
 - **`json_node_to_double()`, `json_node_to_int()` and `json_node_to_bool()` write in every case.**
   Version 5 left the variable alone when it refused the node, so it kept a usual value of yours. Now
   it holds NaN, `INT_MIN` or `false` then, and the status says why. Ask for the status before you
