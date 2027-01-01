@@ -272,6 +272,8 @@ static struct json* build_members(void) {
   (void)json_add_object(object, "object");
   const double numbers[] = {1.5, 2.5};
   json_add_numbers(object, "numbers", numbers, 2);
+  const size_t sizes[] = {3, 4};
+  json_add_sizes(object, "sizes", sizes, 2);
   return object;
 }
 
@@ -449,7 +451,7 @@ static size_t check_buildings(void) {
     {"json_object()", json_object, JSON_OBJECT, 0, 1},
     {"json_array_add()", build_element, JSON_ARRAY, 1, 3},
     {"json_object_add()", build_member, JSON_OBJECT, 1, 4},
-    {"the calls that add a member", build_members, JSON_OBJECT, 8, 19},
+    {"the calls that add a member", build_members, JSON_OBJECT, 9, 22},
   };
   size_t failure_count = 0;
   for (size_t i = 0; i < sizeof(buildings) / sizeof(buildings[0]); i++) {

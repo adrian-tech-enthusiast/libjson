@@ -14,9 +14,9 @@ nodes, builds and searches that tree, and writes it back as text.
 - **Building without a question after each step:** one function for each type of value, and
   `json_array_add()` and `json_object_add()` to put one node into another. A tree remembers what
   went wrong, and `json_encode()` and `json_save()` refuse it and say why.
-- **Long lists of numbers in one block:** `json_numbers()` and `json_add_numbers()` take a whole
-  array, such as the weights of a model. Each number takes 8 bytes there, and 72 as a node of its
-  own.
+- **Long lists of numbers in one block:** `json_numbers()`, `json_add_numbers()` and
+  `json_add_sizes()` take a whole array, such as the weights of a model. Each number takes 8 bytes
+  there, and 72 as a node of its own.
 - **Searching:** find a node by its path, such as `employee.name`, or by its place in an array, or
   walk through all children with `json_first_child()` and `json_next()`.
 - **Strings as JSON defines them:** an escape such as `\n` or `\u00e9` becomes its character when a
@@ -64,9 +64,9 @@ You need a C compiler, such as `gcc` or `clang`. These libraries come first:
 
 | Library | Version | What it does here |
 |---|---|---|
-| [liballocator](https://github.com/adrian-tech-enthusiast/liballocator#installation) | [4.2.0](https://github.com/adrian-tech-enthusiast/liballocator/releases/tag/v4.2.0) or later | gives the memory, and lets your program replace where it comes from |
-| [libstr](https://github.com/adrian-tech-enthusiast/libstr#installation) | [6.4.0](https://github.com/adrian-tech-enthusiast/libstr/releases/tag/v6.4.0) or later | reads and builds texts |
-| [libfile](https://github.com/adrian-tech-enthusiast/libfile#installation) | [4.2.1](https://github.com/adrian-tech-enthusiast/libfile/releases/tag/v4.2.1) or later | reads and writes files |
+| [liballocator](https://github.com/adrian-tech-enthusiast/liballocator#installation) | [4.2.1](https://github.com/adrian-tech-enthusiast/liballocator/releases/tag/v4.2.1) or later | gives the memory, and lets your program replace where it comes from |
+| [libstr](https://github.com/adrian-tech-enthusiast/libstr#installation) | [6.5.0](https://github.com/adrian-tech-enthusiast/libstr/releases/tag/v6.5.0) or later | reads and builds texts |
+| [libfile](https://github.com/adrian-tech-enthusiast/libfile#installation) | [4.3.0](https://github.com/adrian-tech-enthusiast/libfile/releases/tag/v4.3.0) or later | reads and writes files |
 
 The build also needs these two, which are only headers. `.github/build.sh` fetches them. A program
 that uses libjson doesn't need them:
@@ -74,7 +74,7 @@ that uses libjson doesn't need them:
 | Library | Version | What it does here |
 |---|---|---|
 | [libnum](https://github.com/adrian-tech-enthusiast/libnum#installation) | [2.2.0](https://github.com/adrian-tech-enthusiast/libnum/releases/tag/v2.2.0) or later | tells whether a number is a whole one |
-| [libutf8](https://github.com/adrian-tech-enthusiast/libutf8#installation) | [1.0.1](https://github.com/adrian-tech-enthusiast/libutf8/releases/tag/v1.0.1) or later | writes the character of a `\uXXXX`, and finds a byte order mark |
+| [libutf8](https://github.com/adrian-tech-enthusiast/libutf8#installation) | [1.1.0](https://github.com/adrian-tech-enthusiast/libutf8/releases/tag/v1.1.0) or later | writes the character of a `\uXXXX`, and finds a byte order mark |
 
 Only the tests need [libtest](https://github.com/adrian-tech-enthusiast/libtest) and
 [libprng](https://github.com/adrian-tech-enthusiast/libprng), and `.github/build.sh` fetches them.
@@ -83,12 +83,12 @@ Only the tests need [libtest](https://github.com/adrian-tech-enthusiast/libtest)
 
 The newest version is on the
 [releases page](https://github.com/adrian-tech-enthusiast/libjson/releases). These commands install
-version 6.3.0:
+version 6.4.0:
 
 1. Download the library and its headers:
 
    ```bash
-   VERSION=v6.3.0
+   VERSION=v6.4.0
    sudo curl -fL https://github.com/adrian-tech-enthusiast/libjson/releases/download/$VERSION/libjson.so.6 -o /usr/local/lib/libjson.so.6
    sudo ln -sf libjson.so.6 /usr/local/lib/libjson.so
    for header in json json_file json_find json_members json_status_codes json_text json_tree; do
@@ -306,8 +306,10 @@ One call takes the whole array, and the tree holds it in one block:
 #include <json.h>
 
 int main(void) {
+  const size_t shape[] = {1, 3};
   const double weights[] = {0.5, -1.25, 3.0};
   struct json *layer = json_object();
+  json_add_sizes(layer, "shape", shape, 2);
   json_add_numbers(layer, "weights", weights, 3);
 
   struct json_error error;
@@ -326,7 +328,7 @@ int main(void) {
 It prints:
 
 ```text
-{"weights":[0.5,-1.25,3]}
+{"shape":[1,3],"weights":[0.5,-1.25,3]}
 ```
 
 `json_decode()` makes an array of this text as of every other one, with a node for each number.
@@ -372,7 +374,7 @@ where it stands:
 | | `json_read_numbers()`, `json_read_sizes()` | read a list of numbers into an array of your program |
 | | `json_check_members()` | refuses a member that the program doesn't know, or that is there twice |
 | | `json_add_double()`, `json_add_int()`, `json_add_size()`, `json_add_text()`, `json_add_bool()` | add a member with its value |
-| | `json_add_numbers()` | adds a whole array of numbers in one block |
+| | `json_add_numbers()`, `json_add_sizes()` | add a whole array of numbers, or of counts and sizes, in one block |
 | | `json_add_array()`, `json_add_object()` | add an empty array or object, and give it to fill it |
 
 ## How it is built
