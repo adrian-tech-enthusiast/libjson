@@ -15,7 +15,8 @@
 
 /**
  * @file json_members.h
- * @brief Read and add the members of an object with one call each.
+ * @brief Read and add the members of an object with one call each, and refuse the members that a
+ *   program doesn't know.
  *
  * A program that reads settings asks the same questions for each member: is it there, is it a
  * number, is it a whole one, is it large enough? Each call here asks them, and its status names
@@ -37,7 +38,7 @@
  * - The place of the caller gets its value only with JSON_OK. After every other answer a double
  *   is NaN, an int is INT_MIN, a size is SIZE_MAX, a pointer is NULL, and a yes or no is false. A
  *   member that may be missing gets its usual value after JSON_MEMBER_MISSING.
- * - With two members of one name, the first one is read.
+ * - With two members of one name, the first one is read. json_check_members() refuses the second.
  * - JSON_BAD_ARGUMENT is for a pointer that is NULL, and for a least value above the largest one.
  *   The error may be NULL.
  * - A node that is no object is JSON_WRONG_TYPE, with a reason that says so. It comes from the
@@ -58,6 +59,33 @@
  * to it, and above it only some of them, so a larger one is refused with JSON_TOO_LARGE.
  */
 #define JSON_LARGEST_WHOLE UINT64_C(9007199254740991)
+
+/**
+ * Check that an object has only members that the program knows, and none of them twice.
+ *
+ * A typing mistake in a name, such as "tresholds", is a refusal then, and not a silent usual
+ * value. The members are looked at in the order of the file, and the first wrong one is the
+ * answer. Whether a member is there, the call that reads it tells.
+ *
+ * @param const struct json *object
+ *   The object.
+ * @param const char *const *names
+ *   The names that the program knows, name_count of them. With a count of 0, it may be NULL.
+ * @param const struct json **wrong_out
+ *   Receives the member that is wrong, and NULL when there is none. json_name() gives its name, for
+ *   a sentence of the program's own. It may be NULL.
+ * @param size_t name_count
+ *   How many names there are. With 0, every member is unknown.
+ * @param struct json_error *error
+ *   Receives the reason, with the name of the member. It may be NULL.
+ *
+ * @return enum json_status
+ *   JSON_OK when each member has a name of the list, and no name stands twice.
+ *   JSON_MEMBER_UNKNOWN for a member with another name, and JSON_MEMBER_TWICE for the second one
+ *   with a name. JSON_WRONG_TYPE for a node that is no object, and JSON_BAD_ARGUMENT for an object,
+ *   a list or a name in the list that is NULL.
+ */
+enum json_status json_check_members(const struct json *object, const char *const *names, const struct json **wrong_out, size_t name_count, struct json_error *error);
 
 /**
  * Read a member that is a number between two values.

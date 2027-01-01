@@ -20,7 +20,8 @@ nodes, builds and searches that tree, and writes it back as text.
   text is read, and a character that needs an escape gets one when it is written.
 - **Settings with one call for each:** `json_read_int()` and its siblings read a member with its
   limits, and the reason names it: the member "port" is above 65535. `json_add_int()` and its
-  siblings add one.
+  siblings add one. `json_check_members()` refuses a name that the program doesn't know, so a typing
+  mistake is no silent usual value, and a name that is there twice.
 - **Wrong input is refused, with a status, the reason and its place:** a text that isn't valid JSON
   gives NULL. So does one where arrays and objects lie inside each other more than 512 levels deep
   (`JSON_MAX_DEPTH`).
@@ -130,10 +131,14 @@ It reads an array of objects, and prints one line for each of them:
  * Print the name and the age of a person, or what is wrong with them. It gives the status.
  */
 static enum json_status print_person(const struct json *person) {
+  const char *const names[] = {"name", "age"};
   struct json_error error;
   const char *name = NULL;
   int age = 0;
-  enum json_status status = json_read_text(person, "name", 1, JSON_NO_LIMIT, &name, &error);
+  enum json_status status = json_check_members(person, names, NULL, 2, &error);
+  if (status == JSON_OK) {
+    status = json_read_text(person, "name", 1, JSON_NO_LIMIT, &name, &error);
+  }
   if (status == JSON_OK) {
     status = json_read_int(person, "age", 0, 150, &age, &error);
   }
@@ -314,6 +319,7 @@ where it stands:
 | | `json_find_object()`, `json_find_array()` | find an object or an array by its path |
 | [`json_members.h`](include/json_members.h) | `json_read_double()`, `json_read_int()`, `json_read_size()`, `json_read_text()` | read a member with its limits, or say what is wrong with it |
 | | `json_read_bool()`, `json_read_array()`, `json_read_object()` | the same for a member without limits |
+| | `json_check_members()` | refuses a member that the program doesn't know, or that is there twice |
 | | `json_add_double()`, `json_add_int()`, `json_add_size()`, `json_add_text()`, `json_add_bool()` | add a member with its value |
 | | `json_add_array()`, `json_add_object()` | add an empty array or object, and give it to fill it |
 
@@ -332,6 +338,7 @@ Each file of `src/` is one part, and each one calls only those above it:
 | `error.c` | writes down why a text, a tree or a file is refused, and finds the line and the column |
 | `member_reason.c` | writes a reason that names a member |
 | `read_member.c` | reads a member with its limits, and says what is wrong with it |
+| `check_members.c` | refuses a member that the program doesn't know, or that is there twice |
 | `escape.c` | has the list of the short escapes, such as `\n`; `escape.h` tells which characters are control characters |
 | `decoder.c` | refuses a text, and tells its end from a zero byte inside of it |
 | `decode_string.c` | reads a string, and makes its real characters of the escapes |

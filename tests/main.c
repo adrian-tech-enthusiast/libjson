@@ -24,6 +24,7 @@
 #include "allocation_unit_tests.h"
 #include "json_add_member_unit_tests.h"
 #include "json_add_unit_tests.h"
+#include "json_check_members_unit_tests.h"
 #include "json_create_unit_tests.h"
 #include "json_decode_unit_tests.h"
 #include "json_destroy_unit_tests.h"
@@ -60,6 +61,7 @@ static const struct unit_test_group groups[] = {
   {"finding nodes", run_json_find_unit_tests, NULL},
   {"looking at nodes", run_json_node_unit_tests, NULL},
   {"reading members", run_json_read_member_unit_tests, NULL},
+  {"json_check_members()", run_json_check_members_unit_tests, NULL},
   {"adding members", run_json_add_member_unit_tests, NULL},
   {"numbers in every language", run_json_language_unit_tests, NULL},
   {"random trees and texts", run_json_round_trip_unit_tests, NULL},

@@ -68,7 +68,8 @@
  *
  * A name that stands twice in one object is no mistake in the grammar. Names should be unique, and
  * programs differ in what they do with a second one (RFC 8259, section 4). Here both members stay
- * in the tree, in the order of the text, and json_find() gives the first one.
+ * in the tree, in the order of the text. json_find() gives the first one, and json_check_members()
+ * refuses the second.
  *
  * @param const char *text
  *   The text.

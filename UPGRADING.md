@@ -63,7 +63,8 @@ The compiler finds none of these:
 Nobody has to change this, but most programs get shorter by it: `json_members.h` has a call for each
 step of reading settings. `json_read_int(object, "port", 1, 65535, &port, &error)` finds the member,
 looks at its type and its limits, and says what is wrong with its name. `json_add_int()` and its
-siblings add a member without a node of your own.
+siblings add a member without a node of your own. `json_check_members()` refuses the names that your
+program doesn't know.
 
 ## From version 4 to version 5
 

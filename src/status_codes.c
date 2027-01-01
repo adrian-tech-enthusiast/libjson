@@ -47,6 +47,10 @@ const char* json_status_text(enum json_status status) {
       return "Something is below a limit.";
     case JSON_MEMBER_MISSING:
       return "The object has no member with this name.";
+    case JSON_MEMBER_UNKNOWN:
+      return "The object has a member with an unknown name.";
+    case JSON_MEMBER_TWICE:
+      return "The object has two members with one name.";
     default:
       return "This number is no status of libjson.";
   }
