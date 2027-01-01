@@ -18,6 +18,7 @@
  * @brief Write a reason that names a member.
  */
 
+#include <stddef.h>
 #include <stdio.h>
 #include <str_copy.h>
 #include <utf8.h>
@@ -29,11 +30,23 @@
  */
 #define SHOWN_NAME_SIZE 80
 
+/**
+ * Copy the part of a name that a reason shows.
+ *
+ * @param const char *name
+ *   The name.
+ * @param char shown_out[static SHOWN_NAME_SIZE]
+ *   Receives its first bytes, with a space for each control character.
+ */
+static void copy_shown_name(const char *name, char shown_out[static SHOWN_NAME_SIZE]) {
+  str_copy_text_into(name, shown_out, SHOWN_NAME_SIZE);
+  utf8_replace_controls(shown_out);
+}
+
 /** {@inheritdoc} */
 void json_internal_describe_member(const char *name, const char *what_is_wrong, char reason_out[static JSON_REASON_SIZE]) {
   char shown_name[SHOWN_NAME_SIZE];
-  str_copy_text_into(name, shown_name, sizeof(shown_name));
-  utf8_replace_controls(shown_name);
+  copy_shown_name(name, shown_name);
 
   // The room is enough for this name with each text that the library puts behind it.
   (void)snprintf(reason_out, JSON_REASON_SIZE, "the member \"%s\" %s", shown_name, what_is_wrong);
@@ -43,6 +56,15 @@ void json_internal_describe_member(const char *name, const char *what_is_wrong, 
 void json_internal_set_member_error(struct json_error *error, enum json_status status, const char *name, const char *what_is_wrong) {
   char reason[JSON_REASON_SIZE];
   json_internal_describe_member(name, what_is_wrong, reason);
+  json_internal_set_error(error, status, reason);
+}
+
+/** {@inheritdoc} */
+void json_internal_set_element_error(struct json_error *error, enum json_status status, const char *name, size_t element, const char *what_is_wrong) {
+  char shown_name[SHOWN_NAME_SIZE];
+  copy_shown_name(name, shown_name);
+  char reason[JSON_REASON_SIZE];
+  (void)snprintf(reason, sizeof(reason), "element %zu of the member \"%s\" %s", element, shown_name, what_is_wrong); // The header says why it fits.
   json_internal_set_error(error, status, reason);
 }
 

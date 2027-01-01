@@ -53,7 +53,11 @@ enum json_status json_internal_refuse_without_place(const struct member_call *ca
 
 /** {@inheritdoc} */
 enum json_status json_internal_refuse_member(const struct member_call *call, enum json_status status, const char *what_is_wrong) {
-  json_internal_set_member_error(call->error, status, call->name, what_is_wrong);
+  if (call->element > 0) {
+    json_internal_set_element_error(call->error, status, call->name, call->element, what_is_wrong);
+  } else {
+    json_internal_set_member_error(call->error, status, call->name, what_is_wrong);
+  }
   return status;
 }
 
@@ -78,7 +82,12 @@ static enum json_status look_at_object(const struct member_call *call) {
 }
 
 /** {@inheritdoc} */
-const struct json* json_internal_find_member(const struct member_call *call, enum json_type type, enum json_status *status_out) {
+enum json_status json_internal_refuse_type(const struct member_call *call, enum json_type type) {
+  return json_internal_refuse_member(call, JSON_WRONG_TYPE, type_reasons[type]);
+}
+
+/** {@inheritdoc} */
+const struct json* json_internal_find_any_member(const struct member_call *call, enum json_status *status_out) {
   *status_out = look_at_object(call);
   if (*status_out != JSON_OK) {
     return NULL;
@@ -87,10 +96,18 @@ const struct json* json_internal_find_member(const struct member_call *call, enu
   const struct json *member = json_find(call->object, call->name);
   if (member == NULL) {
     *status_out = json_internal_refuse_member(call, JSON_MEMBER_MISSING, "is missing");
+  }
+  return member;
+}
+
+/** {@inheritdoc} */
+const struct json* json_internal_find_member(const struct member_call *call, enum json_type type, enum json_status *status_out) {
+  const struct json *member = json_internal_find_any_member(call, status_out);
+  if (member == NULL) {
     return NULL;
   }
   if (member->type != type) {
-    *status_out = json_internal_refuse_member(call, JSON_WRONG_TYPE, type_reasons[type]);
+    *status_out = json_internal_refuse_type(call, type);
     return NULL;
   }
   json_internal_clear_error(call->error);

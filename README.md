@@ -22,9 +22,10 @@ nodes, builds and searches that tree, and writes it back as text.
 - **Strings as JSON defines them:** an escape such as `\n` or `\u00e9` becomes its character when a
   text is read, and a character that needs an escape gets one when it is written.
 - **Settings with one call for each:** `json_read_int()` and its siblings read a member with its
-  limits, and the reason names it: the member "port" is above 65535. `json_add_int()` and its
-  siblings add one. `json_check_members()` refuses a name that the program doesn't know, so a typing
-  mistake is no silent usual value, and a name that is there twice.
+  limits, and the reason names it: the member "port" is above 65535. `json_read_numbers()` reads a
+  whole list into an array of your program, or leaves the array as it was. `json_add_int()` and its
+  siblings add a member. `json_check_members()` refuses a name that the program doesn't know, so a
+  typing mistake is no silent usual value, and a name that is there twice.
 - **Wrong input is refused, with a status, the reason and its place:** a text that isn't valid JSON
   gives NULL. So does one where arrays and objects lie inside each other more than 512 levels deep
   (`JSON_MAX_DEPTH`).
@@ -134,26 +135,31 @@ It reads an array of objects, and prints one line for each of them:
 #define LARGEST_FILE 1000000
 
 /**
- * Print the name and the age of a person, or what is wrong with them. It gives the status.
+ * Print the name, the age and the home of a person, or what is wrong with them. It gives the
+ * status.
  */
 static enum json_status print_person(const struct json *person) {
-  const char *const names[] = {"name", "age"};
+  const char *const names[] = {"name", "age", "home"};
   struct json_error error;
   const char *name = NULL;
   int age = 0;
-  enum json_status status = json_check_members(person, names, NULL, 2, &error);
+  double home[2] = {0.0};
+  enum json_status status = json_check_members(person, names, NULL, 3, &error);
   if (status == JSON_OK) {
     status = json_read_text(person, "name", 1, JSON_NO_LIMIT, &name, &error);
   }
   if (status == JSON_OK) {
     status = json_read_int(person, "age", 0, 150, &age, &error);
   }
+  if (status == JSON_OK) {
+    status = json_read_numbers(person, "home", home, 2, &error);
+  }
   if (status != JSON_OK) {
     fprintf(stderr, "A person in people.json is wrong: %s.\n", error.reason);
     return status;
   }
 
-  printf("%s is %d years old.\n", name, age);
+  printf("%s is %d years old, and lives at %g, %g.\n", name, age, home[0], home[1]);
   return JSON_OK;
 }
 
@@ -188,16 +194,16 @@ With this file as `people.json`:
 
 ```json
 [
-  {"name": "Ann", "age": 30},
-  {"name": "Bob", "age": 41}
+  {"name": "Ann", "age": 30, "home": [40.42, -3.7]},
+  {"name": "Bob", "age": 41, "home": [51.5, -0.13]}
 ]
 ```
 
 it prints:
 
 ```text
-Ann is 30 years old.
-Bob is 41 years old.
+Ann is 30 years old, and lives at 40.42, -3.7.
+Bob is 41 years old, and lives at 51.5, -0.13.
 ```
 
 Without the comma between the two objects, it prints this instead:
@@ -362,6 +368,7 @@ where it stands:
 | | `json_find_object()`, `json_find_array()` | find an object or an array by its path |
 | [`json_members.h`](include/json_members.h) | `json_read_double()`, `json_read_int()`, `json_read_size()`, `json_read_text()` | read a member with its limits, or say what is wrong with it |
 | | `json_read_bool()`, `json_read_array()`, `json_read_object()` | the same for a member without limits |
+| | `json_read_numbers()`, `json_read_sizes()` | read a list of numbers into an array of your program |
 | | `json_check_members()` | refuses a member that the program doesn't know, or that is there twice |
 | | `json_add_double()`, `json_add_int()`, `json_add_size()`, `json_add_text()`, `json_add_bool()` | add a member with its value |
 | | `json_add_numbers()` | adds a whole array of numbers in one block |
@@ -384,6 +391,7 @@ Each file of `src/` is one part, and each one calls only those above it:
 | `member_reason.c` | writes a reason that names a member |
 | `member_call.c` | finds the member that a call reads, and says what is wrong with it |
 | `read_member.c` | reads a member with its limits |
+| `read_list.c` | reads a member that is a list of numbers, all of them or none |
 | `check_members.c` | refuses a member that the program doesn't know, or that is there twice |
 | `escape.c` | has the list of the short escapes, such as `\n`; `escape.h` tells which characters are control characters |
 | `decoder.c` | refuses a text, and tells its end from a zero byte inside of it |

@@ -37,6 +37,7 @@
 #include "json_open_unit_tests.h"
 #include "json_number_text_unit_tests.h"
 #include "json_numbers_unit_tests.h"
+#include "json_read_list_unit_tests.h"
 #include "json_read_member_unit_tests.h"
 #include "json_refusal_unit_tests.h"
 #include "json_round_trip_unit_tests.h"
@@ -63,6 +64,7 @@ static const struct unit_test_group groups[] = {
   {"finding nodes", run_json_find_unit_tests, NULL},
   {"looking at nodes", run_json_node_unit_tests, NULL},
   {"reading members", run_json_read_member_unit_tests, NULL},
+  {"reading lists", run_json_read_list_unit_tests, NULL},
   {"json_check_members()", run_json_check_members_unit_tests, NULL},
   {"json_numbers()", run_json_numbers_unit_tests, NULL},
   {"adding members", run_json_add_member_unit_tests, NULL},

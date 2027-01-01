@@ -22,6 +22,7 @@
 #ifndef MEMBER_CALL_H
 #define MEMBER_CALL_H
 
+#include <stddef.h>
 #include <str_number.h>
 #include "../include/json_status_codes.h"
 #include "../include/json_tree.h"
@@ -50,6 +51,13 @@ struct member_call {
    * @var const char *name.
    */
   const char *name;
+
+  /**
+   * The element of the member that a refusal is about, from 1. 0 when it is the member itself.
+   *
+   * @var size_t element.
+   */
+  size_t element;
 
   /**
    * Receives the reason of a refusal; NULL when the caller doesn't want it.
@@ -84,7 +92,7 @@ enum json_status json_internal_refuse_call(const struct member_call *call, const
 enum json_status json_internal_refuse_without_place(const struct member_call *call);
 
 /**
- * Refuse a member, with its name in the reason.
+ * Refuse a member or one of its elements, with the name of the member in the reason.
  *
  * @param const struct member_call *call
  *   The call.
@@ -99,12 +107,38 @@ enum json_status json_internal_refuse_without_place(const struct member_call *ca
 enum json_status json_internal_refuse_member(const struct member_call *call, enum json_status status, const char *what_is_wrong);
 
 /**
+ * Refuse a member or an element that has another type than the one that is read.
+ *
+ * @param const struct member_call *call
+ *   The call.
+ * @param enum json_type type
+ *   The type that is read: JSON_STRING, JSON_NUMBER, JSON_BOOLEAN, JSON_ARRAY or JSON_OBJECT.
+ *
+ * @return enum json_status
+ *   JSON_WRONG_TYPE, for the caller to give back.
+ */
+enum json_status json_internal_refuse_type(const struct member_call *call, enum json_type type);
+
+/**
+ * Find the member that a call reads, whatever its type.
+ *
+ * @param const struct member_call *call
+ *   The call.
+ * @param enum json_status *status_out
+ *   Receives JSON_OK when there is such a member, and otherwise why not.
+ *
+ * @return const struct json*
+ *   The member, or NULL. The error says why there is none, and with a member it stays as it is.
+ */
+const struct json* json_internal_find_any_member(const struct member_call *call, enum json_status *status_out);
+
+/**
  * Find the member that a call reads, when it has the right type.
  *
  * @param const struct member_call *call
  *   The call.
  * @param enum json_type type
- *   The type that it reads, one of those in type_reasons.
+ *   The type that it reads, one of those of json_internal_refuse_type().
  * @param enum json_status *status_out
  *   Receives JSON_OK when there is such a member, and otherwise why not. The error says the same.
  *

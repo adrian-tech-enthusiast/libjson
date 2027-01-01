@@ -21,6 +21,7 @@
 #ifndef MEMBER_REASON_H
 #define MEMBER_REASON_H
 
+#include <stddef.h>
 #include "../include/json_status_codes.h"
 #include "../include/json_tree.h"
 
@@ -51,6 +52,25 @@ void json_internal_describe_member(const char *name, const char *what_is_wrong, 
  *   What follows the name.
  */
 void json_internal_set_member_error(struct json_error *error, enum json_status status, const char *name, const char *what_is_wrong);
+
+/**
+ * Write down what is wrong with one element of a member: element 3 of the member "sizes" is above
+ * 64.
+ *
+ * @param struct json_error *error
+ *   Receives the reason; NULL when the caller doesn't want it.
+ * @param enum json_status status
+ *   The kind of the refusal.
+ * @param const char *name
+ *   The name of the member, as json_internal_describe_member() takes it.
+ * @param size_t element
+ *   The place of the element, from 1. It is a number in an array of the program, so it has at most
+ *   19 digits.
+ * @param const char *what_is_wrong
+ *   What follows the name. It has at most 35 bytes, for which there is room behind the longest name
+ *   and the largest place.
+ */
+void json_internal_set_element_error(struct json_error *error, enum json_status status, const char *name, size_t element, const char *what_is_wrong);
 
 /**
  * Write down that a node isn't an object, with its name when it has one.
