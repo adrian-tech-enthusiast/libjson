@@ -74,11 +74,7 @@ static struct path_name read_name(const char *path, char delimiter) {
  *   The value of the first member with this name; NULL when there is none.
  */
 static const struct json* find_member(const struct json *object, const struct path_name *name) {
-  // The elements of an array have no names.
-  if (object->type != JSON_OBJECT) {
-    return NULL;
-  }
-
+  // An element of an array has no name, so it is never the same.
   const struct json *member = object->first_child;
   while (member != NULL && !str_is_same_text(name->start, name->length, member->name)) {
     member = member->next;
