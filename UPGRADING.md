@@ -31,7 +31,7 @@ The compiler finds each of these places:
 | Version 5 | Version 6 |
 |---|---|
 | `json_decode(text)`, `json_decode_with_error(text, &error)` | `json_decode(text, NULL)`, `json_decode(text, &error)` |
-| `json_open(path)`, `json_open_with_error(path, &error)` | `json_open(path, NULL)`, `json_open(path, &error)` |
+| `json_open(path)`, `json_open_with_error(path, &error)` | `json_open(path, max_length, &error)`, whose error may be `NULL`. `JSON_NO_LIMIT` takes a file of every size, as before |
 | `json_encode(node)`, and then `errno` | `json_encode(node, &error)`, and then `error.status` |
 | `(void)json_error_text(&error, text, sizeof(text))` | `json_error_text(&error, text)`, for an array of `JSON_ERROR_TEXT_SIZE` |
 | `json_save(node, path)`, and then `errno` | `json_save(node, path, &error)`, and then `error.status` and `error.system_error` |

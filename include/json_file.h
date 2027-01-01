@@ -21,6 +21,7 @@
 #ifndef JSON_FILE_H
 #define JSON_FILE_H
 
+#include <stddef.h>
 #include "json_status_codes.h"
 #include "json_tree.h"
 
@@ -30,12 +31,14 @@
  * A file with a zero byte is refused, wherever the byte is: JSON has none, and a C text would end
  * there.
  *
- * A pipe is read to its end, so the call waits for the program that writes into it. There is no
- * limit to the size: a path such as /dev/zero, which has no end, takes all the memory. So a program
- * that opens a path that somebody else chose looks at the file first.
+ * A pipe is read to its end or to the limit, so the call waits for the program that writes into
+ * it. With JSON_NO_LIMIT, a path such as /dev/zero, which has no end, takes all the memory.
  *
  * @param const char *path
  *   The path of the file.
+ * @param size_t max_length
+ *   The largest number of bytes that the file may have. JSON_NO_LIMIT takes every file, and 0 is
+ *   refused.
  * @param struct json_error *error
  *   Receives the kind, the place and the reason of a refusal. A file that can't be read has the
  *   system's number, and its reason in the language that the program has set. A zero byte is a
@@ -45,10 +48,10 @@
  * @return struct json*
  *   The tree, which the caller frees with json_destroy(). NULL when it is refused, and the status
  *   of the error is then JSON_READ_FAILED when the system refuses, such as ENOENT for a file that
- *   isn't there, what json_decode() gives for its text, JSON_NO_MEMORY, or JSON_BAD_ARGUMENT for a
- *   path that is NULL.
+ *   isn't there, JSON_TOO_LARGE for a file above the limit, what json_decode() gives for its text,
+ *   JSON_NO_MEMORY, or JSON_BAD_ARGUMENT for a path that is NULL and for a limit of 0.
  */
-struct json* json_open(const char *path, struct json_error *error);
+struct json* json_open(const char *path, size_t max_length, struct json_error *error);
 
 /**
  * Write a tree to a file, and keep an earlier file when something fails.

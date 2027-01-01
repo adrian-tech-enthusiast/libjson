@@ -293,7 +293,7 @@ static size_t check_missing_reasons(void) {
   json_destroy(&tree);
   tree = json_decode(NULL, &error);
   failure_count += check_refusal("json_decode() of NULL", tree, &error, JSON_BAD_ARGUMENT, "there is no text");
-  tree = json_open(NULL, &error);
+  tree = json_open(NULL, JSON_NO_LIMIT, &error);
   failure_count += check_refusal("json_open() of NULL", tree, &error, JSON_BAD_ARGUMENT, "there is no path");
   tree = json_decode("[1", NULL);
   failure_count += unit_test_report("json_decode()", "a wrong text is refused without a place for the reason", tree == NULL);
@@ -319,7 +319,7 @@ static struct json* open_bytes(const char *bytes, size_t length, struct json_err
     return NULL;
   }
 
-  struct json *tree = json_open(ERROR_FILE, error);
+  struct json *tree = json_open(ERROR_FILE, JSON_NO_LIMIT, error);
   (void)remove(ERROR_FILE); // A file that stays is noticed at the end of the program.
   return tree;
 }
@@ -339,7 +339,7 @@ static size_t check_files(void) {
   tree = open_bytes(right_text, sizeof(right_text) - 1, &error);
   failure_count += check_tree_text("the file without the mistake", tree, "{\"a\":1,\"b\":2}");
   json_destroy(&tree);
-  tree = json_open(MISSING_FILE, &error);
+  tree = json_open(MISSING_FILE, JSON_NO_LIMIT, &error);
   const char *system_reason = strerror(ENOENT);
   return failure_count + check_refusal("a missing file", tree, &error, JSON_READ_FAILED, system_reason);
 }
