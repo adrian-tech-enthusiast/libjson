@@ -212,6 +212,7 @@ static size_t check_built_lists(void) {
   static const size_t whole_sizes[COUNT] = {2, 0, 9007199254740991};
   static const double nan_numbers[COUNT] = {1.0, 2.0, NAN};
   static const double infinite_numbers[COUNT] = {-INFINITY, 2.0, 3.0};
+  static const double large_numbers[COUNT] = {1.0, 2.0, INFINITY};
   static const double half_numbers[COUNT] = {1.0, 2.0, 2.5};
   static const double many_numbers[COUNT + 1] = {1.0, 2.0, 3.0, 4.0};
   struct json *object = json_object();
@@ -219,29 +220,25 @@ static size_t check_built_lists(void) {
   json_add_numbers(object, "whole block", whole_numbers, COUNT);
   json_add_numbers(object, "NaN last", nan_numbers, COUNT);
   json_add_numbers(object, "infinity first", infinite_numbers, COUNT);
+  json_add_numbers(object, "infinity last", large_numbers, COUNT);
   json_add_numbers(object, "half block", half_numbers, COUNT);
   json_add_numbers(object, "short block", many_numbers, COUNT - 1);
   json_add_numbers(object, "long block", many_numbers, COUNT + 1);
 
-  static const struct list_case numbers_cases[] = {
+  static const struct list_case shared_block_cases[] = {
     {"NaN last", JSON_NOT_FINITE, "element 3 of the member \"NaN last\" has a number that isn't finite"},
     {"infinity first", JSON_NOT_FINITE, "element 1 of the member \"infinity first\" has a number that isn't finite"},
+    {"infinity last", JSON_NOT_FINITE, "element 3 of the member \"infinity last\" has a number that isn't finite"},
     {"short block", JSON_TOO_SMALL, "the member \"short block\" has 2 elements, not 3"},
     {"long block", JSON_TOO_LARGE, "the member \"long block\" has 4 elements, not 3"},
   };
-  static const struct list_case sizes_cases[] = {
-    {"NaN last", JSON_NOT_WHOLE, "element 3 of the member \"NaN last\" isn't a whole number"},
-    {"infinity first", JSON_TOO_SMALL, "element 1 of the member \"infinity first\" is below 0"},
-    {"half block", JSON_NOT_WHOLE, "element 3 of the member \"half block\" isn't a whole number"},
-    {"short block", JSON_TOO_SMALL, "the member \"short block\" has 2 elements, not 3"},
-  };
   size_t failure_count = 0;
-  for (size_t i = 0; i < sizeof(numbers_cases) / sizeof(numbers_cases[0]); i++) {
-    failure_count += check_numbers(object, &numbers_cases[i], NULL);
+  for (size_t i = 0; i < sizeof(shared_block_cases) / sizeof(shared_block_cases[0]); i++) {
+    failure_count += check_numbers(object, &shared_block_cases[i], NULL);
+    failure_count += check_sizes(object, &shared_block_cases[i], NULL);
   }
-  for (size_t i = 0; i < sizeof(sizes_cases) / sizeof(sizes_cases[0]); i++) {
-    failure_count += check_sizes(object, &sizes_cases[i], NULL);
-  }
+  static const struct list_case half_case = {"half block", JSON_NOT_WHOLE, "element 3 of the member \"half block\" isn't a whole number"};
+  failure_count += check_sizes(object, &half_case, NULL);
   static const struct list_case right_case = {"block", JSON_OK, ""};
   failure_count += check_numbers(object, &right_case, right_numbers);
   static const struct list_case whole_case = {"whole block", JSON_OK, ""};

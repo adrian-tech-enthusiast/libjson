@@ -101,8 +101,7 @@ enum json_status json_read_size(const struct json *object, const char *name, siz
     return json_internal_refuse_call(&call, "the least value is above the largest one");
   }
 
-  size_t largest = (maximum < JSON_LARGEST_WHOLE) ? maximum : (size_t)JSON_LARGEST_WHOLE;
-  const struct number_limits limits = {.minimum = (double)minimum, .maximum = (double)largest, .is_whole = true};
+  const struct number_limits limits = json_internal_size_limits(minimum, maximum);
   double number = 0.0;
   enum json_status status = read_number(&call, &limits, &number);
   *value_out = (status == JSON_OK) ? (size_t)number : SIZE_MAX;

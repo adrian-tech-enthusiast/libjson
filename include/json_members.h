@@ -284,10 +284,10 @@ enum json_status json_read_numbers(const struct json *object, const char *name, 
  *   Receives the reason, as from json_read_numbers().
  *
  * @return enum json_status
- *   JSON_OK for a list with count whole numbers from 0 to JSON_LARGEST_WHOLE. Otherwise as
- *   json_read_numbers() says, and JSON_NOT_WHOLE is for an element with decimals. JSON_TOO_SMALL
- *   is also for an element below 0, and JSON_TOO_LARGE for one above JSON_LARGEST_WHOLE: the
- *   reason tells it from a wrong number of elements.
+ *   JSON_OK for a list with count whole numbers from 0 to JSON_LARGEST_WHOLE, and to SIZE_MAX
+ *   where that is less. Otherwise as json_read_numbers() says, and JSON_NOT_WHOLE is for an
+ *   element with decimals. JSON_TOO_SMALL is also for an element below 0, and JSON_TOO_LARGE for
+ *   one above the largest value: the reason tells it from a wrong number of elements.
  */
 enum json_status json_read_sizes(const struct json *object, const char *name, size_t *values_out, size_t count, struct json_error *error);
 

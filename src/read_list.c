@@ -25,6 +25,7 @@
 #include <math.h>
 #include <stdbool.h>
 #include <stddef.h>
+#include <stdint.h>
 #include <stdio.h>
 #include <num_check.h>
 #include "../include/json_members.h"
@@ -164,10 +165,7 @@ static enum json_status look_at_elements(const struct member_call *call, const s
       return json_internal_refuse_type(&element_call, JSON_NUMBER);
     }
     double number = take_number(&elements);
-    enum json_status status = json_internal_look_at_number(number, limits);
-    if (status == JSON_OK && !num_is_finite(number)) {
-      status = JSON_NOT_FINITE;
-    }
+    enum json_status status = num_is_finite(number) ? json_internal_look_at_number(number, limits) : JSON_NOT_FINITE;
     if (status != JSON_OK) {
       return json_internal_refuse_number(&element_call, status, limits);
     }
@@ -227,7 +225,7 @@ enum json_status json_read_sizes(const struct json *object, const char *name, si
     return json_internal_refuse_without_place(&call);
   }
 
-  const struct number_limits limits = {.minimum = 0.0, .maximum = (double)JSON_LARGEST_WHOLE, .is_whole = true};
+  const struct number_limits limits = json_internal_size_limits(0, SIZE_MAX);
   enum json_status status = JSON_OK;
   const struct json *list = find_right_list(&call, &limits, count, &status);
   if (list == NULL) {
