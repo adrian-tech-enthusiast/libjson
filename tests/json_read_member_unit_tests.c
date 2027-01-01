@@ -27,6 +27,7 @@
 #include <string.h>
 #include <test.h>
 #include "json_read_member_unit_tests.h"
+#include "outcome_checks.h"
 #include "tree_checks.h"
 
 /**
@@ -38,60 +39,6 @@ static const char document[] = "{\"port\":8080,\"rate\":0.5,\"half\":2.5,\"three
  * How many functions read a member.
  */
 #define CALL_COUNT 7
-
-/**
- * What a call gave.
- */
-struct outcome {
-
-  /**
-   * The status.
-   *
-   * @var enum json_status status.
-   */
-  enum json_status status;
-
-  /**
-   * What it wrote down.
-   *
-   * @var struct json_error error.
-   */
-  struct json_error error;
-};
-
-/**
- * Prepare an outcome whose error has something of an earlier refusal.
- *
- * @return struct outcome
- *   The outcome.
- */
-static struct outcome prepare_outcome(void) {
-  struct outcome outcome = {.status = JSON_NO_MEMORY, .error = {.status = JSON_NO_MEMORY, .line = 7, .column = 7, .system_error = 7, .reason = "as before"}};
-  return outcome;
-}
-
-/**
- * Check the status and the reason of a call.
- *
- * @param const char *name
- *   The call, for the report.
- * @param const struct outcome *outcome
- *   What it gave.
- * @param enum json_status status
- *   The status that is expected.
- * @param const char *reason
- *   The reason that is expected; empty for JSON_OK.
- *
- * @return size_t
- *   The number of failures.
- */
-static size_t check_outcome(const char *name, const struct outcome *outcome, enum json_status status, const char *reason) {
-  const struct json_error *error = &outcome->error;
-  bool is_right = (outcome->status == status && error->status == status);
-  size_t failure_count = unit_test_report(name, "it has its status, and the error has the same", is_right);
-  failure_count += unit_test_report(name, "the error has no place, and no number of the system", error->line + error->column == 0 && error->system_error == 0);
-  return failure_count + unit_test_text(name, error->reason, reason);
-}
 
 /**
  * A number that is read as a double.
