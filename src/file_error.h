@@ -25,8 +25,8 @@
 #include "../include/json_status_codes.h"
 
 /**
- * Write down why libfile refused a file: JSON_NO_MEMORY when the memory is missing, and the status
- * for the file otherwise.
+ * Write down why libfile refused a file: JSON_NO_MEMORY when the memory is missing,
+ * JSON_NAME_NOT_SYNCED when only the name isn't on the disk, and the status for the file otherwise.
  *
  * @param struct json_error *error
  *   Receives the reason and the system's number; NULL when the caller doesn't want it.

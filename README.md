@@ -64,16 +64,16 @@ You need a C compiler, such as `gcc` or `clang`. These libraries come first:
 
 | Library | Version | What it does here |
 |---|---|---|
-| [liballocator](https://github.com/adrian-tech-enthusiast/liballocator#installation) | [4.1.0](https://github.com/adrian-tech-enthusiast/liballocator/releases/tag/v4.1.0) or later | gives the memory, and lets your program replace where it comes from |
-| [libstr](https://github.com/adrian-tech-enthusiast/libstr#installation) | [6.2.0](https://github.com/adrian-tech-enthusiast/libstr/releases/tag/v6.2.0) or later | reads and builds texts |
-| [libfile](https://github.com/adrian-tech-enthusiast/libfile#installation) | [4.0.0](https://github.com/adrian-tech-enthusiast/libfile/releases/tag/v4.0.0) or later | reads and writes files |
+| [liballocator](https://github.com/adrian-tech-enthusiast/liballocator#installation) | [4.2.0](https://github.com/adrian-tech-enthusiast/liballocator/releases/tag/v4.2.0) or later | gives the memory, and lets your program replace where it comes from |
+| [libstr](https://github.com/adrian-tech-enthusiast/libstr#installation) | [6.3.0](https://github.com/adrian-tech-enthusiast/libstr/releases/tag/v6.3.0) or later | reads and builds texts |
+| [libfile](https://github.com/adrian-tech-enthusiast/libfile#installation) | [4.2.0](https://github.com/adrian-tech-enthusiast/libfile/releases/tag/v4.2.0) or later | reads and writes files |
 
 The build also needs these two, which are only headers. `.github/build.sh` fetches them. A program
 that uses libjson doesn't need them:
 
 | Library | Version | What it does here |
 |---|---|---|
-| [libnum](https://github.com/adrian-tech-enthusiast/libnum#installation) | [2.1.0](https://github.com/adrian-tech-enthusiast/libnum/releases/tag/v2.1.0) or later | tells whether a number is a whole one |
+| [libnum](https://github.com/adrian-tech-enthusiast/libnum#installation) | [2.2.0](https://github.com/adrian-tech-enthusiast/libnum/releases/tag/v2.2.0) or later | tells whether a number is a whole one |
 | [libutf8](https://github.com/adrian-tech-enthusiast/libutf8#installation) | [1.0.1](https://github.com/adrian-tech-enthusiast/libutf8/releases/tag/v1.0.1) or later | writes the character of a `\uXXXX`, and finds a byte order mark |
 
 Only the tests need [libtest](https://github.com/adrian-tech-enthusiast/libtest) and
@@ -83,12 +83,12 @@ Only the tests need [libtest](https://github.com/adrian-tech-enthusiast/libtest)
 
 The newest version is on the
 [releases page](https://github.com/adrian-tech-enthusiast/libjson/releases). These commands install
-version 6.1.0:
+version 6.2.0:
 
 1. Download the library and its headers:
 
    ```bash
-   VERSION=v6.1.0
+   VERSION=v6.2.0
    sudo curl -fL https://github.com/adrian-tech-enthusiast/libjson/releases/download/$VERSION/libjson.so.6 -o /usr/local/lib/libjson.so.6
    sudo ln -sf libjson.so.6 /usr/local/lib/libjson.so
    for header in json json_file json_find json_members json_status_codes json_text json_tree; do
