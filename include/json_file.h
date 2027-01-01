@@ -79,8 +79,9 @@ struct json* json_open(const char *path, size_t max_length, struct json_error *e
  *   failed. It may be NULL.
  *
  * @return enum json_status
- *   JSON_OK when the whole text is in the file. After every other answer an earlier file is as it
- *   was, but in one case, when the file has its name and the folder can't be synced:
+ *   JSON_OK when the whole text is in the file, and on the disk. JSON_NAME_NOT_SYNCED when it is in
+ *   the file, and only the folder can't be written to the disk, with the system's number. After
+ *   every other answer an earlier file is as it was:
  *
  *   - What json_encode() gives for a tree that can't be written, such as JSON_NOT_FINITE.
  *   - JSON_WRITE_FAILED when the system refuses, with its number: ENOENT for a folder that isn't

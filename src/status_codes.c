@@ -51,6 +51,8 @@ const char* json_status_text(enum json_status status) {
       return "The object has a member with an unknown name.";
     case JSON_MEMBER_TWICE:
       return "The object has two members with one name.";
+    case JSON_NAME_NOT_SYNCED:
+      return "The file is written, and its name may not be on the disk.";
     default:
       return "This number is no status of libjson.";
   }

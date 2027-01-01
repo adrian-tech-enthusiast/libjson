@@ -33,7 +33,7 @@ void json_internal_set_file_error(struct json_error *error, enum file_status fil
   // The reason of the system is in the language of the program. One that is too long loses its end.
   char reason[JSON_REASON_SIZE];
   file_error_text(file_status, system_error, NULL, reason, sizeof(reason));
-  json_internal_set_error(error, file_refusal, reason);
+  json_internal_set_error(error, (file_status == FILE_NAME_NOT_SYNCED) ? JSON_NAME_NOT_SYNCED : file_refusal, reason);
   if (error != NULL) {
     error->system_error = system_error;
   }
