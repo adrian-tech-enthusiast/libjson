@@ -293,11 +293,11 @@ static size_t check_open_strings(void) {
  */
 static size_t check_strings_with_marks(void) {
   struct json *tree = json_decode("{\"a\":\"\\\"}\",\"b\\n\":[\"],\\\\\",\"\\u00e9\"]}", NULL);
-  const struct json *first = json_find_node(tree, "a", '.');
+  const struct json *first = json_find(tree, "a");
   const char *characters = json_node_to_text(first);
   size_t failure_count = unit_test_text("the member a", characters, "\"}");
-  const struct json *list = json_find_node(tree, "b\n", '.');
-  const struct json *last = json_find_node_by_index(list, 1);
+  const struct json *list = json_find(tree, "b\n");
+  const struct json *last = json_find_element(list, 1);
   characters = json_node_to_text(last);
   failure_count += unit_test_text("the second element of the member b\\n", characters, "\xc3\xa9");
   json_destroy(&tree);

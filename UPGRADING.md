@@ -40,6 +40,10 @@ The compiler finds each of these places:
 | `json_key(node)` | `json_name(node)` |
 | `struct json *child = json_first_child(node)`, and the same for `json_next()` and each call that finds a node | `const struct json *child`. Who wants to change or free a node keeps the pointer that the create function gave |
 | `json_node_to_bool(node, &number)` with an `int` | the same with a `bool` |
+| `json_find_node(object, name, '\0')`, for one whole name | `json_find(object, name)` |
+| `json_find_node(node, path, delimiter)` | `json_find_path(node, path, delimiter)`, which finds nothing with a zero byte as the delimiter |
+| `json_find_node_by_index(array, index)` | `json_find_element(array, index)` |
+| `json_get_array(node, path)`, `json_get_object(node, path)` | `json_find_array(node, path)`, `json_find_object(node, path)` |
 | `json_detach()` | gone. Build the other tree from the start, or read the value and make a new node |
 
 The compiler finds none of these:

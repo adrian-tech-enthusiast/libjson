@@ -277,8 +277,8 @@ static size_t check_names(void) {
   struct json *third = json_number(3);
   json_object_add(object, "name", third);
   size_t failure_count = check_tree_text("a name that stands twice, and an empty one", object, "{\"name\":1,\"\":2,\"name\":3}");
-  const struct json *found = json_find_node(object, "name", '.');
-  failure_count += unit_test_report("json_find_node()", "the first one of two equal names is found", found == first);
+  const struct json *found = json_find(object, "name");
+  failure_count += unit_test_report("json_find()", "the first one of two equal names is found", found == first);
   json_destroy(&object);
   return failure_count;
 }

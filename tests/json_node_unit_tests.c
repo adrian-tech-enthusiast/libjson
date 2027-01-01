@@ -75,7 +75,7 @@ static size_t check_members(void) {
     count++;
   }
   failure_count += unit_test_report("json_next()", "it leads through all members", count == 3);
-  const struct json *list = json_get_array(object, "");
+  const struct json *list = json_find_array(object, "");
   const struct json *element = json_first_child(list);
   const char *name = json_name(element);
   failure_count += unit_test_report("json_name()", "an element of an array has none, also inside an object", element != NULL && name == NULL);
