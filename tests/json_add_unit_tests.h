@@ -21,12 +21,14 @@
 #ifndef JSON_ADD_UNIT_TESTS_H
 #define JSON_ADD_UNIT_TESTS_H
 
+#include <stddef.h>
+
 /**
  * Test adding: what is accepted, what is refused, and that a refused tree stays as it was.
  *
- * @return int
- *   EXIT_SUCCESS when every test passed; otherwise EXIT_FAILURE.
+ * @return size_t
+ *   The number of failed checks.
  */
-int run_json_add_unit_tests(void);
+size_t run_json_add_unit_tests(void);
 
 #endif // JSON_ADD_UNIT_TESTS_H

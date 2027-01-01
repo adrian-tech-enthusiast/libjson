@@ -20,9 +20,9 @@
  * What isn't freed shows itself as a block that is left after the group, in main.c.
  */
 
+#include <stdbool.h>
 #include <stddef.h>
 #include <stdio.h>
-#include <stdlib.h>
 #include <allocator.h>
 #include <test.h>
 #include "json_destroy_unit_tests.h"
@@ -64,13 +64,13 @@ struct detach_case {
 /**
  * Check the loop that moves all children to another array.
  *
- * @return int
+ * @return size_t
  *   The number of failures.
  */
-static int check_moved_children(void) {
+static size_t check_moved_children(void) {
   struct json *array = json_decode("[1,[2],{\"a\":3}]");
   struct json *other_array = json_decode("[0]");
-  int failure_count = 0;
+  size_t failure_count = 0;
   size_t moved_count = 0;
   struct json *child = json_first_child(array);
 
@@ -91,12 +91,12 @@ static int check_moved_children(void) {
 /**
  * Check json_detach() for the first, the middle and the last child.
  *
- * @return int
+ * @return size_t
  *   The number of failures.
  */
-static int check_detached_children(void) {
+static size_t check_detached_children(void) {
   const struct detach_case cases[] = {{0, "1", "[2,3,4]"}, {1, "2", "[1,3,4]"}, {2, "3", "[1,2,4]"}};
-  int failure_count = 0;
+  size_t failure_count = 0;
   for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
     struct json *array = json_decode("[1,2,3]");
     struct json *child = json_find_node_by_index(array, cases[i].index);
@@ -104,7 +104,7 @@ static int check_detached_children(void) {
     const struct json *next = json_next(detached);
     char name[NAME_SIZE];
     (void)snprintf(name, sizeof(name), "the child %s", cases[i].child_text);
-    failure_count += unit_test_report(name, detached == child && next == NULL, "json_detach() gives the same node, alone");
+    failure_count += unit_test_report(name, "json_detach() gives the same node, alone", detached == child && next == NULL);
     struct json *number = json_number(4);
     failure_count += json_array_add(array, number);
     char array_name[NAME_SIZE];
@@ -122,15 +122,15 @@ static int check_detached_children(void) {
 /**
  * Check that a member keeps its key when it leaves, and can go into another container.
  *
- * @return int
+ * @return size_t
  *   The number of failures.
  */
-static int check_moved_member(void) {
+static size_t check_moved_member(void) {
   struct json *object = json_decode("{\"a\":{\"x\":[1]},\"b\":2}");
   struct json *member = json_find_node(object, "a", '.');
   struct json *value = json_detach(member);
   const char *key = json_key(value);
-  int failure_count = unit_test_text("the key of a detached member", key, "a");
+  size_t failure_count = unit_test_text("the key of a detached member", key, "a");
   failure_count += check_tree_text("a detached member", value, "{\"x\":[1]}");
   failure_count += check_tree_text("the object without the member", object, "{\"b\":2}");
   failure_count += json_object_add(object, "c", value);
@@ -171,19 +171,19 @@ static int move_member(struct json *to, struct json *member, int asks_first) {
 /**
  * Check a member that moves to another object under its own name, in both orders.
  *
- * @return int
+ * @return size_t
  *   The number of failures.
  */
-static int check_member_with_its_key(void) {
+static size_t check_member_with_its_key(void) {
   const char *const names[] = {"the key is asked for after json_detach()", "the key is asked for before json_detach()"};
   const char *const from_names[] = {"the object that the member left first", "the object that the member left last"};
-  int failure_count = 0;
+  size_t failure_count = 0;
   for (int asks_first = 0; asks_first <= 1; asks_first++) {
     struct json *from = json_decode("{\"first\":1,\"second\":[2]}");
     struct json *to = json_decode("{\"zero\":0}");
     struct json *member = json_find_node(from, "second", '.');
     int status = move_member(to, member, asks_first);
-    failure_count += unit_test_report(names[asks_first], status == 0, "json_object_add() takes the member");
+    failure_count += unit_test_report(names[asks_first], "json_object_add() takes the member", status == 0);
     failure_count += check_tree_text(names[asks_first], to, "{\"zero\":0,\"second\":[2]}");
     failure_count += check_tree_text(from_names[asks_first], from, "{\"first\":1}");
     json_destroy(from);
@@ -196,17 +196,17 @@ static int check_member_with_its_key(void) {
  * Check a detached member that goes into an array, and one that goes nowhere. A key that isn't
  * freed shows itself as a block that is left after the group.
  *
- * @return int
+ * @return size_t
  *   The number of failures.
  */
-static int check_member_without_an_object(void) {
+static size_t check_member_without_an_object(void) {
   struct json *object = json_decode("{\"a\":1,\"b\":2,\"c\":3}");
   struct json *member = json_find_node(object, "a", '.');
   struct json *detached = json_detach(member);
   struct json *array = json_array();
-  int failure_count = json_array_add(array, detached);
+  size_t failure_count = json_array_add(array, detached);
   const char *key = json_key(detached);
-  failure_count += unit_test_report("json_array_add()", key == NULL, "a member that becomes an element has no key any more");
+  failure_count += unit_test_report("json_array_add()", "a member that becomes an element has no key any more", key == NULL);
   failure_count += check_tree_text("an array with a former member", array, "[1]");
   json_destroy(array);
 
@@ -217,7 +217,7 @@ static int check_member_without_an_object(void) {
   // A member that is refused is freed too, with the key that stands in the same call.
   member = json_find_node(object, "c", '.');
   int status = move_member(NULL, member, 1);
-  failure_count += unit_test_report("json_object_add()", status == 1, "a detached member is refused without an object");
+  failure_count += unit_test_report("json_object_add()", "a detached member is refused without an object", status == 1);
   failure_count += check_tree_text("the object that all members left", object, "{}");
   json_destroy(object);
   return failure_count;
@@ -226,36 +226,36 @@ static int check_member_without_an_object(void) {
 /**
  * Check json_detach() for the only child, for a root, and for no node.
  *
- * @return int
+ * @return size_t
  *   The number of failures.
  */
-static int check_detached_rest(void) {
+static size_t check_detached_rest(void) {
   struct json *array = json_decode("[[1,2]]");
   struct json *child = json_first_child(array);
   child = json_detach(child);
-  int failure_count = check_tree_text("the array without its only child", array, "[]");
+  size_t failure_count = check_tree_text("the array without its only child", array, "[]");
   const struct json *same = json_detach(array);
-  failure_count += unit_test_report("json_detach()", same == array, "a root stays as it is");
+  failure_count += unit_test_report("json_detach()", "a root stays as it is", same == array);
   failure_count += json_array_add(array, child);
   failure_count += check_tree_text("the array with its child again", array, "[[1,2]]");
   json_destroy(array);
   const struct json *nothing = json_detach(NULL);
-  failure_count += unit_test_report("json_detach()", nothing == NULL, "NULL gives NULL");
+  failure_count += unit_test_report("json_detach()", "NULL gives NULL", nothing == NULL);
   return failure_count;
 }
 
 /**
  * Check that json_destroy() takes a node out of its tree, wherever it is.
  *
- * @return int
+ * @return size_t
  *   The number of failures.
  */
-static int check_destroyed_children(void) {
+static size_t check_destroyed_children(void) {
   struct json *tree = json_decode("{\"a\":[1,[2,{\"b\":3}],4],\"c\":\"text\",\"d\":null}");
   struct json *list = json_get_array(tree, "a");
   struct json *inner = json_find_node_by_index(list, 1);
   json_destroy(inner);
-  int failure_count = check_tree_text("without an inner array", tree, "{\"a\":[1,4],\"c\":\"text\",\"d\":null}");
+  size_t failure_count = check_tree_text("without an inner array", tree, "{\"a\":[1,4],\"c\":\"text\",\"d\":null}");
   struct json *member = json_find_node(tree, "d", '.');
   json_destroy(member);
   failure_count += check_tree_text("without the last member", tree, "{\"a\":[1,4],\"c\":\"text\"}");
@@ -278,17 +278,17 @@ static int check_destroyed_children(void) {
  * @param int goes_forward
  *   1 to begin with the first child; 0 to begin with the last one.
  *
- * @return int
+ * @return size_t
  *   The number of failures.
  */
-static int check_long_array(int goes_forward) {
+static size_t check_long_array(int goes_forward) {
   const char *name = (goes_forward != 0) ? "a long array, freed from its first child on" : "a long array, freed from its last child on";
   struct json **children = allocator_allocate(LARGE_COUNT, sizeof(*children));
   if (children == NULL) {
-    return unit_test_report("allocator_allocate()", 0, "there is memory for the children");
+    return unit_test_report("allocator_allocate()", "there is memory for the children", false);
   }
   struct json *array = json_array();
-  int failure_count = 0;
+  size_t failure_count = 0;
   for (size_t i = 0; i < LARGE_COUNT; i++) {
     children[i] = json_null();
     failure_count += json_array_add(array, children[i]);
@@ -307,12 +307,12 @@ static int check_long_array(int goes_forward) {
 /**
  * Check that a deep tree is freed, in one piece and in two.
  *
- * @return int
+ * @return size_t
  *   The number of failures.
  */
-static int check_deep_trees(void) {
+static size_t check_deep_trees(void) {
   struct json *tree = build_nested_tree(JSON_ARRAY, LARGE_COUNT);
-  int failure_count = unit_test_report("json_destroy()", tree != NULL, "it frees 100,000 levels");
+  size_t failure_count = unit_test_report("json_destroy()", "it frees 100,000 levels", tree != NULL);
   json_destroy(tree);
 
   tree = build_nested_tree(JSON_ARRAY, LARGE_COUNT);
@@ -325,14 +325,14 @@ static int check_deep_trees(void) {
   for (const struct json *array = tree; array != NULL; array = json_first_child(array)) {
     level_count++;
   }
-  failure_count += unit_test_report("json_destroy()", level_count == LARGE_COUNT / 2, "it frees the inner half of 100,000 levels alone");
+  failure_count += unit_test_report("json_destroy()", "it frees the inner half of 100,000 levels alone", level_count == LARGE_COUNT / 2);
   json_destroy(tree);
   return failure_count;
 }
 
 /** {@inheritdoc} */
-int run_json_destroy_unit_tests(void) {
-  int failure_count = check_detached_children();
+size_t run_json_destroy_unit_tests(void) {
+  size_t failure_count = check_detached_children();
   failure_count += check_moved_children();
   failure_count += check_moved_member();
   failure_count += check_member_with_its_key();
@@ -342,5 +342,5 @@ int run_json_destroy_unit_tests(void) {
   failure_count += check_long_array(1);
   failure_count += check_long_array(0);
   failure_count += check_deep_trees();
-  return (failure_count == 0) ? EXIT_SUCCESS : EXIT_FAILURE;
+  return failure_count;
 }

@@ -21,12 +21,14 @@
 #ifndef JSON_LIMITS_UNIT_TESTS_H
 #define JSON_LIMITS_UNIT_TESTS_H
 
+#include <stddef.h>
+
 /**
  * Test every byte between two parts, and trees with more levels than a text may have.
  *
- * @return int
- *   EXIT_SUCCESS when every test passed; otherwise EXIT_FAILURE.
+ * @return size_t
+ *   The number of failed checks.
  */
-int run_json_limits_unit_tests(void);
+size_t run_json_limits_unit_tests(void);
 
 #endif // JSON_LIMITS_UNIT_TESTS_H

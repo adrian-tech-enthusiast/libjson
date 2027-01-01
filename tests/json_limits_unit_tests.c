@@ -21,7 +21,6 @@
 #include <limits.h>
 #include <stddef.h>
 #include <stdio.h>
-#include <stdlib.h>
 #include <string.h>
 #include <allocator.h>
 #include <strutils.h>
@@ -138,10 +137,10 @@ static int is_treated_right(const struct divided_text *divided, size_t place, in
  * @param const struct divided_text *divided
  *   The text.
  *
- * @return int
+ * @return size_t
  *   0 when each one is treated right; otherwise 1.
  */
-static int check_every_byte(const struct divided_text *divided) {
+static size_t check_every_byte(const struct divided_text *divided) {
   int wrong_count = 0;
   for (size_t place = 0; place <= divided->part_count; place++) {
     for (int byte = 1; byte <= UCHAR_MAX; byte++) {
@@ -155,16 +154,16 @@ static int check_every_byte(const struct divided_text *divided) {
       }
     }
   }
-  return unit_test_report("each byte between the parts of a text", wrong_count == 0, divided->compact_text);
+  return unit_test_report("each byte between the parts of a text", divided->compact_text, wrong_count == 0);
 }
 
 /**
  * Check a text without numbers, and one with them.
  *
- * @return int
+ * @return size_t
  *   The number of failures.
  */
-static int check_bytes_between_parts(void) {
+static size_t check_bytes_between_parts(void) {
   const char *const word_parts[] = {"[", "true", ",", "{", "\"a\"", ":", "null", "}", ",", "\"b\"", "]"};
   const struct divided_text words = {word_parts, sizeof(word_parts) / sizeof(word_parts[0]), "[true,{\"a\":null},\"b\"]", 0};
   const char *const number_parts[] = {"{", "\"a\"", ":", "-1.5", ",", "\"b\"", ":", "[", "2", ",", "3", "]", "}"};
@@ -215,26 +214,26 @@ static char* write_nested_text(const char *opening, size_t level_count, const ch
  * @param const char *closing
  *   What closes one level.
  *
- * @return int
+ * @return size_t
  *   The number of failures.
  */
-static int check_depth(const char *opening, size_t level_count, const char *middle, const char *closing) {
+static size_t check_depth(const char *opening, size_t level_count, const char *middle, const char *closing) {
   char name[NAME_SIZE];
   char *text = write_nested_text(opening, level_count, middle, closing);
   struct json *tree = json_decode(text);
   (void)snprintf(name, sizeof(name), "%zu times '%s' around '%s' is read and written", level_count, opening, middle);
-  int failure_count = check_tree_text(name, tree, text);
-  failure_count += unit_test_report(name, text != NULL && tree != NULL, "there is a text, and a tree");
+  size_t failure_count = check_tree_text(name, tree, text);
+  failure_count += unit_test_report(name, "there is a text, and a tree", text != NULL && tree != NULL);
   json_destroy(tree);
   allocator_free(text);
 
   text = write_nested_text(opening, level_count + 1, middle, closing);
   (void)snprintf(name, sizeof(name), "%zu times '%s' around '%s' is refused", level_count + 1, opening, middle);
-  failure_count += unit_test_report(name, text != NULL, "there is such a text");
+  failure_count += unit_test_report(name, "there is such a text", text != NULL);
 
   // json_encode() refuses such a tree too, so only the tree says what json_decode() does.
   tree = json_decode(text);
-  failure_count += unit_test_report(name, tree == NULL, "json_decode() gives no tree");
+  failure_count += unit_test_report(name, "json_decode() gives no tree", tree == NULL);
   json_destroy(tree);
   allocator_free(text);
   return failure_count;
@@ -243,12 +242,12 @@ static int check_depth(const char *opening, size_t level_count, const char *midd
 /**
  * Check the limit for arrays, for objects, and for both in turn.
  *
- * @return int
+ * @return size_t
  *   The number of failures.
  */
-static int check_depth_of_texts(void) {
+static size_t check_depth_of_texts(void) {
   size_t limit = JSON_MAX_DEPTH;
-  int failure_count = check_depth("[", limit, "1", "]");
+  size_t failure_count = check_depth("[", limit, "1", "]");
   failure_count += check_depth("{\"a\":", limit, "1", "}");
 
   // An empty array or object is a level too.
@@ -259,9 +258,9 @@ static int check_depth_of_texts(void) {
   // What was closed before doesn't count: at the last level, "[[[1]]]" needs three more.
   failure_count += check_depth("[[[[1]]],", limit - 3, "1", "]");
   char *text = write_nested_text("[", VERY_DEEP_TEXT_LEVELS, "", "");
-  failure_count += unit_test_report("json_decode()", text != NULL, "there is a text of ten million levels");
+  failure_count += unit_test_report("json_decode()", "there is a text of ten million levels", text != NULL);
   struct json *tree = json_decode(text);
-  failure_count += unit_test_report("json_decode()", tree == NULL, "a text of ten million levels is refused");
+  failure_count += unit_test_report("json_decode()", "a text of ten million levels is refused", tree == NULL);
   json_destroy(tree);
   allocator_free(text);
   return failure_count;
@@ -273,35 +272,35 @@ static int check_depth_of_texts(void) {
  * @param enum json_type type
  *   The type of the levels: JSON_ARRAY or JSON_OBJECT.
  *
- * @return int
+ * @return size_t
  *   The number of failures.
  */
-static int check_depth_of_trees(enum json_type type) {
+static size_t check_depth_of_trees(enum json_type type) {
   const char *levels = (type == JSON_ARRAY) ? "nested arrays" : "nested objects";
   struct json *tree = build_nested_tree(type, JSON_MAX_DEPTH);
   char *text = json_encode(tree);
-  int failure_count = unit_test_report(levels, text != NULL, "json_encode() writes as many as json_decode() reads");
+  size_t failure_count = unit_test_report(levels, "json_encode() writes as many as json_decode() reads", text != NULL);
   allocator_free(text);
   json_destroy(tree);
 
   tree = build_nested_tree(type, JSON_MAX_DEPTH + 1);
-  failure_count += unit_test_report(levels, tree != NULL, "there is a tree with one level more");
+  failure_count += unit_test_report(levels, "there is a tree with one level more", tree != NULL);
   char name[NAME_SIZE];
   (void)snprintf(name, sizeof(name), "%s with one level more have no text", levels);
   failure_count += check_tree_text(name, tree, NULL);
   json_destroy(tree);
 
   tree = build_nested_tree(type, VERY_DEEP_TREE_LEVELS);
-  failure_count += unit_test_report(levels, tree != NULL, "json_destroy() frees a million");
+  failure_count += unit_test_report(levels, "json_destroy() frees a million", tree != NULL);
   json_destroy(tree);
   return failure_count;
 }
 
 /** {@inheritdoc} */
-int run_json_limits_unit_tests(void) {
-  int failure_count = check_bytes_between_parts();
+size_t run_json_limits_unit_tests(void) {
+  size_t failure_count = check_bytes_between_parts();
   failure_count += check_depth_of_texts();
   failure_count += check_depth_of_trees(JSON_ARRAY);
   failure_count += check_depth_of_trees(JSON_OBJECT);
-  return (failure_count == 0) ? EXIT_SUCCESS : EXIT_FAILURE;
+  return failure_count;
 }

@@ -19,6 +19,7 @@
  */
 
 #include <ctype.h>
+#include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
 #include <stdio.h>
@@ -211,17 +212,17 @@ static char* write_random_tree(struct prng *prng) {
  * @param int number
  *   The number of the tree, for the report.
  *
- * @return int
+ * @return size_t
  *   0 when it does; otherwise 1.
  */
-static int check_white_space_around(struct prng *prng, const char *text, int number) {
+static size_t check_white_space_around(struct prng *prng, const char *text, int number) {
   const char *const spaces[] = {"", " ", "\t", "\n", "\r"};
   uint64_t first = prng_next_below(prng, sizeof(spaces) / sizeof(spaces[0]));
   uint64_t last = prng_next_below(prng, sizeof(spaces) / sizeof(spaces[0]));
   char *longer_text = join_texts(spaces[first], text, spaces[last]);
   char name[NAME_SIZE];
   (void)snprintf(name, sizeof(name), "the random tree %d with white space around its text", number);
-  int failure_count = check_document(name, longer_text, text);
+  size_t failure_count = check_document(name, longer_text, text);
   allocator_free(longer_text);
   return failure_count;
 }
@@ -236,10 +237,10 @@ static int check_white_space_around(struct prng *prng, const char *text, int num
  * @param int number
  *   The number of the tree, for the report.
  *
- * @return int
+ * @return size_t
  *   0 when it is; otherwise 1.
  */
-static int check_character_behind(struct prng *prng, const char *text, int number) {
+static size_t check_character_behind(struct prng *prng, const char *text, int number) {
   const char character[] = {(char)(FIRST_PRINTABLE + 1 + prng_next_below(prng, PRINTABLE_COUNT - 1)), '\0'};
   unsigned char last_character = (unsigned char)text[strlen(text) - 1];
   if (isdigit(last_character) && isdigit((unsigned char)character[0])) {
@@ -249,7 +250,7 @@ static int check_character_behind(struct prng *prng, const char *text, int numbe
   char *longer_text = join_texts(text, character, "");
   char name[NAME_SIZE];
   (void)snprintf(name, sizeof(name), "the random tree %d with one more character", number);
-  int failure_count = unit_test_report(name, longer_text != NULL, "there is such a text");
+  size_t failure_count = unit_test_report(name, "there is such a text", longer_text != NULL);
   failure_count += check_document(name, longer_text, NULL);
   allocator_free(longer_text);
   return failure_count;
@@ -261,15 +262,15 @@ static int check_character_behind(struct prng *prng, const char *text, int numbe
  * @param struct prng *prng
  *   The generator.
  *
- * @return int
+ * @return size_t
  *   The number of failures.
  */
-static int check_random_trees(struct prng *prng) {
-  int failure_count = 0;
+static size_t check_random_trees(struct prng *prng) {
+  size_t failure_count = 0;
   for (int i = 0; i < TREE_COUNT; i++) {
     char *text = write_random_tree(prng);
     if (text == NULL) {
-      return failure_count + unit_test_report("json_encode()", 0, "a random tree has a text");
+      return failure_count + unit_test_report("json_encode()", "a random tree has a text", false);
     }
 
     failure_count += check_white_space_around(prng, text, i);
@@ -308,13 +309,13 @@ static enum reading read_text(const char *text) {
  * @param const int counts[READING_COUNT]
  *   The number of texts for each answer.
  *
- * @return int
+ * @return size_t
  *   0 when none is read in a wrong way, and there are some of both kinds; otherwise 1.
  */
-static int report_readings(const char *subject, const int counts[READING_COUNT]) {
+static size_t report_readings(const char *subject, const int counts[READING_COUNT]) {
   printf("  Of the %s, %d are refused, and %d are kept.\n", subject, counts[READING_REFUSED], counts[READING_KEPT]);
   int has_both = counts[READING_REFUSED] > 0 && counts[READING_KEPT] > 0;
-  return unit_test_report(subject, has_both != 0 && counts[READING_WRONG] == 0, "each one is refused or kept");
+  return unit_test_report(subject, "each one is refused or kept", has_both != 0 && counts[READING_WRONG] == 0);
 }
 
 /**
@@ -323,10 +324,10 @@ static int report_readings(const char *subject, const int counts[READING_COUNT])
  * @param struct prng *prng
  *   The generator.
  *
- * @return int
+ * @return size_t
  *   0 when none is read in a wrong way, and there are some of both kinds; otherwise 1.
  */
-static int check_random_texts(struct prng *prng) {
+static size_t check_random_texts(struct prng *prng) {
   const char *const parts[] = {"[", "]", "{", "}", ",", ":", "\"a\"", "-1.5", "20", "true", "false", "null", " "};
   int counts[READING_COUNT] = {0};
   for (int i = 0; i < PARTS_TEXT_COUNT; i++) {
@@ -349,15 +350,15 @@ static int check_random_texts(struct prng *prng) {
  * @param struct prng *prng
  *   The generator.
  *
- * @return int
+ * @return size_t
  *   0 when none is read in a wrong way, and there are some of both kinds; otherwise 1.
  */
-static int check_changed_texts(struct prng *prng) {
+static size_t check_changed_texts(struct prng *prng) {
   int counts[READING_COUNT] = {0};
   for (int i = 0; i < TEXT_COUNT; i++) {
     char *text = write_random_tree(prng);
     if (text == NULL) {
-      return unit_test_report("json_encode()", 0, "a random tree has a text");
+      return unit_test_report("json_encode()", "a random tree has a text", false);
     }
 
     size_t length = strlen(text);
@@ -371,17 +372,16 @@ static int check_changed_texts(struct prng *prng) {
 }
 
 /** {@inheritdoc} */
-int run_json_round_trip_unit_tests(void) {
+size_t run_json_round_trip_unit_tests(void) {
   // It starts with the same number in each run, so that a failure comes back.
   struct prng *prng = prng_create(1);
   if (prng == NULL) {
-    (void)unit_test_report("prng_create()", 0, "there is a generator");
-    return EXIT_FAILURE;
+    return unit_test_report("prng_create()", "there is a generator", false);
   }
 
-  int failure_count = check_random_trees(prng);
+  size_t failure_count = check_random_trees(prng);
   failure_count += check_random_texts(prng);
   failure_count += check_changed_texts(prng);
   prng_destroy(prng);
-  return (failure_count == 0) ? EXIT_SUCCESS : EXIT_FAILURE;
+  return failure_count;
 }

@@ -21,12 +21,14 @@
 #ifndef JSON_ENCODE_UNIT_TESTS_H
 #define JSON_ENCODE_UNIT_TESTS_H
 
+#include <stddef.h>
+
 /**
  * Test the texts of trees, of numbers and of nodes inside a tree.
  *
- * @return int
- *   EXIT_SUCCESS when every test passed; otherwise EXIT_FAILURE.
+ * @return size_t
+ *   The number of failed checks.
  */
-int run_json_encode_unit_tests(void);
+size_t run_json_encode_unit_tests(void);
 
 #endif // JSON_ENCODE_UNIT_TESTS_H

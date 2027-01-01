@@ -21,6 +21,8 @@
 #ifndef TREE_CHECKS_H
 #define TREE_CHECKS_H
 
+#include <stddef.h>
+
 #include "../include/json.h"
 
 /**
@@ -38,10 +40,10 @@
  * @param const char *expected
  *   The text; NULL when the tree is NULL or has to be refused.
  *
- * @return int
+ * @return size_t
  *   0 when it is the same; otherwise 1.
  */
-int check_tree_text(const char *name, const struct json *tree, const char *expected);
+size_t check_tree_text(const char *name, const struct json *tree, const char *expected);
 
 /**
  * Check the tree that json_decode() makes of a text, by the text that it gives again.
@@ -53,10 +55,10 @@ int check_tree_text(const char *name, const struct json *tree, const char *expec
  * @param const char *expected
  *   What json_encode() writes of the tree; NULL when the text has to be refused.
  *
- * @return int
+ * @return size_t
  *   0 when it is right; otherwise 1.
  */
-int check_document(const char *name, const char *document, const char *expected);
+size_t check_document(const char *name, const char *document, const char *expected);
 
 /**
  * Check that json_decode() refuses each text of a list.
@@ -68,10 +70,10 @@ int check_document(const char *name, const char *document, const char *expected)
  * @param size_t document_count
  *   Their number.
  *
- * @return int
+ * @return size_t
  *   The number of texts that were accepted.
  */
-int check_refused_documents(const char *subject, const char *const *documents, size_t document_count);
+size_t check_refused_documents(const char *subject, const char *const *documents, size_t document_count);
 
 /**
  * Tell whether a tree gives the same text again after its text was read.

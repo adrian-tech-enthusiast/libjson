@@ -21,7 +21,6 @@
 #include <stddef.h>
 #include <stdint.h>
 #include <stdio.h>
-#include <stdlib.h>
 #include <test.h>
 #include "json_find_unit_tests.h"
 #include "tree_checks.h"
@@ -66,12 +65,12 @@ struct path_case {
  * @param size_t case_count
  *   Their number.
  *
- * @return int
+ * @return size_t
  *   The number of failures.
  */
-static int check_paths(const struct path_case *cases, size_t case_count) {
+static size_t check_paths(const struct path_case *cases, size_t case_count) {
   struct json *tree = json_decode(document);
-  int failure_count = 0;
+  size_t failure_count = 0;
   for (size_t i = 0; i < case_count; i++) {
     const struct json *found = json_find_node(tree, cases[i].path, cases[i].delimiter);
     char name[NAME_SIZE];
@@ -85,10 +84,10 @@ static int check_paths(const struct path_case *cases, size_t case_count) {
 /**
  * Check the paths that lead to a value.
  *
- * @return int
+ * @return size_t
  *   The number of failures.
  */
-static int check_found_paths(void) {
+static size_t check_found_paths(void) {
   const struct path_case cases[] = {
     {"name", '.', "\"John\""},
     {"nam", '.', "6"},
@@ -111,10 +110,10 @@ static int check_found_paths(void) {
 /**
  * Check the paths that lead nowhere.
  *
- * @return int
+ * @return size_t
  *   The number of failures.
  */
-static int check_missing_paths(void) {
+static size_t check_missing_paths(void) {
   const struct path_case cases[] = {
     {"names", '.', NULL},
     {"na", '.', NULL},
@@ -130,15 +129,15 @@ static int check_missing_paths(void) {
     {"a.list.0", '.', NULL},
     {"a.b.c", '/', NULL},
   };
-  int failure_count = check_paths(cases, sizeof(cases) / sizeof(cases[0]));
+  size_t failure_count = check_paths(cases, sizeof(cases) / sizeof(cases[0]));
   const struct json *found = json_find_node(NULL, "name", '.');
-  failure_count += unit_test_report("json_find_node()", found == NULL, "there is nothing in NULL");
+  failure_count += unit_test_report("json_find_node()", "there is nothing in NULL", found == NULL);
   struct json *tree = json_decode(document);
   found = json_find_node(tree, NULL, '.');
-  failure_count += unit_test_report("json_find_node()", found == NULL, "no path finds nothing");
+  failure_count += unit_test_report("json_find_node()", "no path finds nothing", found == NULL);
   const struct json *inner_object = json_find_node(tree, "a", '.');
   found = json_find_node(inner_object, "", '.');
-  failure_count += unit_test_report("json_find_node()", inner_object != NULL && found == NULL, "an empty path finds nothing in an object without an empty name");
+  failure_count += unit_test_report("json_find_node()", "an empty path finds nothing in an object without an empty name", inner_object != NULL && found == NULL);
   json_destroy(tree);
   return failure_count;
 }
@@ -146,14 +145,14 @@ static int check_missing_paths(void) {
 /**
  * Check json_find_node_by_index() in an array, and in what is none.
  *
- * @return int
+ * @return size_t
  *   The number of failures.
  */
-static int check_indexes(void) {
+static size_t check_indexes(void) {
   const char *const documents[] = {"[10,[20],30]", "[]", "{\"0\":1}", "\"text\"", "7"};
   const size_t indexes[] = {0, 1, 2, 3, SIZE_MAX};
   const char *const elements[] = {"10", "[20]", "30", NULL, NULL};
-  int failure_count = 0;
+  size_t failure_count = 0;
   for (size_t i = 0; i < sizeof(documents) / sizeof(documents[0]); i++) {
     struct json *tree = json_decode(documents[i]);
     for (size_t j = 0; j < sizeof(indexes) / sizeof(indexes[0]); j++) {
@@ -165,22 +164,22 @@ static int check_indexes(void) {
     json_destroy(tree);
   }
   const struct json *found = json_find_node_by_index(NULL, 0);
-  failure_count += unit_test_report("json_find_node_by_index()", found == NULL, "there is nothing in NULL");
+  failure_count += unit_test_report("json_find_node_by_index()", "there is nothing in NULL", found == NULL);
   return failure_count;
 }
 
 /**
  * Check json_get_array() and json_get_object(), which look at the type too.
  *
- * @return int
+ * @return size_t
  *   The number of failures.
  */
-static int check_types(void) {
+static size_t check_types(void) {
   const char *const paths[] = {"full.list", "full.object", "empty.list", "empty.object", "text", "none", "nothing"};
   const char *const arrays[] = {"[1,2]", NULL, "[]", NULL, NULL, NULL, NULL};
   const char *const objects[] = {NULL, "{\"a\":1,\"b\":2}", NULL, "{}", NULL, NULL, NULL};
   struct json *tree = json_decode("{\"full\":{\"list\":[1,2],\"object\":{\"a\":1,\"b\":2}},\"empty\":{\"list\":[],\"object\":{}},\"text\":\"[]\",\"none\":null}");
-  int failure_count = 0;
+  size_t failure_count = 0;
   for (size_t i = 0; i < sizeof(paths) / sizeof(paths[0]); i++) {
     char name[NAME_SIZE];
     const struct json *array = json_get_array(tree, paths[i]);
@@ -197,31 +196,31 @@ static int check_types(void) {
 /**
  * Check that a tree which a program built is searched like one that json_decode() made.
  *
- * @return int
+ * @return size_t
  *   The number of failures.
  */
-static int check_built_tree(void) {
+static size_t check_built_tree(void) {
   struct json *tree = json_object();
   struct json *employee = json_object();
-  int failure_count = json_object_add(tree, "employee", employee);
+  size_t failure_count = json_object_add(tree, "employee", employee);
   struct json *name = json_string("John");
   failure_count += json_object_add(employee, "name", name);
   const struct json *found = json_find_node(tree, "employee.name", '.');
-  failure_count += unit_test_report("json_find_node()", found == name, "it finds the node that was added");
+  failure_count += unit_test_report("json_find_node()", "it finds the node that was added", found == name);
   found = json_find_node(employee, "name", '.');
-  failure_count += unit_test_report("json_find_node()", found == name, "a path can begin at an inner object");
+  failure_count += unit_test_report("json_find_node()", "a path can begin at an inner object", found == name);
   found = json_get_object(tree, "employee");
-  failure_count += unit_test_report("json_get_object()", found == employee, "it finds the object that was added");
+  failure_count += unit_test_report("json_get_object()", "it finds the object that was added", found == employee);
   json_destroy(tree);
   return failure_count;
 }
 
 /** {@inheritdoc} */
-int run_json_find_unit_tests(void) {
-  int failure_count = check_found_paths();
+size_t run_json_find_unit_tests(void) {
+  size_t failure_count = check_found_paths();
   failure_count += check_missing_paths();
   failure_count += check_indexes();
   failure_count += check_types();
   failure_count += check_built_tree();
-  return (failure_count == 0) ? EXIT_SUCCESS : EXIT_FAILURE;
+  return failure_count;
 }

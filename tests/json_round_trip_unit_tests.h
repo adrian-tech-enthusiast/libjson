@@ -21,12 +21,14 @@
 #ifndef JSON_ROUND_TRIP_UNIT_TESTS_H
 #define JSON_ROUND_TRIP_UNIT_TESTS_H
 
+#include <stddef.h>
+
 /**
  * Test that random trees are the same after they were written and read.
  *
- * @return int
- *   EXIT_SUCCESS when every test passed; otherwise EXIT_FAILURE.
+ * @return size_t
+ *   The number of failures.
  */
-int run_json_round_trip_unit_tests(void);
+size_t run_json_round_trip_unit_tests(void);
 
 #endif // JSON_ROUND_TRIP_UNIT_TESTS_H

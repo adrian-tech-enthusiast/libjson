@@ -18,10 +18,10 @@
  * @brief The tests of strings and their escapes.
  */
 
+#include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
 #include <stdio.h>
-#include <stdlib.h>
 #include <string.h>
 #include <allocator.h>
 #include <prng.h>
@@ -89,17 +89,17 @@ struct string_pair {
  * @param const char *expected
  *   Its characters; NULL when it has to be refused.
  *
- * @return int
+ * @return size_t
  *   0 when they are right; otherwise 1.
  */
-static int check_read_value(const char *name, const char *text, const char *expected) {
+static size_t check_read_value(const char *name, const char *text, const char *expected) {
   char document[TEXT_SIZE];
   (void)snprintf(document, sizeof(document), "\"%s\"", text);
   struct json *value = json_decode(document);
   const char *characters = json_node_to_text(value);
   char value_name[NAME_SIZE];
   (void)snprintf(value_name, sizeof(value_name), "the value '%s'", name);
-  int failure_count = unit_test_text(value_name, characters, expected);
+  size_t failure_count = unit_test_text(value_name, characters, expected);
   json_destroy(value);
   return failure_count;
 }
@@ -114,10 +114,10 @@ static int check_read_value(const char *name, const char *text, const char *expe
  * @param const char *expected
  *   Its characters; NULL when it has to be refused.
  *
- * @return int
+ * @return size_t
  *   0 when they are right; otherwise 1.
  */
-static int check_read_key(const char *name, const char *text, const char *expected) {
+static size_t check_read_key(const char *name, const char *text, const char *expected) {
   char document[TEXT_SIZE];
   (void)snprintf(document, sizeof(document), "{\"%s\":1}", text);
   struct json *object = json_decode(document);
@@ -125,7 +125,7 @@ static int check_read_key(const char *name, const char *text, const char *expect
   const char *key = json_key(member);
   char key_name[NAME_SIZE];
   (void)snprintf(key_name, sizeof(key_name), "the key '%s'", name);
-  int failure_count = unit_test_text(key_name, key, expected);
+  size_t failure_count = unit_test_text(key_name, key, expected);
   json_destroy(object);
   return failure_count;
 }
@@ -140,20 +140,20 @@ static int check_read_key(const char *name, const char *text, const char *expect
  * @param const char *expected
  *   Its characters; NULL when it has to be refused.
  *
- * @return int
+ * @return size_t
  *   The number of failures.
  */
-static int check_read_string(const char *name, const char *text, const char *expected) {
+static size_t check_read_string(const char *name, const char *text, const char *expected) {
   return check_read_value(name, text, expected) + check_read_key(name, text, expected);
 }
 
 /**
  * Check every escape, and the characters at the ends of each length of UTF-8.
  *
- * @return int
+ * @return size_t
  *   The number of failures.
  */
-static int check_read_escapes(void) {
+static size_t check_read_escapes(void) {
   const struct string_pair pairs[] = {
     {"", ""},
     {"two words", "two words"},
@@ -192,7 +192,7 @@ static int check_read_escapes(void) {
     {"caf\xc3\xa9", "caf\xc3\xa9"},
     {"\x7f", "\x7f"},
   };
-  int failure_count = 0;
+  size_t failure_count = 0;
   for (size_t i = 0; i < sizeof(pairs) / sizeof(pairs[0]); i++) {
     failure_count += check_read_string(pairs[i].text, pairs[i].text, pairs[i].characters);
   }
@@ -207,11 +207,11 @@ static int check_read_escapes(void) {
  * @param size_t text_count
  *   Their number.
  *
- * @return int
+ * @return size_t
  *   The number of failures.
  */
-static int check_refused_strings(const char *const *texts, size_t text_count) {
-  int failure_count = 0;
+static size_t check_refused_strings(const char *const *texts, size_t text_count) {
+  size_t failure_count = 0;
   for (size_t i = 0; i < text_count; i++) {
     failure_count += check_read_string(texts[i], texts[i], NULL);
   }
@@ -221,12 +221,12 @@ static int check_refused_strings(const char *const *texts, size_t text_count) {
 /**
  * Check escapes that JSON doesn't have, wrong digits, and the zero byte.
  *
- * @return int
+ * @return size_t
  *   The number of failures.
  */
-static int check_wrong_escapes(void) {
+static size_t check_wrong_escapes(void) {
   const char *const letters[] = {"\\x41", "\\'", "\\0", "\\N", "\\ ", "\\a", "\\v", "\\U0041", "a\\\xc3\xa9"};
-  int failure_count = check_refused_strings(letters, sizeof(letters) / sizeof(letters[0]));
+  size_t failure_count = check_refused_strings(letters, sizeof(letters) / sizeof(letters[0]));
   const char *const lengths[] = {"\\u", "\\u1", "\\u12", "\\u123"};
   failure_count += check_refused_strings(lengths, sizeof(lengths) / sizeof(lengths[0]));
 
@@ -240,12 +240,12 @@ static int check_wrong_escapes(void) {
 /**
  * Check halves of surrogate pairs that stand alone, or in the wrong order.
  *
- * @return int
+ * @return size_t
  *   The number of failures.
  */
-static int check_wrong_surrogates(void) {
+static size_t check_wrong_surrogates(void) {
   const char *const first_halves[] = {"\\ud800", "\\udbff", "\\ud800a", "\\ud800\\n", "\\ud800\\u0041", "\\ud800\\ud800", "\\ud800\\ue000", "\\ud800\\udbff"};
-  int failure_count = check_refused_strings(first_halves, sizeof(first_halves) / sizeof(first_halves[0]));
+  size_t failure_count = check_refused_strings(first_halves, sizeof(first_halves) / sizeof(first_halves[0]));
   const char *const cut_pairs[] = {"\\ud800\\udc0", "\\ud800u\\dc00", "\\ud800xudc00", "\\ud800\\ndc00"};
   failure_count += check_refused_strings(cut_pairs, sizeof(cut_pairs) / sizeof(cut_pairs[0]));
   const char *const second_halves[] = {"\\udc00", "\\udfff", "\\udc00\\ud800", "\\udc00\\udc00"};
@@ -255,11 +255,11 @@ static int check_wrong_surrogates(void) {
 /**
  * Check control characters without an escape, alone and behind a backslash.
  *
- * @return int
+ * @return size_t
  *   The number of failures.
  */
-static int check_raw_control_characters(void) {
-  int failure_count = 0;
+static size_t check_raw_control_characters(void) {
+  size_t failure_count = 0;
   for (char control = 1; control < FIRST_PRINTABLE; control++) {
     char name[NAME_SIZE];
     const char plain[] = {'a', control, 'b', '\0'};
@@ -275,12 +275,12 @@ static int check_raw_control_characters(void) {
 /**
  * Check strings without a quote at their end.
  *
- * @return int
+ * @return size_t
  *   The number of failures.
  */
-static int check_open_strings(void) {
+static size_t check_open_strings(void) {
   const char *const values[] = {"\"", "\"a", "\"\\\"", "\"\\", "\"\\\\\\\"", "\"\\u00e9", "\"\\u00e", "\"\\ud800\\", "\"\\ud800\\udc00"};
-  int failure_count = check_refused_documents("an open string", values, sizeof(values) / sizeof(values[0]));
+  size_t failure_count = check_refused_documents("an open string", values, sizeof(values) / sizeof(values[0]));
   const char *const inner_strings[] = {"[\"a", "[\"a]", "{\"a", "{\"a\\\":1}", "{\"a\":\"b}", "{\"a\":\"b\\\"}"};
   return failure_count + check_refused_documents("an open string inside", inner_strings, sizeof(inner_strings) / sizeof(inner_strings[0]));
 }
@@ -288,14 +288,14 @@ static int check_open_strings(void) {
 /**
  * Check strings that hold what stands between two values: a quote, a bracket, a comma.
  *
- * @return int
+ * @return size_t
  *   The number of failures.
  */
-static int check_strings_with_marks(void) {
+static size_t check_strings_with_marks(void) {
   struct json *tree = json_decode("{\"a\":\"\\\"}\",\"b\\n\":[\"],\\\\\",\"\\u00e9\"]}");
   const struct json *first = json_find_node(tree, "a", '.');
   const char *characters = json_node_to_text(first);
-  int failure_count = unit_test_text("the member a", characters, "\"}");
+  size_t failure_count = unit_test_text("the member a", characters, "\"}");
   const struct json *list = json_find_node(tree, "b\n", '.');
   const struct json *last = json_find_node_by_index(list, 1);
   characters = json_node_to_text(last);
@@ -310,14 +310,14 @@ static int check_strings_with_marks(void) {
  * @param const struct string_pair *pair
  *   The string, and what has to stand between the quotes.
  *
- * @return int
+ * @return size_t
  *   The number of failures.
  */
-static int check_written_string(const struct string_pair *pair) {
+static size_t check_written_string(const struct string_pair *pair) {
   char expected[TEXT_SIZE];
   (void)snprintf(expected, sizeof(expected), "\"%s\"", pair->text);
   struct json *value = json_string(pair->characters);
-  int failure_count = check_tree_text(expected, value, expected);
+  size_t failure_count = check_tree_text(expected, value, expected);
   json_destroy(value);
 
   (void)snprintf(expected, sizeof(expected), "{\"%s\":1}", pair->text);
@@ -332,10 +332,10 @@ static int check_written_string(const struct string_pair *pair) {
 /**
  * Check the escape of each control character, and what is written as it is.
  *
- * @return int
+ * @return size_t
  *   The number of failures.
  */
-static int check_written_escapes(void) {
+static size_t check_written_escapes(void) {
   const struct string_pair pairs[] = {
     {"", ""},
     {"two words", "two words"},
@@ -350,7 +350,7 @@ static int check_written_escapes(void) {
     {"\x7f", "\x7f"},
     {"\xc3\xa9 \xe2\x82\xac \xf0\x9f\x98\x80", "\xc3\xa9 \xe2\x82\xac \xf0\x9f\x98\x80"},
   };
-  int failure_count = 0;
+  size_t failure_count = 0;
   for (size_t i = 0; i < sizeof(pairs) / sizeof(pairs[0]); i++) {
     failure_count += check_written_string(&pairs[i]);
   }
@@ -386,10 +386,10 @@ static int is_length_written(size_t length) {
 /**
  * Check strings of every length up to the greatest one.
  *
- * @return int
+ * @return size_t
  *   0 when each one is written right; otherwise 1.
  */
-static int check_every_length(void) {
+static size_t check_every_length(void) {
   int wrong_count = 0;
   for (size_t length = 0; length <= GREATEST_TRIED_LENGTH; length++) {
     if (!is_length_written(length)) {
@@ -397,19 +397,19 @@ static int check_every_length(void) {
       wrong_count++;
     }
   }
-  return unit_test_report("json_encode()", wrong_count == 0, "strings of every length are written right");
+  return unit_test_report("json_encode()", "strings of every length are written right", wrong_count == 0);
 }
 
 /**
  * Check a string with escapes that goes through a file.
  *
- * @return int
+ * @return size_t
  *   The number of failures.
  */
-static int check_saved_string(void) {
+static size_t check_saved_string(void) {
   const char *characters = "say \"hi\"\n\x01 C:\\ \xc3\xa9";
   struct json *value = json_string(characters);
-  int failure_count = json_save(value, STRING_FILE);
+  size_t failure_count = json_save(value, STRING_FILE);
   json_destroy(value);
   struct json *opened = json_open(STRING_FILE);
   const char *opened_characters = json_node_to_text(opened);
@@ -479,13 +479,13 @@ static int is_string_kept(const char *string) {
 /**
  * Check random strings. The generator starts with the same number in each run.
  *
- * @return int
+ * @return size_t
  *   0 when each one is kept; otherwise 1.
  */
-static int check_random_strings(void) {
+static size_t check_random_strings(void) {
   struct prng *prng = prng_create(1);
   if (prng == NULL) {
-    return unit_test_report("prng_create()", 0, "there is a generator");
+    return unit_test_report("prng_create()", "there is a generator", false);
   }
 
   int wrong_count = 0;
@@ -504,12 +504,12 @@ static int check_random_strings(void) {
     }
   }
   prng_destroy(prng);
-  return unit_test_report("json_decode()", wrong_count == 0, "random strings are the same after they were written and read");
+  return unit_test_report("json_decode()", "random strings are the same after they were written and read", wrong_count == 0);
 }
 
 /** {@inheritdoc} */
-int run_json_string_unit_tests(void) {
-  int failure_count = check_read_escapes();
+size_t run_json_string_unit_tests(void) {
+  size_t failure_count = check_read_escapes();
   failure_count += check_wrong_escapes();
   failure_count += check_wrong_surrogates();
   failure_count += check_raw_control_characters();
@@ -519,5 +519,5 @@ int run_json_string_unit_tests(void) {
   failure_count += check_every_length();
   failure_count += check_saved_string();
   failure_count += check_random_strings();
-  return (failure_count == 0) ? EXIT_SUCCESS : EXIT_FAILURE;
+  return failure_count;
 }

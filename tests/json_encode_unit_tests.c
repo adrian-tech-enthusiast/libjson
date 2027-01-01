@@ -21,7 +21,6 @@
 #include <float.h>
 #include <stddef.h>
 #include <stdio.h>
-#include <stdlib.h>
 #include <allocator.h>
 #include <test.h>
 #include "json_encode_unit_tests.h"
@@ -30,10 +29,10 @@
 /**
  * Check that the tree of a text gives the same text again, wherever something empty stands.
  *
- * @return int
+ * @return size_t
  *   The number of failures.
  */
-static int check_documents(void) {
+static size_t check_documents(void) {
   const char *const documents[] = {
     "{}", "[]", "null", "true", "false", "\"\"",
     "[{},1]", "[{},{}]", "[[],[]]", "[{},\"x\",3]", "[1,{\"x\":\"a\"},{}]",
@@ -41,7 +40,7 @@ static int check_documents(void) {
     "{\"employee\":{\"name\":\"John\",\"age\":30,\"city\":\"New York\"}}",
     "[[1,2,3,4],[5,6,7,8]]",
   };
-  int failure_count = 0;
+  size_t failure_count = 0;
   for (size_t i = 0; i < sizeof(documents) / sizeof(documents[0]); i++) {
     struct json *tree = json_decode(documents[i]);
     char name[NAME_SIZE];
@@ -55,13 +54,13 @@ static int check_documents(void) {
 /**
  * Check the texts of numbers: the short form where it is exact, and 17 digits elsewhere.
  *
- * @return int
+ * @return size_t
  *   The number of failures.
  */
-static int check_numbers(void) {
+static size_t check_numbers(void) {
   const double numbers[] = {0.0, -0.0, 30.0, 2.5, 0.1, 100000.0, -2.5e17};
   const char *const texts[] = {"0", "-0", "30", "2.5", "0.10000000000000001", "100000", "-2.5e+17"};
-  int failure_count = 0;
+  size_t failure_count = 0;
   for (size_t i = 0; i < sizeof(numbers) / sizeof(numbers[0]); i++) {
     struct json *node = json_number(numbers[i]);
     char name[NAME_SIZE];
@@ -75,12 +74,12 @@ static int check_numbers(void) {
 /**
  * Check that json_decode() reads the same number again, bit for bit.
  *
- * @return int
+ * @return size_t
  *   The number of failures.
  */
-static int check_same_numbers(void) {
+static size_t check_same_numbers(void) {
   const double numbers[] = {0.1, 1.0 / 3.0, 1e-300, -2.5e17, 123456789.123456789, -0.0, DBL_MAX, DBL_MIN, 4.9406564584124654e-324};
-  int failure_count = 0;
+  size_t failure_count = 0;
   for (size_t i = 0; i < sizeof(numbers) / sizeof(numbers[0]); i++) {
     struct json *node = json_number(numbers[i]);
     char *text = json_encode(node);
@@ -90,7 +89,7 @@ static int check_same_numbers(void) {
     int is_same = unit_test_is_same_number(number, numbers[i]);
     char name[NAME_SIZE];
     (void)snprintf(name, sizeof(name), "the number %.17g", numbers[i]);
-    failure_count += unit_test_report(name, status == 0 && is_same != 0, "it is the same after its text was read");
+    failure_count += unit_test_report(name, "it is the same after its text was read", status == 0 && is_same != 0);
     allocator_free(text);
     json_destroy(decoded);
     json_destroy(node);
@@ -101,13 +100,13 @@ static int check_same_numbers(void) {
 /**
  * Check the text of a node inside a tree: it has what is in the node, and not its key.
  *
- * @return int
+ * @return size_t
  *   The number of failures.
  */
-static int check_inner_nodes(void) {
+static size_t check_inner_nodes(void) {
   struct json *tree = json_decode("{\"a\":{\"b\":[1,2],\"c\":3},\"d\":4}");
   const struct json *node = json_find_node(tree, "a", '.');
-  int failure_count = check_tree_text("json_encode() of an object inside a tree", node, "{\"b\":[1,2],\"c\":3}");
+  size_t failure_count = check_tree_text("json_encode() of an object inside a tree", node, "{\"b\":[1,2],\"c\":3}");
   node = json_find_node(tree, "a.b", '.');
   failure_count += check_tree_text("json_encode() of an array inside a tree", node, "[1,2]");
   node = json_find_node_by_index(node, 0);
@@ -117,11 +116,11 @@ static int check_inner_nodes(void) {
 }
 
 /** {@inheritdoc} */
-int run_json_encode_unit_tests(void) {
-  int failure_count = check_documents();
+size_t run_json_encode_unit_tests(void) {
+  size_t failure_count = check_documents();
   failure_count += check_numbers();
   failure_count += check_same_numbers();
   failure_count += check_inner_nodes();
   failure_count += check_tree_text("json_encode() of NULL", NULL, NULL);
-  return (failure_count == 0) ? EXIT_SUCCESS : EXIT_FAILURE;
+  return failure_count;
 }

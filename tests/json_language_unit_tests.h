@@ -21,12 +21,14 @@
 #ifndef JSON_LANGUAGE_UNIT_TESTS_H
 #define JSON_LANGUAGE_UNIT_TESTS_H
 
+#include <stddef.h>
+
 /**
  * Test that numbers are read and written with a point, whatever language the program has set.
  *
- * @return int
- *   EXIT_SUCCESS when every test passed; otherwise EXIT_FAILURE.
+ * @return size_t
+ *   The number of failed checks.
  */
-int run_json_language_unit_tests(void);
+size_t run_json_language_unit_tests(void);
 
 #endif // JSON_LANGUAGE_UNIT_TESTS_H

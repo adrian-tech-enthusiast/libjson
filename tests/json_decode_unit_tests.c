@@ -18,12 +18,13 @@
  * @brief The tests of json_decode().
  */
 
+#include <stdbool.h>
 #include <stddef.h>
-#include <stdlib.h>
 #include <string.h>
 #include <allocator.h>
 #include <strutils.h>
 #include <test.h>
+#include <test_damaged_texts.h>
 #include "json_decode_unit_tests.h"
 #include "tree_checks.h"
 
@@ -35,10 +36,10 @@ static const char mixed_document[] = "[{\"a\":\"x\\ny\",\"b\":\"\\u00e9\",\"c\":
 /**
  * Check that right texts keep all their parts, also both members with the same key.
  *
- * @return int
+ * @return size_t
  *   The number of failures.
  */
-static int check_kept_documents(void) {
+static size_t check_kept_documents(void) {
   const char *const documents[] = {
     "{}",
     "[]",
@@ -54,7 +55,7 @@ static int check_kept_documents(void) {
     "[null,false]",
     "{\"a\":1,\"b\":2,\"a\":3}",
   };
-  int failure_count = 0;
+  size_t failure_count = 0;
   for (size_t i = 0; i < sizeof(documents) / sizeof(documents[0]); i++) {
     failure_count += check_document(documents[i], documents[i], documents[i]);
   }
@@ -64,11 +65,11 @@ static int check_kept_documents(void) {
 /**
  * Check the white space before and behind a value, and texts of nothing else.
  *
- * @return int
+ * @return size_t
  *   The number of failures.
  */
-static int check_white_space(void) {
-  int failure_count = check_document("a space before an array", " [1]", "[1]");
+static size_t check_white_space(void) {
+  size_t failure_count = check_document("a space before an array", " [1]", "[1]");
   failure_count += check_document("a tab before an array", "\t[1]", "[1]");
   failure_count += check_document("a line feed before an object", "\n{}", "{}");
   failure_count += check_document("a space before a number", " 1", "1");
@@ -83,19 +84,19 @@ static int check_white_space(void) {
 /**
  * Check the values of numbers, down to the smallest ones and to the sign of a zero.
  *
- * @return int
+ * @return size_t
  *   The number of failures.
  */
-static int check_right_numbers(void) {
+static size_t check_right_numbers(void) {
   const char *const documents[] = {"0", "-0", "10", "1.5", "1e5", "2E-3", "-0.5e+10", "-12.25", "5e-324", "1e-999"};
   const double numbers[] = {0.0, -0.0, 10.0, 1.5, 100000.0, 0.002, -5000000000.0, -12.25, 5e-324, 0.0};
-  int failure_count = 0;
+  size_t failure_count = 0;
   for (size_t i = 0; i < sizeof(documents) / sizeof(documents[0]); i++) {
     struct json *node = json_decode(documents[i]);
     double number = 99.0;
     int status = json_node_to_double(node, &number);
     int is_same = unit_test_is_same_number(number, numbers[i]);
-    failure_count += unit_test_report("json_decode() of a number", status == 0 && is_same != 0, documents[i]);
+    failure_count += unit_test_report("json_decode() of a number", documents[i], status == 0 && is_same != 0);
     json_destroy(node);
   }
   return failure_count;
@@ -105,10 +106,10 @@ static int check_right_numbers(void) {
  * Check what looks like a number, and is none in JSON (RFC 8259, section 6) or in a double.
  * None of it may be read in part, such as "[1.2.3]" as 1.2.
  *
- * @return int
+ * @return size_t
  *   The number of failures.
  */
-static int check_wrong_numbers(void) {
+static size_t check_wrong_numbers(void) {
   const char *const documents[] = {"[-]", "[1.2.3]", "[1-2]", "[.5]", "[01]", "[+1]", "[1.]", "[-.5]", "[1e]", "[1e+]", "[-e5]", "[1.e5]", "[1ee5]", "[1e5e5]", "[1e999]", "[-1e999]"};
   return check_refused_documents("a wrong number", documents, sizeof(documents) / sizeof(documents[0]));
 }
@@ -116,12 +117,12 @@ static int check_wrong_numbers(void) {
 /**
  * Check texts that end too early, or have a wrong sign at one place.
  *
- * @return int
+ * @return size_t
  *   The number of failures.
  */
-static int check_wrong_structure(void) {
+static size_t check_wrong_structure(void) {
   const char *const keys[] = {"{1:2}", "{a\":1}", "{\"a\" 1}", "{\"a\"=1}", "{\"a\",1}", "{\"a\":1,\"b\"}", "{\"a\":1,\"b\":{\"c\":2,\"d\"}}"};
-  int failure_count = check_refused_documents("a wrong key", keys, sizeof(keys) / sizeof(keys[0]));
+  size_t failure_count = check_refused_documents("a wrong key", keys, sizeof(keys) / sizeof(keys[0]));
   const char *const values[] = {"t", "f", "[tru]", "{\"a\":fals}", "[,]", "[1,2,]", "[\"a\",]", "[{\"a\":1},]", "{\"a\":1,}", "{\"a\":1,\"b\":}"};
   failure_count += check_refused_documents("a wrong value", values, sizeof(values) / sizeof(values[0]));
   const char *const open_containers[] = {"{\"a\":1", "[1,2", "[1,", "[[1,2],"};
@@ -131,10 +132,10 @@ static int check_wrong_structure(void) {
 /**
  * Check texts with more behind their value than white space (RFC 8259, section 2).
  *
- * @return int
+ * @return size_t
  *   The number of failures.
  */
-static int check_more_behind_value(void) {
+static size_t check_more_behind_value(void) {
   const char *const documents[] = {"2y08b", "\"ab\" junk", "\"ab\"\"cd\"", "{}x", "{\"a\":1}}", "[1],[2]", "[1] ]", "true false", "nullx"};
   return check_refused_documents("more behind the value", documents, sizeof(documents) / sizeof(documents[0]));
 }
@@ -194,15 +195,15 @@ static int is_refused_with_more(const char *document) {
  * @param void *context
  *   Nothing.
  *
- * @return int
- *   0 when the library did one of the two; otherwise 1.
+ * @return bool
+ *   True when the library did one of the two.
  */
-static int read_damaged_copy(const char *bytes, size_t length, void *context) {
+static bool read_damaged_copy(const char *bytes, size_t length, void *context) {
   (void)context; // unit_test_damaged_texts() asks for this argument.
   char *document = (length > 0) ? st_copy_characters(bytes, length) : st_copy_string("");
   struct json_error error = {.line = 99, .column = 99, .reason = ""};
   struct json *tree = json_decode_with_error(document, &error);
-  int is_right = 0;
+  bool is_right = false;
   if (tree == NULL) {
     is_right = error.reason[0] != '\0' && is_place_in_text(document, &error);
   } else {
@@ -210,25 +211,25 @@ static int read_damaged_copy(const char *bytes, size_t length, void *context) {
   }
   json_destroy(tree);
   allocator_free(document);
-  return (is_right != 0) ? 0 : 1;
+  return is_right;
 }
 
 /**
  * Check whole numbers at the end of what a double holds exactly, which is 2^53.
  *
- * @return int
+ * @return size_t
  *   The number of failures.
  */
-static int check_long_whole_numbers(void) {
-  int failure_count = check_document("2^53", "9007199254740992", "9007199254740992");
+static size_t check_long_whole_numbers(void) {
+  size_t failure_count = check_document("2^53", "9007199254740992", "9007199254740992");
   failure_count += check_document("-2^53", "-9007199254740992", "-9007199254740992");
   failure_count += check_document("2^53 + 1, which becomes its neighbor", "9007199254740993", "9007199254740992");
   return failure_count + check_document("-2^53 - 1, which becomes its neighbor", "-9007199254740993", "-9007199254740992");
 }
 
 /** {@inheritdoc} */
-int run_json_decode_unit_tests(void) {
-  int failure_count = check_kept_documents();
+size_t run_json_decode_unit_tests(void) {
+  size_t failure_count = check_kept_documents();
   failure_count += check_long_whole_numbers();
   failure_count += check_white_space();
   failure_count += check_right_numbers();
@@ -237,5 +238,5 @@ int run_json_decode_unit_tests(void) {
   failure_count += check_more_behind_value();
   size_t length = strlen(mixed_document);
   failure_count += unit_test_damaged_texts("the parser on every damaged copy of a document", mixed_document, length, read_damaged_copy, NULL);
-  return (failure_count == 0) ? EXIT_SUCCESS : EXIT_FAILURE;
+  return failure_count;
 }

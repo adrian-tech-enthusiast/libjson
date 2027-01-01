@@ -24,8 +24,8 @@
 #define _POSIX_C_SOURCE 200809L
 
 #include <errno.h>
+#include <stdbool.h>
 #include <stdio.h>
-#include <stdlib.h>
 #include <string.h>
 #include <unistd.h>
 #include <filehelper.h>
@@ -98,12 +98,12 @@ int __wrap_file_error_text(const char *path, char *text, size_t size) {
  * @param const char *expected
  *   The text of the tree; NULL when the file has to be refused.
  *
- * @return int
+ * @return size_t
  *   The number of failures.
  */
-static int check_file(const char *name, const char *text, const char *expected) {
+static size_t check_file(const char *name, const char *text, const char *expected) {
   int status = file_put_contents(DOCUMENT_FILE, text);
-  int failure_count = unit_test_report(name, status == 0, "it is written");
+  size_t failure_count = unit_test_report(name, "it is written", status == 0);
   struct json *tree = json_open(DOCUMENT_FILE);
   failure_count += check_tree_text(name, tree, expected);
   json_destroy(tree);
@@ -114,13 +114,13 @@ static int check_file(const char *name, const char *text, const char *expected) 
 /**
  * Check a pipe, which is read to its end.
  *
- * @return int
+ * @return size_t
  *   The number of failures.
  */
-static int check_pipe(void) {
+static size_t check_pipe(void) {
   int ends[2];
   if (pipe(ends) != 0) {
-    return unit_test_report("pipe()", 0, "there is a pipe");
+    return unit_test_report("pipe()", "there is a pipe", false);
   }
 
   const char text[] = "[1,2]";
@@ -130,7 +130,7 @@ static int check_pipe(void) {
   (void)snprintf(path, sizeof(path), "/dev/fd/%d", ends[0]);
   struct json *tree = json_open(path);
   (void)close(ends[0]); // It was only read.
-  int failure_count = unit_test_report("write()", written == (ssize_t)(sizeof(text) - 1), "the text is in the pipe");
+  size_t failure_count = unit_test_report("write()", "the text is in the pipe", written == (ssize_t)(sizeof(text) - 1));
   failure_count += check_tree_text("a pipe", tree, text);
   json_destroy(tree);
   return failure_count;
@@ -164,17 +164,17 @@ static void fill_with_letters(char *text, size_t size, const char *start) {
  * @param const char *first_letters
  *   What stands before the letters of two bytes.
  *
- * @return int
+ * @return size_t
  *   The number of failures.
  */
-static int check_long_reason(const char *name, const char *first_letters) {
+static size_t check_long_reason(const char *name, const char *first_letters) {
   char ending[2 * JSON_REASON_SIZE];
   fill_with_letters(ending, sizeof(ending), first_letters);
   struct json_error error = {.line = 7, .column = 7, .reason = ""};
   reason_ending = ending;
   struct json *tree = json_open_with_error(MISSING_FILE, &error);
   reason_ending = NULL;
-  int failure_count = unit_test_report(name, tree == NULL && error.line == 0, "the file is refused, and the reason has no place");
+  size_t failure_count = unit_test_report(name, "the file is refused, and the reason has no place", tree == NULL && error.line == 0);
   json_destroy(tree);
 
   char start[JSON_REASON_SIZE];
@@ -186,8 +186,8 @@ static int check_long_reason(const char *name, const char *first_letters) {
 }
 
 /** {@inheritdoc} */
-int run_json_open_unit_tests(void) {
-  int failure_count = check_file("a file with an object", "{\"name\": \"John\", \"age\": 30}\n", "{\"name\":\"John\",\"age\":30}");
+size_t run_json_open_unit_tests(void) {
+  size_t failure_count = check_file("a file with an object", "{\"name\": \"John\", \"age\": 30}\n", "{\"name\":\"John\",\"age\":30}");
   failure_count += check_file("a file with a mistake", "{\"a\":1,\"b\"}", NULL);
   failure_count += check_file("an empty file", "", NULL);
   failure_count += check_pipe();
@@ -197,8 +197,8 @@ int run_json_open_unit_tests(void) {
   failure_count += check_long_reason("a long reason", "a");
   failure_count += check_long_reason("a long reason with one more byte", "ab");
   const struct json *tree = json_open(MISSING_FILE);
-  failure_count += unit_test_report("json_open()", tree == NULL, "a file that isn't there gives NULL");
+  failure_count += unit_test_report("json_open()", "a file that isn't there gives NULL", tree == NULL);
   tree = json_open(NULL);
-  failure_count += unit_test_report("json_open()", tree == NULL, "no path gives NULL");
-  return (failure_count == 0) ? EXIT_SUCCESS : EXIT_FAILURE;
+  failure_count += unit_test_report("json_open()", "no path gives NULL", tree == NULL);
+  return failure_count;
 }

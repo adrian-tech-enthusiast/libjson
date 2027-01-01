@@ -27,24 +27,24 @@
 #include "tree_checks.h"
 
 /** {@inheritdoc} */
-int check_tree_text(const char *name, const struct json *tree, const char *expected) {
+size_t check_tree_text(const char *name, const struct json *tree, const char *expected) {
   char *text = json_encode(tree);
-  int failure_count = unit_test_text(name, text, expected);
+  size_t failure_count = unit_test_text(name, text, expected);
   allocator_free(text);
   return failure_count;
 }
 
 /** {@inheritdoc} */
-int check_document(const char *name, const char *document, const char *expected) {
+size_t check_document(const char *name, const char *document, const char *expected) {
   struct json *tree = json_decode(document);
-  int failure_count = check_tree_text(name, tree, expected);
+  size_t failure_count = check_tree_text(name, tree, expected);
   json_destroy(tree);
   return failure_count;
 }
 
 /** {@inheritdoc} */
-int check_refused_documents(const char *subject, const char *const *documents, size_t document_count) {
-  int failure_count = 0;
+size_t check_refused_documents(const char *subject, const char *const *documents, size_t document_count) {
+  size_t failure_count = 0;
   for (size_t i = 0; i < document_count; i++) {
     char name[NAME_SIZE];
     (void)snprintf(name, sizeof(name), "%s: %s", subject, documents[i]);

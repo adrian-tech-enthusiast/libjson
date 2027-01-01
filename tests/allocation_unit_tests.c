@@ -21,11 +21,12 @@
 #include <errno.h>
 #include <stddef.h>
 #include <stdio.h>
-#include <stdlib.h>
 #include <string.h>
 #include <allocator.h>
 #include <allocator_counter.h>
 #include <test.h>
+#include <test_files.h>
+#include <test_surroundings.h>
 #include "allocation_unit_tests.h"
 #include "tree_checks.h"
 
@@ -379,24 +380,24 @@ static enum allocator_job_result open_file(void *context) {
  * @param const struct allocating_job *job
  *   The job.
  *
- * @return int
+ * @return size_t
  *   The number of failures.
  */
-static int check_job(const struct allocating_job *job) {
+static size_t check_job(const struct allocating_job *job) {
   struct allocator_counter *counter = allocator_counter_of_program();
   const struct allocator_counter_job counted_job = {.run = job->run, .context = job->context, .request_count = job->call_count, .most_rounds = MOST_ROUNDS};
   char text[ALLOCATOR_COUNTER_TEXT_SIZE];
   int is_right = allocator_counter_fail_both_ways(counter, &counted_job, text, sizeof(text));
-  return unit_test_report(job->name, is_right, text);
+  return unit_test_report(job->name, text, is_right);
 }
 
 /**
  * Check the functions that create and add nodes.
  *
- * @return int
+ * @return size_t
  *   The number of failures.
  */
-static int check_buildings(void) {
+static size_t check_buildings(void) {
   struct building buildings[] = {
     {"json_string()", build_string, JSON_STRING, 2},
     {"json_number()", build_number, JSON_NUMBER, 1},
@@ -408,7 +409,7 @@ static int check_buildings(void) {
     {"json_object_add()", build_member, JSON_OBJECT, 4},
     {"json_object_add() of a detached member", build_moved_member, JSON_OBJECT, 6},
   };
-  int failure_count = 0;
+  size_t failure_count = 0;
   for (size_t i = 0; i < sizeof(buildings) / sizeof(buildings[0]); i++) {
     const struct allocating_job job = {buildings[i].name, run_building, &buildings[i], buildings[i].call_count};
     failure_count += check_job(&job);
@@ -419,13 +420,13 @@ static int check_buildings(void) {
 /**
  * Check the functions that read and write texts and files.
  *
- * @return int
+ * @return size_t
  *   The number of failures.
  */
-static int check_texts_and_files(void) {
+static size_t check_texts_and_files(void) {
   char mixed_text[] = MIXED_TEXT;
   struct json *tree = json_decode(mixed_text);
-  int failure_count = unit_test_write_file(OPENED_FILE, mixed_text, sizeof(mixed_text) - 1);
+  size_t failure_count = unit_test_write_text(OPENED_FILE, mixed_text);
   const struct allocating_job jobs[] = {
     {"json_encode()", encode_tree, tree, 0},
     {"json_save()", save_tree, tree, 0},
@@ -443,18 +444,29 @@ static int check_texts_and_files(void) {
 }
 
 /**
- * Check a number in a language with a decimal comma, for which its text is copied.
+ * Check one job.
  *
- * @return int
+ * @param void *context
+ *   The job, a struct allocating_job *.
+ *
+ * @return size_t
  *   The number of failures.
  */
-static int check_comma_language(void) {
+static size_t check_one_job(void *context) {
+  const struct allocating_job *job = context;
+  return check_job(job);
+}
+
+/**
+ * Check a number in a language with a decimal comma, for which its text is copied.
+ *
+ * @return size_t
+ *   The number of failures.
+ */
+static size_t check_comma_language(void) {
   char number_text[] = "1.5";
-  const struct allocating_job job = {"json_decode_with_error() of 1.5 in Spanish", decode_text, number_text, 0};
-  int failure_count = unit_test_enter_language("es_ES.utf8", "0,5");
-  failure_count += check_job(&job);
-  unit_test_leave_language();
-  return failure_count;
+  struct allocating_job job = {"json_decode_with_error() of 1.5 in Spanish", decode_text, number_text, 0};
+  return unit_test_in_language("es_ES.utf8", "0,5", check_one_job, &job);
 }
 
 /**
@@ -472,7 +484,7 @@ static enum allocator_job_result encode_without_growth(size_t length) {
   string[length] = '\0';
   struct json *array = json_array();
   struct json *first = json_string(string);
-  int failure_count = json_array_add(array, first);
+  size_t failure_count = json_array_add(array, first);
   struct json *second = json_decode(MIXED_TEXT);
   failure_count += json_array_add(array, second);
 
@@ -494,10 +506,10 @@ static enum allocator_job_result encode_without_growth(size_t length) {
 /**
  * Check that each part of a text says when it finds no memory to grow.
  *
- * @return int
+ * @return size_t
  *   0 when none ends in a wrong way, and more than half of the texts are refused; otherwise 1.
  */
-static int check_growth(void) {
+static size_t check_growth(void) {
   int refused_count = 0;
   int wrong_count = 0;
   for (size_t length = 0; length <= GREATEST_FIRST_LENGTH; length++) {
@@ -507,14 +519,14 @@ static int check_growth(void) {
   }
   char name[NAME_SIZE];
   (void)snprintf(name, sizeof(name), "without memory to grow, %d texts are refused, and %d end in a wrong way", refused_count, wrong_count);
-  return unit_test_report("json_encode()", wrong_count == 0 && refused_count > GREATEST_FIRST_LENGTH / 2, name);
+  return unit_test_report("json_encode()", name, wrong_count == 0 && refused_count > GREATEST_FIRST_LENGTH / 2);
 }
 
 /** {@inheritdoc} */
-int run_allocation_unit_tests(void) {
-  int failure_count = check_buildings();
+size_t run_allocation_unit_tests(void) {
+  size_t failure_count = check_buildings();
   failure_count += check_texts_and_files();
   failure_count += check_comma_language();
   failure_count += check_growth();
-  return (failure_count == 0) ? EXIT_SUCCESS : EXIT_FAILURE;
+  return failure_count;
 }

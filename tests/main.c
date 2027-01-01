@@ -18,6 +18,7 @@
  * @brief Run every group of tests, each file in a folder of its own.
  */
 
+#include <stdbool.h>
 #include <stddef.h>
 #include <stdlib.h>
 #include <allocator_counter.h>
@@ -39,48 +40,41 @@
 #include "json_string_unit_tests.h"
 
 /**
- * The groups, in the order in which they run.
+ * The groups, in the order in which they run. One that writes files has a new folder for them, so
+ * that two runs at the same time don't write the same files.
  */
 static const struct unit_test_group groups[] = {
-  {"json_decode()", run_json_decode_unit_tests},
-  {"the reason and its place", run_json_error_unit_tests},
-  {"json_open()", run_json_open_unit_tests},
-  {"json_encode()", run_json_encode_unit_tests},
-  {"strings and their escapes", run_json_string_unit_tests},
-  {"stray bytes and depth", run_json_limits_unit_tests},
-  {"json_save()", run_json_save_unit_tests},
-  {"new nodes", run_json_create_unit_tests},
-  {"adding children", run_json_add_unit_tests},
-  {"json_detach() and json_destroy()", run_json_destroy_unit_tests},
-  {"finding nodes", run_json_find_unit_tests},
-  {"looking at nodes", run_json_node_unit_tests},
-  {"numbers in every language", run_json_language_unit_tests},
-  {"random trees and texts", run_json_round_trip_unit_tests},
-  {"missing memory", run_allocation_unit_tests},
+  {"json_decode()", run_json_decode_unit_tests, NULL},
+  {"the reason and its place", run_json_error_unit_tests, "build"},
+  {"json_open()", run_json_open_unit_tests, "build"},
+  {"json_encode()", run_json_encode_unit_tests, NULL},
+  {"strings and their escapes", run_json_string_unit_tests, "build"},
+  {"stray bytes and depth", run_json_limits_unit_tests, NULL},
+  {"json_save()", run_json_save_unit_tests, "build"},
+  {"new nodes", run_json_create_unit_tests, NULL},
+  {"adding children", run_json_add_unit_tests, NULL},
+  {"json_detach() and json_destroy()", run_json_destroy_unit_tests, NULL},
+  {"finding nodes", run_json_find_unit_tests, NULL},
+  {"looking at nodes", run_json_node_unit_tests, NULL},
+  {"numbers in every language", run_json_language_unit_tests, NULL},
+  {"random trees and texts", run_json_round_trip_unit_tests, NULL},
+  {"missing memory", run_allocation_unit_tests, "build"},
 };
 
 /**
- * Run the tests. The folder is new in each run, so that two runs at the same time don't
- * write the same files.
+ * Run the tests.
  *
  * @return int
- *   EXIT_SUCCESS when every test passed, and no file was left; otherwise EXIT_FAILURE.
+ *   EXIT_SUCCESS when every test passed, and no group left a file, an open one or a block of
+ *   memory; otherwise EXIT_FAILURE.
  */
 int main(void) {
   struct allocator_counter *counter = allocator_counter_of_program();
   if (allocator_counter_install(counter) != 0) {
     // The program ends with a failure anyway.
-    (void)unit_test_report("the counter", 0, "it stands before malloc()");
+    (void)unit_test_report("the counter", "it stands before malloc()", false);
     return EXIT_FAILURE;
   }
-  if (unit_test_enter_folder("build") != 0) {
-    return EXIT_FAILURE;
-  }
-
   size_t group_count = sizeof(groups) / sizeof(groups[0]);
-  int status = unit_test_run_groups(groups, group_count, allocator_counter_blocks_of_context, counter);
-  if (unit_test_leave_folder() != 0) {
-    return EXIT_FAILURE;
-  }
-  return status;
+  return unit_test_run_counted_groups(groups, group_count, allocator_counter_blocks_of_context, counter);
 }

@@ -21,12 +21,14 @@
 #ifndef JSON_NODE_UNIT_TESTS_H
 #define JSON_NODE_UNIT_TESTS_H
 
+#include <stddef.h>
+
 /**
  * Test the type, the key, the neighbors, the number of children and the value of a node.
  *
- * @return int
- *   EXIT_SUCCESS when every test passed; otherwise EXIT_FAILURE.
+ * @return size_t
+ *   The number of failed checks.
  */
-int run_json_node_unit_tests(void);
+size_t run_json_node_unit_tests(void);
 
 #endif // JSON_NODE_UNIT_TESTS_H

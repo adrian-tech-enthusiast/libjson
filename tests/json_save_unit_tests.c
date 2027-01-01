@@ -24,13 +24,15 @@
 #define _POSIX_C_SOURCE 200809L
 
 #include <errno.h>
+#include <stdbool.h>
 #include <stdio.h>
-#include <stdlib.h>
 #include <sys/stat.h>
 #include <unistd.h>
 #include <allocator.h>
 #include <filehelper.h>
 #include <test.h>
+#include <test_files.h>
+#include <test_surroundings.h>
 #include "json_save_unit_tests.h"
 #include "tree_checks.h"
 
@@ -93,16 +95,16 @@ int __wrap_file_replace_contents(const char *path, const char *text, enum file_s
 /**
  * Check that the file holds the text of the tree, also in place of a longer one.
  *
- * @return int
+ * @return size_t
  *   The number of failures.
  */
-static int check_saved_text(void) {
+static size_t check_saved_text(void) {
   const char *const documents[] = {"{\"name\":\"John\",\"age\":30}", "[1]"};
-  int failure_count = 0;
+  size_t failure_count = 0;
   for (size_t i = 0; i < sizeof(documents) / sizeof(documents[0]); i++) {
     struct json *tree = json_decode(documents[i]);
     int status = json_save(tree, SAVED_FILE);
-    failure_count += unit_test_report("json_save()", status == 0, documents[i]);
+    failure_count += unit_test_report("json_save()", documents[i], status == 0);
     char *saved = file_get_contents(SAVED_FILE);
     char name[NAME_SIZE];
     (void)snprintf(name, sizeof(name), "the file with %s", documents[i]);
@@ -118,101 +120,120 @@ static int check_saved_text(void) {
  * Check that a file is on the disk when json_save() comes back, so that a power cut can't
  * take it.
  *
- * @return int
+ * @return size_t
  *   The number of failures.
  */
-static int check_wait_for_disk(void) {
+static size_t check_wait_for_disk(void) {
   struct json *tree = json_decode("[1]");
   last_sync = FILE_NOT_SYNCED;
   int status = json_save(tree, SAVED_FILE);
   json_destroy(tree);
   (void)remove(SAVED_FILE); // A file that stays is noticed at the end of the program.
-  return unit_test_report("json_save()", status == 0 && last_sync == FILE_SYNCED, "it waits until the text is on the disk");
+  return unit_test_report("json_save()", "it waits until the text is on the disk", status == 0 && last_sync == FILE_SYNCED);
 }
 
 /**
  * Check a folder that isn't there, and a tree that has no text.
  *
- * @return int
+ * @return size_t
  *   The number of failures.
  */
-static int check_refusals(void) {
+static size_t check_refusals(void) {
   struct json *tree = json_decode("[1]");
   int status = json_save(tree, MISSING_FOLDER_FILE);
-  int failure_count = unit_test_report("json_save()", status == 1, "a missing folder gives 1");
+  size_t failure_count = unit_test_report("json_save()", "a missing folder gives 1", status == 1);
   json_destroy(tree);
 
   tree = build_nested_tree(JSON_ARRAY, JSON_MAX_DEPTH + 1);
   status = json_save(tree, REFUSED_FILE);
-  failure_count += unit_test_report("json_save()", tree != NULL && status == 1, "a tree that is too deep gives 1");
+  failure_count += unit_test_report("json_save()", "a tree that is too deep gives 1", tree != NULL && status == 1);
   json_destroy(tree);
   int remove_status = remove(REFUSED_FILE);
-  failure_count += unit_test_report("json_save()", remove_status != 0, "a tree that is too deep leaves no file");
+  failure_count += unit_test_report("json_save()", "a tree that is too deep leaves no file", remove_status != 0);
   return failure_count;
 }
 
 /**
- * Save a tree while no file may become longer than a few bytes, as on a full disk.
- *
- * @param const struct json *tree
- *   The tree, with a text that is longer.
- *
- * @return int
- *   What json_save() gave, with its reason in errno; -1 when the limit can't be set.
+ * A tree that is saved, and what came of it.
  */
-static int save_on_full_disk(const struct json *tree) {
-  if (unit_test_limit_file_size(4) != 0) {
-    return -1;
-  }
+struct saving {
 
-  int status = json_save(tree, SAVED_FILE);
+  /**
+   * The tree.
+   *
+   * @var const struct json *tree.
+   */
+  const struct json *tree;
 
-  // This keeps the reason in errno.
-  int lift_status = unit_test_lift_file_limit();
-  return (lift_status == 0) ? status : -1;
+  /**
+   * What json_save() gave.
+   *
+   * @var int status.
+   */
+  int status;
+
+  /**
+   * The reason in errno.
+   *
+   * @var int system_error.
+   */
+  int system_error;
+};
+
+/**
+ * Save a tree.
+ *
+ * @param void *context
+ *   The tree, a struct saving *.
+ */
+static void save_tree(void *context) {
+  struct saving *saving = context;
+  saving->status = json_save(saving->tree, SAVED_FILE);
+  saving->system_error = errno;
 }
 
 /**
  * Check that an earlier file stays as it was when the new text doesn't fit.
  *
- * @return int
+ * @return size_t
  *   The number of failures.
  */
-static int check_full_disk(void) {
+static size_t check_full_disk(void) {
   struct json *tree = json_decode("[1]");
-  int failure_count = json_save(tree, SAVED_FILE);
+  size_t failure_count = (json_save(tree, SAVED_FILE) == 0) ? 0 : 1;
   json_destroy(tree);
   tree = json_decode("[1,2,3,4,5]");
-  int status = save_on_full_disk(tree);
-  failure_count += unit_test_report("json_save()", status == 1 && errno == EFBIG, "a text that doesn't fit gives 1, with the reason");
+  struct saving saving = {.tree = tree, .status = 0, .system_error = 0};
+  failure_count += unit_test_with_file_limit(4, save_tree, &saving);
+  failure_count += unit_test_report("json_save()", "a text that doesn't fit gives 1, with the reason", saving.status == 1 && saving.system_error == EFBIG);
   json_destroy(tree);
   char *saved = file_get_contents(SAVED_FILE);
   failure_count += unit_test_text("the earlier file after that", saved, "[1]");
   allocator_free(saved);
   (void)remove(SAVED_FILE); // A file that stays is noticed at the end of the program.
-  int is_gone = (unit_test_file_exists(SAVED_FILE ".unfinished") == 0);
-  return failure_count + unit_test_report("json_save()", is_gone, "it leaves no unfinished file");
+  bool is_gone = (unit_test_find_file(SAVED_FILE ".unfinished") == UNIT_TEST_NOT_FOUND);
+  return failure_count + unit_test_report("json_save()", "it leaves no unfinished file", is_gone);
 }
 
 /**
  * Check a path that somebody else is saving to: that file is the one which gets the name.
  *
- * @return int
+ * @return size_t
  *   The number of failures.
  */
-static int check_two_at_once(void) {
+static size_t check_two_at_once(void) {
   struct file_draft *draft = file_draft_start(SAVED_FILE);
   if (draft == NULL) {
-    return unit_test_report("file_draft_start()", 0, "there is a draft");
+    return unit_test_report("file_draft_start()", "there is a draft", false);
   }
   struct json *tree = json_decode("[1]");
   errno = 0;
   int status = json_save(tree, SAVED_FILE);
-  int failure_count = unit_test_report("json_save()", status == 1 && errno == EWOULDBLOCK, "a path that another one is saving to gives 1");
+  size_t failure_count = unit_test_report("json_save()", "a path that another one is saving to gives 1", status == 1 && errno == EWOULDBLOCK);
   status = file_draft_finish(draft, FILE_NOT_SYNCED);
-  failure_count += unit_test_report("file_draft_finish()", status == 0, "the other one isn't disturbed");
+  failure_count += unit_test_report("file_draft_finish()", "the other one isn't disturbed", status == 0);
   status = json_save(tree, SAVED_FILE);
-  failure_count += unit_test_report("json_save()", status == 0, "after that, the path is free");
+  failure_count += unit_test_report("json_save()", "after that, the path is free", status == 0);
   json_destroy(tree);
   (void)remove(SAVED_FILE); // A file that stays is noticed at the end of the program.
   return failure_count;
@@ -222,18 +243,18 @@ static int check_two_at_once(void) {
  * Check that a symbolic link gives its place to the new file, and that the file behind it
  * stays as it was.
  *
- * @return int
+ * @return size_t
  *   The number of failures.
  */
-static int check_symbolic_link(void) {
+static size_t check_symbolic_link(void) {
   struct json *tree = json_decode("[1]");
-  int failure_count = json_save(tree, LINKED_FILE);
+  size_t failure_count = json_save(tree, LINKED_FILE);
   json_destroy(tree);
   failure_count += (symlink(LINKED_NAME, LINK_FILE) != 0);
   tree = json_decode("[2]");
   failure_count += json_save(tree, LINK_FILE);
   json_destroy(tree);
-  failure_count = unit_test_report("json_save()", failure_count == 0, "a tree is saved over a symbolic link");
+  failure_count = unit_test_report("json_save()", "a tree is saved over a symbolic link", failure_count == 0);
 
   char *saved = file_get_contents(LINK_FILE);
   failure_count += unit_test_text("the file in the place of the link", saved, "[2]");
@@ -249,12 +270,12 @@ static int check_symbolic_link(void) {
 /**
  * Check that a file which only its owner may read stays such a file.
  *
- * @return int
+ * @return size_t
  *   The number of failures.
  */
-static int check_permissions(void) {
+static size_t check_permissions(void) {
   struct json *tree = json_decode("[1]");
-  int failure_count = json_save(tree, SAVED_FILE);
+  size_t failure_count = json_save(tree, SAVED_FILE);
   failure_count += (chmod(SAVED_FILE, S_IRUSR | S_IWUSR) != 0);
   failure_count += json_save(tree, SAVED_FILE);
   json_destroy(tree);
@@ -262,17 +283,17 @@ static int check_permissions(void) {
   failure_count += (stat(SAVED_FILE, &state) != 0);
   (void)remove(SAVED_FILE); // A file that stays is noticed at the end of the program.
   mode_t permissions = state.st_mode & (S_IRWXU | S_IRWXG | S_IRWXO);
-  return unit_test_report("json_save()", failure_count == 0 && permissions == (S_IRUSR | S_IWUSR), "the new file has the permissions of the earlier one");
+  return unit_test_report("json_save()", "the new file has the permissions of the earlier one", failure_count == 0 && permissions == (S_IRUSR | S_IWUSR));
 }
 
 /** {@inheritdoc} */
-int run_json_save_unit_tests(void) {
-  int failure_count = check_saved_text();
+size_t run_json_save_unit_tests(void) {
+  size_t failure_count = check_saved_text();
   failure_count += check_wait_for_disk();
   failure_count += check_refusals();
   failure_count += check_full_disk();
   failure_count += check_two_at_once();
   failure_count += check_symbolic_link();
   failure_count += check_permissions();
-  return (failure_count == 0) ? EXIT_SUCCESS : EXIT_FAILURE;
+  return failure_count;
 }
