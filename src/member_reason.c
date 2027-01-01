@@ -19,8 +19,8 @@
  */
 
 #include <stddef.h>
-#include <stdio.h>
 #include <str_copy.h>
+#include <str_rule_exceptions.h>
 #include <utf8.h>
 #include "member_reason.h"
 
@@ -48,7 +48,7 @@ void json_internal_describe_member(const char *name, const char *what_is_wrong, 
   copy_shown_name(name, shown_name);
 
   // The room is enough for this name with each text that the library puts behind it.
-  (void)snprintf(reason_out, JSON_REASON_SIZE, "the member \"%s\" %s", shown_name, what_is_wrong);
+  str_format_text(reason_out, JSON_REASON_SIZE, "the member \"%s\" %s", shown_name, what_is_wrong);
 }
 
 /** {@inheritdoc} */
@@ -63,7 +63,7 @@ void json_internal_set_element_error(struct json_error *error, enum json_status 
   char shown_name[SHOWN_NAME_SIZE];
   copy_shown_name(name, shown_name);
   char reason[JSON_REASON_SIZE];
-  (void)snprintf(reason, sizeof(reason), "element %zu of the member \"%s\" %s", element, shown_name, what_is_wrong); // The header says why it fits.
+  str_format_text(reason, sizeof(reason), "element %zu of the member \"%s\" %s", element, shown_name, what_is_wrong); // The header says why it fits.
   json_refuse(error, status, reason);
 }
 

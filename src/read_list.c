@@ -26,8 +26,8 @@
 #include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
-#include <stdio.h>
 #include <num_check.h>
+#include <str_rule_exceptions.h>
 #include "../include/json_members.h"
 #include "error.h"
 #include "member_call.h"
@@ -133,7 +133,7 @@ static const struct json* find_list(const struct member_call *call, size_t count
   if (element_count != count) {
     char what_is_wrong[COUNT_REASON_SIZE];
     const char *word = (element_count == 1) ? "element" : "elements";
-    (void)snprintf(what_is_wrong, sizeof(what_is_wrong), "has %zu %s, not %zu", element_count, word, count); // It fits.
+    str_format_text(what_is_wrong, sizeof(what_is_wrong), "has %zu %s, not %zu", element_count, word, count);
     *status_out = json_internal_refuse_member(call, (element_count < count) ? JSON_TOO_SMALL : JSON_TOO_LARGE, what_is_wrong);
     return NULL;
   }

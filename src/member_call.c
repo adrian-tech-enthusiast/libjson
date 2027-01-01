@@ -21,8 +21,8 @@
 
 #include <stdbool.h>
 #include <stddef.h>
-#include <stdio.h>
 #include <str_number.h>
+#include <str_rule_exceptions.h>
 #include "../include/json_find.h"
 #include "error.h"
 #include "member_call.h"
@@ -131,6 +131,6 @@ enum json_status json_internal_refuse_number(const struct member_call *call, enu
   char limit[STR_DOUBLE_TEXT_SIZE];
   str_write_short_double(is_too_small ? limits->minimum : limits->maximum, limit);
   char what_is_wrong[LIMIT_REASON_SIZE];
-  (void)snprintf(what_is_wrong, sizeof(what_is_wrong), "is %s %s", is_too_small ? "below" : "above", limit); // It fits.
+  str_format_text(what_is_wrong, sizeof(what_is_wrong), "is %s %s", is_too_small ? "below" : "above", limit);
   return json_internal_refuse_member(call, status, what_is_wrong);
 }

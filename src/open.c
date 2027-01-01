@@ -19,9 +19,9 @@
  */
 
 #include <stddef.h>
-#include <stdio.h>
 #include <allocator.h>
 #include <file.h>
+#include <str_rule_exceptions.h>
 #include "../include/json_file.h"
 #include "decode.h"
 #include "file_error.h"
@@ -51,7 +51,7 @@ static void set_read_error(struct json_error *error, enum file_status status, in
 
   // The system has refused nothing here, so its number stays 0.
   char reason[JSON_REASON_SIZE];
-  (void)snprintf(reason, sizeof(reason), "the file has more than %zu bytes", max_length); // It always fits.
+  str_format_text(reason, sizeof(reason), "the file has more than %zu bytes", max_length);
   json_refuse(error, JSON_TOO_LARGE, reason);
 }
 
