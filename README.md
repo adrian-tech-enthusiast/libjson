@@ -48,6 +48,9 @@ RFC 8259 leaves some things open, or allows a limit (section 9). This is what th
   refused, and one that is too small becomes 0 or the nearest number that a `double` has. Whole
   numbers up to 2^53 (9007199254740992) on both sides of 0 are exact. A longer one can become its
   neighbor, so an id of that length belongs in a string (section 6).
+- **Texts of numbers:** a number is written with as few digits as `printf()` needs for a text that
+  gives the same number again: 3.14 is `3.14`, and the sum of 0.1 and 0.2 is `0.30000000000000004`.
+  A whole number up to 2^53 stands in full, and a larger one can have an exponent, such as `1e+16`.
 - **Strings:** `\u0000` is refused, because a C text can't hold it. So is half of a surrogate pair.
   The library doesn't check that the other bytes of a string are UTF-8.
 - **A name that stands twice in one object:** both members stay in the tree and are written again.
@@ -61,7 +64,7 @@ You need a C compiler, such as `gcc` or `clang`. These libraries come first:
 | Library | Version | What it does here |
 |---|---|---|
 | [liballocator](https://github.com/adrian-tech-enthusiast/liballocator#installation) | [4.0.0](https://github.com/adrian-tech-enthusiast/liballocator/releases/tag/v4.0.0) or later | gives the memory, and lets your program replace where it comes from |
-| [libstr](https://github.com/adrian-tech-enthusiast/libstr#installation) | [6.0.0](https://github.com/adrian-tech-enthusiast/libstr/releases/tag/v6.0.0) or later | reads and builds texts |
+| [libstr](https://github.com/adrian-tech-enthusiast/libstr#installation) | [6.1.1](https://github.com/adrian-tech-enthusiast/libstr/releases/tag/v6.1.1) or later | reads and builds texts |
 | [libfile](https://github.com/adrian-tech-enthusiast/libfile#installation) | [4.0.0](https://github.com/adrian-tech-enthusiast/libfile/releases/tag/v4.0.0) or later | reads and writes files |
 
 The build also needs these two, which are only headers. `.github/build.sh` fetches them. A program

@@ -48,6 +48,11 @@ The compiler finds each of these places:
 
 The compiler finds none of these:
 
+- **The text of a number can be shorter.** 3.14 is written as `3.14`, and version 5 wrote
+  `3.1400000000000001`. Both give the same number when they are read, to the last bit. So a file
+  that version 5 wrote is read as before, but one that is written again can differ from it byte for
+  byte. A whole number above 2^53 that has only a few digits before its zeros gets an exponent:
+  `4.2417e+16`, and not `42417000000000000`. Up to 2^53 it stands in full, as before.
 - **A reason says "name" where it said "key":** `a name in double quotes is expected here`.
 - **`json_node_to_double()`, `json_node_to_int()` and `json_node_to_bool()` write in every case.**
   Version 5 left the variable alone when it refused the node, so it kept a usual value of yours. Now
