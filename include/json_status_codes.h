@@ -78,7 +78,8 @@ enum json_status {
   JSON_READ_FAILED = 6,
 
   /**
-   * The system could not write the file. The error has the system's number.
+   * The system could not write the file, and an earlier one is as it was. The error has the
+   * system's number.
    */
   JSON_WRITE_FAILED = 7,
 
@@ -112,6 +113,13 @@ enum json_status {
    * An object has two members with one name.
    */
   JSON_MEMBER_TWICE = 13,
+
+  /**
+   * The new file is complete and has its name, and waiting until the name is on the disk has
+   * failed. After a power cut, the earlier file can be there again. The error has the system's
+   * number.
+   */
+  JSON_NAME_NOT_SYNCED = 14,
 };
 
 /**
@@ -145,8 +153,8 @@ struct json_error {
   size_t column;
 
   /**
-   * The number that the system gave for a read or a write that failed, as errno has it. 0 when the
-   * system refused nothing.
+   * The number that the system gave for a read or a write that failed, or for a name that isn't on
+   * the disk, as errno has it. 0 when the system refused nothing.
    *
    * @var int system_error.
    */

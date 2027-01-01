@@ -63,6 +63,11 @@
 static enum file_sync last_sync;
 
 /**
+ * Whether the disk of these tests refuses to sync the folder of a new file.
+ */
+static bool is_folder_refused;
+
+/**
  * Write a file as libfile does it, under the name that the linker gives its function.
  *
  * @param const char *path
@@ -80,7 +85,8 @@ static enum file_sync last_sync;
 enum file_status __real_file_put_contents(const char *path, const char *text, enum file_sync sync, int *system_error_out);
 
 /**
- * Take the place of file_put_contents(): it keeps whether to wait, and does the same.
+ * Take the place of file_put_contents(): it keeps whether to wait, and does the same. When the
+ * folder is refused, it gives the answer of libfile for that, after the file is written.
  *
  * @param const char *path
  *   The path of the file.
@@ -99,7 +105,12 @@ enum file_status __wrap_file_put_contents(const char *path, const char *text, en
 /** {@inheritdoc} */
 enum file_status __wrap_file_put_contents(const char *path, const char *text, enum file_sync sync, int *system_error_out) {
   last_sync = sync;
-  return __real_file_put_contents(path, text, sync, system_error_out);
+  enum file_status status = __real_file_put_contents(path, text, sync, system_error_out);
+  if (status != FILE_OK || !is_folder_refused) {
+    return status;
+  }
+  *system_error_out = EIO;
+  return FILE_NAME_NOT_SYNCED;
 }
 
 /**
@@ -138,6 +149,33 @@ static size_t check_wait_for_disk(void) {
   json_destroy(&tree);
   (void)remove(SAVED_FILE); // A file that stays is noticed at the end of the program.
   return unit_test_report("json_save()", "it waits until the text is on the disk", status == JSON_OK && last_sync == FILE_SYNCED);
+}
+
+/**
+ * Check a folder that can't be written to the disk: the new file is there, and the answer is
+ * another one than for a file that isn't written.
+ *
+ * @return size_t
+ *   The number of failures.
+ */
+static size_t check_refused_folder(void) {
+  struct json *tree = json_decode("[1]", NULL);
+  enum json_status first_status = json_save(tree, SAVED_FILE, NULL);
+  json_destroy(&tree);
+  tree = json_decode("[2]", NULL);
+  struct json_error error = {.status = JSON_OK};
+  is_folder_refused = true;
+  enum json_status status = json_save(tree, SAVED_FILE, &error);
+  is_folder_refused = false;
+  json_destroy(&tree);
+  size_t failure_count = unit_test_report("json_save()", "a folder that can't be synced has its own status", first_status == JSON_OK && status == JSON_NAME_NOT_SYNCED);
+  failure_count += unit_test_report("json_save()", "the error has that status and the system's number", error.status == JSON_NAME_NOT_SYNCED && error.system_error == EIO);
+  const char *system_words = strerror(EIO);
+  const char *place = strstr(error.reason, system_words);
+  failure_count += unit_test_report("json_save()", "its reason has the words of the system", place != NULL);
+  failure_count += unit_test_file_text("the file whose folder can't be synced", SAVED_FILE, "[2]");
+  (void)remove(SAVED_FILE); // A file that stays is noticed at the end of the program.
+  return failure_count;
 }
 
 /**
@@ -388,6 +426,7 @@ static size_t check_permissions(void) {
 size_t run_json_save_unit_tests(void) {
   size_t failure_count = check_saved_text();
   failure_count += check_wait_for_disk();
+  failure_count += check_refused_folder();
   failure_count += check_refusals();
   failure_count += check_cleared_error();
   failure_count += check_full_disk();

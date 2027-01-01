@@ -68,8 +68,9 @@ static const struct status_case status_cases[] = {
   {"the sentence of JSON_MEMBER_MISSING", JSON_MEMBER_MISSING, "The object has no member with this name."},
   {"the sentence of JSON_MEMBER_UNKNOWN", JSON_MEMBER_UNKNOWN, "The object has a member with an unknown name."},
   {"the sentence of JSON_MEMBER_TWICE", JSON_MEMBER_TWICE, "The object has two members with one name."},
+  {"the sentence of JSON_NAME_NOT_SYNCED", JSON_NAME_NOT_SYNCED, "The file is written, and its name may not be on the disk."},
   {"the sentence of -1", (enum json_status)-1, "This number is no status of libjson."},
-  {"the sentence of the number behind the last status", (enum json_status)(JSON_MEMBER_TWICE + 1), "This number is no status of libjson."},
+  {"the sentence of the number behind the last status", (enum json_status)(JSON_NAME_NOT_SYNCED + 1), "This number is no status of libjson."},
 };
 
 /** {@inheritdoc} */
