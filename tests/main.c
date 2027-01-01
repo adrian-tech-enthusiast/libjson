@@ -42,6 +42,7 @@
 #include "json_refusal_unit_tests.h"
 #include "json_round_trip_unit_tests.h"
 #include "json_save_unit_tests.h"
+#include "json_sizes_unit_tests.h"
 #include "json_string_unit_tests.h"
 #include "status_unit_tests.h"
 
@@ -67,6 +68,7 @@ static const struct unit_test_group groups[] = {
   {"reading lists", run_json_read_list_unit_tests, NULL},
   {"json_check_members()", run_json_check_members_unit_tests, NULL},
   {"json_numbers()", run_json_numbers_unit_tests, NULL},
+  {"json_add_sizes()", run_json_sizes_unit_tests, NULL},
   {"adding members", run_json_add_member_unit_tests, NULL},
   {"numbers in every language", run_json_language_unit_tests, NULL},
   {"random numbers in two languages", run_json_number_text_unit_tests, NULL},

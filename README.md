@@ -14,9 +14,9 @@ nodes, builds and searches that tree, and writes it back as text.
 - **Building without a question after each step:** one function for each type of value, and
   `json_array_add()` and `json_object_add()` to put one node into another. A tree remembers what
   went wrong, and `json_encode()` and `json_save()` refuse it and say why.
-- **Long lists of numbers in one block:** `json_numbers()` and `json_add_numbers()` take a whole
-  array, such as the weights of a model. Each number takes 8 bytes there, and 72 as a node of its
-  own.
+- **Long lists of numbers in one block:** `json_numbers()`, `json_add_numbers()` and
+  `json_add_sizes()` take a whole array, such as the weights of a model. Each number takes 8 bytes
+  there, and 72 as a node of its own.
 - **Searching:** find a node by its path, such as `employee.name`, or by its place in an array, or
   walk through all children with `json_first_child()` and `json_next()`.
 - **Strings as JSON defines them:** an escape such as `\n` or `\u00e9` becomes its character when a
@@ -306,8 +306,10 @@ One call takes the whole array, and the tree holds it in one block:
 #include <json.h>
 
 int main(void) {
+  const size_t shape[] = {1, 3};
   const double weights[] = {0.5, -1.25, 3.0};
   struct json *layer = json_object();
+  json_add_sizes(layer, "shape", shape, 2);
   json_add_numbers(layer, "weights", weights, 3);
 
   struct json_error error;
@@ -326,7 +328,7 @@ int main(void) {
 It prints:
 
 ```text
-{"weights":[0.5,-1.25,3]}
+{"shape":[1,3],"weights":[0.5,-1.25,3]}
 ```
 
 `json_decode()` makes an array of this text as of every other one, with a node for each number.
@@ -372,7 +374,7 @@ where it stands:
 | | `json_read_numbers()`, `json_read_sizes()` | read a list of numbers into an array of your program |
 | | `json_check_members()` | refuses a member that the program doesn't know, or that is there twice |
 | | `json_add_double()`, `json_add_int()`, `json_add_size()`, `json_add_text()`, `json_add_bool()` | add a member with its value |
-| | `json_add_numbers()` | adds a whole array of numbers in one block |
+| | `json_add_numbers()`, `json_add_sizes()` | add a whole array of numbers, or of counts and sizes, in one block |
 | | `json_add_array()`, `json_add_object()` | add an empty array or object, and give it to fill it |
 
 ## How it is built

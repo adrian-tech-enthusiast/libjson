@@ -268,7 +268,7 @@ enum json_status json_read_object(const struct json *object, const char *name, c
 enum json_status json_read_numbers(const struct json *object, const char *name, double *values_out, size_t count, struct json_error *error);
 
 /**
- * Read a member that is a list of counts or sizes, such as the sizes of some layers.
+ * Read a member that is a list of counts or sizes, such as the one that json_add_sizes() adds.
  *
  * After a refusal the numbers of the program are as before, as with json_read_numbers().
  *
@@ -371,6 +371,25 @@ void json_add_bool(struct json *object, const char *name, bool value);
  *   How many there are.
  */
 void json_add_numbers(struct json *object, const char *name, const double *numbers, size_t count);
+
+/**
+ * Add a member that is an array of counts or sizes in one block, such as the sizes of some layers.
+ *
+ * It is the same kind of member as the one of json_add_numbers(), so json_read_sizes() and
+ * json_read_numbers() both read it.
+ *
+ * @param struct json *object
+ *   The object.
+ * @param const char *name
+ *   The name of the member, which the object copies.
+ * @param const size_t *sizes
+ *   The counts or sizes, which the object copies. With a count of 0, it may be NULL. With another
+ *   count, NULL is remembered as JSON_BAD_ARGUMENT. When one of them is above JSON_LARGEST_WHOLE,
+ *   the list isn't added, and the object remembers JSON_TOO_LARGE.
+ * @param size_t count
+ *   How many there are. With 0, the array is empty.
+ */
+void json_add_sizes(struct json *object, const char *name, const size_t *sizes, size_t count);
 
 /**
  * Add a member that is an empty array, and give the array to fill it.

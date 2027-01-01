@@ -24,7 +24,7 @@
 #include <stddef.h>
 
 /**
- * Test finding by a path and by a place, with every kind of name.
+ * Test the node that holds an array of numbers, alone and in a tree.
  *
  * @return size_t
  *   The number of failed checks.
