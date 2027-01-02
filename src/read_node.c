@@ -23,6 +23,7 @@
 #include <math.h>
 #include <stdbool.h>
 #include <stddef.h>
+#include <stdint.h>
 #include "node.h"
 #include "number_block.h"
 #include "number_limits.h"
@@ -101,21 +102,48 @@ enum json_status json_node_to_double(const struct json *node, double *value_out)
   return status;
 }
 
+/**
+ * Read the number of a node when it is one that a call takes.
+ *
+ * @param const struct json *node
+ *   The node, or NULL.
+ * @param const struct number_limits *limits
+ *   What the call asks of the number.
+ * @param double *number_out
+ *   Receives the number, which the call may use with JSON_OK only: C leaves open what a cast gives
+ *   outside of the limits.
+ *
+ * @return enum json_status
+ *   JSON_OK for a number that the call takes. Otherwise why not.
+ */
+static enum json_status read_number(const struct json *node, const struct number_limits *limits, double *number_out) {
+  enum json_status status = json_node_to_double(node, number_out);
+  return (status == JSON_OK) ? json_internal_look_at_number(*number_out, limits) : status;
+}
+
 /** {@inheritdoc} */
 enum json_status json_node_to_int(const struct json *node, int *value_out) {
   if (value_out == NULL) {
     return JSON_BAD_ARGUMENT;
   }
 
+  const struct number_limits limits = {.minimum = INT_MIN, .maximum = INT_MAX, .is_whole = true};
   double number = 0.0;
-  enum json_status status = json_node_to_double(node, &number);
-  if (status == JSON_OK) {
-    const struct number_limits limits = {.minimum = INT_MIN, .maximum = INT_MAX, .is_whole = true};
-    status = json_internal_look_at_number(number, &limits);
+  enum json_status status = read_number(node, &limits, &number);
+  *value_out = (status == JSON_OK) ? (int)number : INT_MIN;
+  return status;
+}
+
+/** {@inheritdoc} */
+enum json_status json_node_to_size(const struct json *node, size_t *value_out) {
+  if (value_out == NULL) {
+    return JSON_BAD_ARGUMENT;
   }
 
-  // C leaves open what the cast gives outside of the limits.
-  *value_out = (status == JSON_OK) ? (int)number : INT_MIN;
+  const struct number_limits limits = json_internal_size_limits(0, SIZE_MAX);
+  double number = 0.0;
+  enum json_status status = read_number(node, &limits, &number);
+  *value_out = (status == JSON_OK) ? (size_t)number : SIZE_MAX;
   return status;
 }
 

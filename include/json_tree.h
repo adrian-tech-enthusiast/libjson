@@ -43,6 +43,12 @@
 #define JSON_NO_LIMIT SIZE_MAX
 
 /**
+ * The largest count or size that is read and added: 2^53 - 1. A double holds every whole number up
+ * to it, and above it only some of them, so a larger one is refused with JSON_TOO_LARGE.
+ */
+#define JSON_LARGEST_WHOLE UINT64_C(9007199254740991)
+
+/**
  * What a node is.
  */
 enum json_type {
@@ -58,7 +64,7 @@ enum json_type {
   JSON_STRING,
 
   /**
-   * A number, which json_node_to_double() and json_node_to_int() read.
+   * A number, which json_node_to_double(), json_node_to_int() and json_node_to_size() read.
    */
   JSON_NUMBER,
 
@@ -350,6 +356,25 @@ enum json_status json_node_to_double(const struct json *node, double *value_out)
  *   int holds, and JSON_BAD_ARGUMENT when a pointer is NULL.
  */
 enum json_status json_node_to_int(const struct json *node, int *value_out);
+
+/**
+ * Read the number of a node as a count or a size.
+ *
+ * It is json_node_to_int() for a number that isn't below 0, and it takes larger ones. For a member
+ * of an object with limits of its own, there is json_read_size().
+ *
+ * @param const struct json *node
+ *   The node.
+ * @param size_t *value_out
+ *   Receives the number, and SIZE_MAX when the answer isn't JSON_OK.
+ *
+ * @return enum json_status
+ *   JSON_OK for a whole number from 0 to JSON_LARGEST_WHOLE, and to SIZE_MAX where that is less.
+ *   JSON_WRONG_TYPE when the node is no number, JSON_NOT_WHOLE for a number with decimals,
+ *   JSON_TOO_SMALL for one below 0, JSON_TOO_LARGE for one above the largest, and JSON_BAD_ARGUMENT
+ *   when a pointer is NULL.
+ */
+enum json_status json_node_to_size(const struct json *node, size_t *value_out);
 
 /**
  * Read true or false from a node.
