@@ -262,7 +262,7 @@ static size_t check_refusals(void) {
   json_object_add(infinite_tree, "port", port);
   const struct refused_save refusals[] = {
     {"json_save() into a missing folder", tree, MISSING_FOLDER_FILE, JSON_WRITE_FAILED, ENOENT, strerror(ENOENT)},
-    {"json_save() into a device", tree, DEVICE, JSON_WRITE_FAILED, EINVAL, strerror(EINVAL)},
+    {"json_save() into a device", tree, DEVICE, JSON_WRITE_FAILED, EINVAL, "The path leads to something else than a file"},
     {"json_save() without a path", tree, NULL, JSON_BAD_ARGUMENT, 0, "there is no path"},
     {"json_save() without a tree", NULL, REFUSED_FILE, JSON_BAD_ARGUMENT, 0, "there is no node"},
     {"json_save() of a tree that is too deep", deep_tree, REFUSED_FILE, JSON_TOO_LARGE, 0, "arrays and objects lie too deep inside each other"},
