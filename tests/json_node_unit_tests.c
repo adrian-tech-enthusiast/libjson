@@ -22,6 +22,7 @@
 #include <math.h>
 #include <stdbool.h>
 #include <stddef.h>
+#include <stdint.h>
 #include <stdio.h>
 #include <test.h>
 #include "json_node_unit_tests.h"
@@ -104,7 +105,7 @@ static size_t check_counts(void) {
 
 /**
  * Check which function reads which type. The others refuse the node, and give what nobody takes
- * for a value: NaN, INT_MIN and false.
+ * for a value: NaN, INT_MIN, SIZE_MAX and false.
  *
  * @return size_t
  *   The number of failures.
@@ -131,6 +132,9 @@ static size_t check_values_of_types(void) {
     int whole_number = UNTOUCHED;
     status = json_node_to_int(node, &whole_number);
     failure_count += unit_test_report(name, "json_node_to_int() reads a number only", whole_number == ((type == JSON_NUMBER) ? 12 : INT_MIN) && status == expected_status);
+    size_t size = UNTOUCHED;
+    status = json_node_to_size(node, &size);
+    failure_count += unit_test_report(name, "json_node_to_size() reads a number only", size == ((type == JSON_NUMBER) ? 12 : SIZE_MAX) && status == expected_status);
 
     // The place holds the other value before the call.
     bool is_true = (i != 2);
@@ -154,6 +158,8 @@ static size_t check_missing_places(void) {
   size_t failure_count = unit_test_report("json_node_to_double()", "it refuses to write nowhere", status == JSON_BAD_ARGUMENT);
   status = json_node_to_int(number, NULL);
   failure_count += unit_test_report("json_node_to_int()", "it refuses to write nowhere", status == JSON_BAD_ARGUMENT);
+  status = json_node_to_size(number, NULL);
+  failure_count += unit_test_report("json_node_to_size()", "it refuses to write nowhere", status == JSON_BAD_ARGUMENT);
   struct json *truth = json_bool(true);
   status = json_node_to_bool(truth, NULL);
   failure_count += unit_test_report("json_node_to_bool()", "it refuses to write nowhere", status == JSON_BAD_ARGUMENT);
@@ -221,6 +227,61 @@ static size_t check_limits_of_int(void) {
   return failure_count;
 }
 
+/**
+ * A number, and what json_node_to_size() makes of it.
+ */
+struct size_case {
+
+  /**
+   * The number.
+   *
+   * @var double number.
+   */
+  double number;
+
+  /**
+   * What the call gives.
+   *
+   * @var enum json_status status.
+   */
+  enum json_status status;
+
+  /**
+   * The size. SIZE_MAX when the number is refused.
+   *
+   * @var size_t expected.
+   */
+  size_t expected;
+};
+
+/**
+ * Check the numbers around the limits of a size, those that have decimals, and the three that JSON
+ * doesn't have.
+ *
+ * @return size_t
+ *   The number of failures.
+ */
+static size_t check_limits_of_size(void) {
+  const struct size_case cases[] = {
+    {0.0, JSON_OK, 0}, {-0.0, JSON_OK, 0}, {1.0, JSON_OK, 1}, {3.0, JSON_OK, 3},
+    {2147483648.0, JSON_OK, 2147483648U}, {(double)JSON_LARGEST_WHOLE, JSON_OK, JSON_LARGEST_WHOLE},
+    {9007199254740992.0, JSON_TOO_LARGE, SIZE_MAX}, {1e300, JSON_TOO_LARGE, SIZE_MAX}, {INFINITY, JSON_TOO_LARGE, SIZE_MAX},
+    {-1.0, JSON_TOO_SMALL, SIZE_MAX}, {-INFINITY, JSON_TOO_SMALL, SIZE_MAX},
+    {2.75, JSON_NOT_WHOLE, SIZE_MAX}, {-0.5, JSON_NOT_WHOLE, SIZE_MAX}, {NAN, JSON_NOT_WHOLE, SIZE_MAX},
+  };
+  size_t failure_count = 0;
+  for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
+    struct json *node = json_number(cases[i].number);
+    size_t value = UNTOUCHED;
+    enum json_status status = json_node_to_size(node, &value);
+    char name[NAME_SIZE];
+    (void)snprintf(name, sizeof(name), "the number %.17g", cases[i].number);
+    failure_count += unit_test_report("json_node_to_size()", name, value == cases[i].expected && status == cases[i].status);
+    json_destroy(&node);
+  }
+  return failure_count;
+}
+
 /** {@inheritdoc} */
 size_t run_json_node_unit_tests(void) {
   size_t failure_count = check_no_node();
@@ -229,5 +290,6 @@ size_t run_json_node_unit_tests(void) {
   failure_count += check_values_of_types();
   failure_count += check_missing_places();
   failure_count += check_limits_of_int();
+  failure_count += check_limits_of_size();
   return failure_count;
 }

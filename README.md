@@ -65,8 +65,8 @@ You need a C compiler, such as `gcc` or `clang`. These libraries come first:
 | Library | Version | What it does here |
 |---|---|---|
 | [liballocator](https://github.com/adrian-tech-enthusiast/liballocator#installation) | [4.2.2](https://github.com/adrian-tech-enthusiast/liballocator/releases/tag/v4.2.2) or later | gives the memory, and lets your program replace where it comes from |
-| [libstr](https://github.com/adrian-tech-enthusiast/libstr#installation) | [6.5.1](https://github.com/adrian-tech-enthusiast/libstr/releases/tag/v6.5.1) or later | reads and builds texts |
-| [libfile](https://github.com/adrian-tech-enthusiast/libfile#installation) | [4.3.1](https://github.com/adrian-tech-enthusiast/libfile/releases/tag/v4.3.1) or later | reads and writes files |
+| [libstr](https://github.com/adrian-tech-enthusiast/libstr#installation) | [6.6.0](https://github.com/adrian-tech-enthusiast/libstr/releases/tag/v6.6.0) or later | reads and builds texts |
+| [libfile](https://github.com/adrian-tech-enthusiast/libfile#installation) | [4.4.0](https://github.com/adrian-tech-enthusiast/libfile/releases/tag/v4.4.0) or later | reads and writes files |
 
 The build also needs these two, which are only headers. `.github/build.sh` fetches them. A program
 that uses libjson doesn't need them:
@@ -74,7 +74,7 @@ that uses libjson doesn't need them:
 | Library | Version | What it does here |
 |---|---|---|
 | [libnum](https://github.com/adrian-tech-enthusiast/libnum#installation) | [2.2.0](https://github.com/adrian-tech-enthusiast/libnum/releases/tag/v2.2.0) or later | tells whether a number is a whole one |
-| [libutf8](https://github.com/adrian-tech-enthusiast/libutf8#installation) | [1.1.0](https://github.com/adrian-tech-enthusiast/libutf8/releases/tag/v1.1.0) or later | writes the character of a `\uXXXX`, and finds a byte order mark |
+| [libutf8](https://github.com/adrian-tech-enthusiast/libutf8#installation) | [1.1.1](https://github.com/adrian-tech-enthusiast/libutf8/releases/tag/v1.1.1) or later | writes the character of a `\uXXXX`, and finds a byte order mark |
 
 Only the tests need [libtest](https://github.com/adrian-tech-enthusiast/libtest) and
 [libprng](https://github.com/adrian-tech-enthusiast/libprng), and `.github/build.sh` fetches them.
@@ -83,12 +83,12 @@ Only the tests need [libtest](https://github.com/adrian-tech-enthusiast/libtest)
 
 The newest version is on the
 [releases page](https://github.com/adrian-tech-enthusiast/libjson/releases). These commands install
-version 6.4.1:
+version 6.5.0:
 
 1. Download the library and its headers:
 
    ```bash
-   VERSION=v6.4.1
+   VERSION=v6.5.0
    sudo curl -fL https://github.com/adrian-tech-enthusiast/libjson/releases/download/$VERSION/libjson.so.6 -o /usr/local/lib/libjson.so.6
    sudo ln -sf libjson.so.6 /usr/local/lib/libjson.so
    for header in json json_file json_find json_members json_status_codes json_text json_tree; do
@@ -365,7 +365,7 @@ where it stands:
 | | `json_array_add()`, `json_object_add()` | put a node into an array, or into an object under a name |
 | | `json_type()`, `json_name()`, `json_first_child()`, `json_next()` | tell what a node is and what it is called, and walk through a tree |
 | | `json_count()` | counts the elements of an array, the members of an object, or the numbers of one node |
-| | `json_node_to_text()`, `json_node_to_double()`, `json_node_to_int()`, `json_node_to_bool()` | read a node's value, or refuse the node |
+| | `json_node_to_text()`, `json_node_to_double()`, `json_node_to_int()`, `json_node_to_size()`, `json_node_to_bool()` | read a node's value, or refuse the node |
 | | `json_destroy()` | frees a node with everything in it |
 | [`json_find.h`](include/json_find.h) | `json_find()`, `json_find_path()`, `json_find_element()` | find a node by its name, its path or its place |
 | | `json_find_object()`, `json_find_array()` | find an object or an array by its path |
