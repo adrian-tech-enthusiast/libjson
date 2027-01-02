@@ -55,13 +55,13 @@ struct status_case {
  */
 static const struct status_case status_cases[] = {
   {"the sentence of JSON_OK", JSON_OK, "It worked."},
-  {"the sentence of JSON_BAD_ARGUMENT", JSON_BAD_ARGUMENT, "The call is wrong: something that it needs is NULL, or a limit makes no sense."},
+  {"the sentence of JSON_BAD_ARGUMENT", JSON_BAD_ARGUMENT, "The call is wrong: something that it needs is NULL, or a limit or a count makes no sense."},
   {"the sentence of JSON_NO_MEMORY", JSON_NO_MEMORY, "There is not enough memory."},
   {"the sentence of JSON_NOT_FINITE", JSON_NOT_FINITE, "A number is NaN or infinite, and JSON has neither."},
   {"the sentence of JSON_TOO_LARGE", JSON_TOO_LARGE, "Something is above a limit."},
   {"the sentence of JSON_WRONG_FORM", JSON_WRONG_FORM, "The text isn't JSON."},
-  {"the sentence of JSON_READ_FAILED", JSON_READ_FAILED, "The system could not read the file."},
-  {"the sentence of JSON_WRITE_FAILED", JSON_WRITE_FAILED, "The system could not write the file."},
+  {"the sentence of JSON_READ_FAILED", JSON_READ_FAILED, "The system couldn't read the file."},
+  {"the sentence of JSON_WRITE_FAILED", JSON_WRITE_FAILED, "The system couldn't write the file."},
   {"the sentence of JSON_WRONG_TYPE", JSON_WRONG_TYPE, "The value has another type."},
   {"the sentence of JSON_NOT_WHOLE", JSON_NOT_WHOLE, "The number has decimals, and a whole one is needed."},
   {"the sentence of JSON_TOO_SMALL", JSON_TOO_SMALL, "Something is below a limit."},

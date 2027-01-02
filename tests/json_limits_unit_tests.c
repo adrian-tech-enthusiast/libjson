@@ -186,7 +186,7 @@ static size_t check_bytes_between_parts(void) {
  *   What closes one level. It can be empty.
  *
  * @return char*
- *   The text, which the caller frees with allocator_free(). NULL when the memory is missing.
+ *   The text, which the caller frees with allocator_free(). NULL when there is not enough memory.
  */
 static char* write_nested_text(const char *opening, size_t level_count, const char *middle, const char *closing) {
   struct str_buffer *buffer = str_buffer_create(0);

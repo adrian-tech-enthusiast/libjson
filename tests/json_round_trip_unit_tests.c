@@ -133,7 +133,7 @@ static double draw_number(struct prng *prng) {
  *   The generator.
  *
  * @return struct json*
- *   The node, or NULL when the memory is missing.
+ *   The node, or NULL when there is not enough memory.
  */
 static struct json* build_random_value(struct prng *prng) {
   uint64_t kind = prng_next_below(prng, 4);
@@ -192,7 +192,7 @@ static struct json* build_random_tree(struct prng *prng, int level_count) {
  *   The generator.
  *
  * @return char*
- *   The text, which the caller frees with allocator_free(). NULL when the memory is missing.
+ *   The text, which the caller frees with allocator_free(). NULL when there is not enough memory.
  */
 static char* write_random_tree(struct prng *prng) {
   struct json *tree = build_random_tree(prng, MOST_LEVELS);

@@ -30,7 +30,7 @@
  * Append the text of a node, with everything in it.
  *
  * @param struct str_buffer *buffer
- *   The buffer. It remembers when the memory is missing.
+ *   The buffer. It remembers when there is not enough memory.
  * @param const struct json *node
  *   The node.
  * @param size_t level

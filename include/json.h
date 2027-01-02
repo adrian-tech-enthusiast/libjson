@@ -25,6 +25,9 @@
  * 3. json_text.h reads a text into a tree, and writes a tree as a text.
  * 4. json_file.h does the same with a file.
  * 5. json_find.h finds a value by its path or its place.
+ *
+ * The library keeps nothing between two calls, so several threads can use it at the same time, each
+ * with a tree of its own.
  */
 
 #ifndef JSON_H

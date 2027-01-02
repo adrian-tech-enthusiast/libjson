@@ -33,7 +33,7 @@
  *
  * @return struct json*
  *   The node: an empty string, 0, false, null, or a container without children. NULL when
- *   the memory is missing.
+ *   there is not enough memory.
  */
 static struct json* create_node(enum json_type type) {
   struct json *node = allocator_allocate_zeroed(1, sizeof(*node));

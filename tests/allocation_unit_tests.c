@@ -67,7 +67,7 @@
 /**
  * The reason of a refusal for want of memory.
  */
-#define MEMORY_REASON "the memory is missing"
+#define MEMORY_REASON "there is not enough memory"
 
 /**
  * One job that asks for memory.
@@ -173,7 +173,7 @@ static enum allocator_job_result find_refusal(bool is_memory_missing) {
 }
 
 /**
- * Tell whether an error says that the memory is missing, and nothing else.
+ * Tell whether an error says that there is not enough memory, and nothing else.
  *
  * @param const struct json_error *error
  *   The error.

@@ -110,7 +110,7 @@ struct json;
  *   Its characters, which the node copies.
  *
  * @return struct json*
- *   The node. NULL when the text is NULL or the memory is missing.
+ *   The node. NULL when the text is NULL or there is not enough memory.
  */
 struct json* json_string(const char *text);
 
@@ -128,7 +128,7 @@ struct json* json_string(const char *text);
  *   The number.
  *
  * @return struct json*
- *   The node. NULL when the memory is missing.
+ *   The node. NULL when there is not enough memory.
  */
 struct json* json_number(double number);
 
@@ -139,7 +139,7 @@ struct json* json_number(double number);
  *   The value.
  *
  * @return struct json*
- *   The node. NULL when the memory is missing.
+ *   The node. NULL when there is not enough memory.
  */
 struct json* json_bool(bool value);
 
@@ -147,7 +147,7 @@ struct json* json_bool(bool value);
  * Create a null.
  *
  * @return struct json*
- *   The node. NULL when the memory is missing.
+ *   The node. NULL when there is not enough memory.
  */
 struct json* json_null(void);
 
@@ -155,7 +155,7 @@ struct json* json_null(void);
  * Create an array without elements.
  *
  * @return struct json*
- *   The node. NULL when the memory is missing.
+ *   The node. NULL when there is not enough memory.
  */
 struct json* json_array(void);
 
@@ -163,7 +163,7 @@ struct json* json_array(void);
  * Create an object without members.
  *
  * @return struct json*
- *   The node. NULL when the memory is missing.
+ *   The node. NULL when there is not enough memory.
  */
 struct json* json_object(void);
 
@@ -180,7 +180,7 @@ struct json* json_object(void);
  *   How many there are.
  *
  * @return struct json*
- *   The node. NULL when the numbers are NULL with a count above 0, or the memory is missing.
+ *   The node. NULL when the numbers are NULL with a count above 0, or there is not enough memory.
  */
 struct json* json_numbers(const double *numbers, size_t count);
 
