@@ -45,8 +45,8 @@ enum json_status {
   JSON_OK = 0,
 
   /**
-   * The call is wrong: a pointer that it needs is NULL, a limit is 0, or the least value of a call
-   * is above its largest.
+   * The call is wrong: a pointer that it needs is NULL, a limit is 0, the least value of a call is
+   * above its largest, or a list has more names than an array can have.
    */
   JSON_BAD_ARGUMENT = 1,
 

@@ -36,6 +36,11 @@ static const char *const known_names[] = {"port", "path", ""};
 #define KNOWN_COUNT (sizeof(known_names) / sizeof(known_names[0]))
 
 /**
+ * The most names that a list can have.
+ */
+#define MOST_NAMES ((size_t)PTRDIFF_MAX / sizeof(known_names[0]))
+
+/**
  * An object, and the member that is refused.
  */
 struct object_case {
@@ -168,9 +173,29 @@ static size_t check_arguments(void) {
   return failure_count;
 }
 
+/**
+ * Check numbers of names that no list can have, and the largest one that it can: the list ends at
+ * once there, at a name that is missing.
+ *
+ * @return size_t
+ *   The number of failures.
+ */
+static size_t check_impossible_counts(void) {
+  struct json *tree = json_decode("{\"port\":1}", NULL);
+  const struct object_case too_many = {"", JSON_BAD_ARGUMENT, SIZE_MAX, "the number of names is above what a list can have"};
+  size_t failure_count = check_call("a number of names that went below 0", tree, known_names, (size_t)(3 - 4), &too_many);
+  failure_count += check_call("one name more than a list can have", tree, known_names, MOST_NAMES + 1, &too_many);
+  const char *const no_names[] = {NULL};
+  const struct object_case no_name = {"", JSON_BAD_ARGUMENT, SIZE_MAX, "a name in the list is missing"};
+  failure_count += check_call("the most names that a list can have", tree, no_names, MOST_NAMES, &no_name);
+  json_destroy(&tree);
+  return failure_count;
+}
+
 /** {@inheritdoc} */
 size_t run_json_check_members_unit_tests(void) {
   size_t failure_count = check_objects();
   failure_count += check_arguments();
+  failure_count += check_impossible_counts();
   return failure_count;
 }
