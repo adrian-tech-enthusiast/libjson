@@ -365,7 +365,7 @@ where it stands:
 | | `json_array_add()`, `json_object_add()` | put a node into an array, or into an object under a name |
 | | `json_type()`, `json_name()`, `json_first_child()`, `json_next()` | tell what a node is and what it is called, and walk through a tree |
 | | `json_count()` | counts the elements of an array, the members of an object, or the numbers of one node |
-| | `json_node_to_text()`, `json_node_to_double()`, `json_node_to_int()`, `json_node_to_bool()` | read a node's value, or refuse the node |
+| | `json_node_to_text()`, `json_node_to_double()`, `json_node_to_int()`, `json_node_to_size()`, `json_node_to_bool()` | read a node's value, or refuse the node |
 | | `json_destroy()` | frees a node with everything in it |
 | [`json_find.h`](include/json_find.h) | `json_find()`, `json_find_path()`, `json_find_element()` | find a node by its name, its path or its place |
 | | `json_find_object()`, `json_find_array()` | find an object or an array by its path |

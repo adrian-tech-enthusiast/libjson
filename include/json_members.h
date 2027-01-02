@@ -57,12 +57,6 @@
 #include "json_tree.h"
 
 /**
- * The largest whole number that is read and added: 2^53 - 1. A double holds every whole number up
- * to it, and above it only some of them, so a larger one is refused with JSON_TOO_LARGE.
- */
-#define JSON_LARGEST_WHOLE UINT64_C(9007199254740991)
-
-/**
  * Check that an object has only members that the program knows, and none of them twice.
  *
  * A typing mistake in a name, such as "tresholds", is a refusal then, and not a silent usual
