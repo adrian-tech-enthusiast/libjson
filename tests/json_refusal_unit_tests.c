@@ -185,10 +185,10 @@ static size_t check_shown_names(void) {
  */
 static size_t check_children(void) {
   struct json *tree = put_into_array(NULL);
-  size_t failure_count = check_refusal("an array and no child", tree, JSON_NO_MEMORY, "the memory is missing");
+  size_t failure_count = check_refusal("an array and no child", tree, JSON_NO_MEMORY, "there is not enough memory");
   tree = put_into_object("list", NULL);
   tree = put_into_object("outer", tree);
-  failure_count += check_refusal("an object and no child", tree, JSON_NO_MEMORY, "the memory is missing");
+  failure_count += check_refusal("an object and no child", tree, JSON_NO_MEMORY, "there is not enough memory");
 
   struct json *number = json_number(1);
   struct json *owner = put_into_array(number);

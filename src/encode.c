@@ -83,7 +83,7 @@ static void describe_node(const struct json *node, const char *reason, const cha
  */
 static void set_error_of_tree(struct json_error *error, enum json_status status, const struct json *wrong_node) {
   if (status == JSON_NO_MEMORY) {
-    json_refuse(error, status, "the memory is missing");
+    json_refuse(error, status, "there is not enough memory");
     return;
   }
   if (status == JSON_TOO_LARGE && wrong_node->refusal != JSON_TOO_LARGE) {
@@ -121,7 +121,7 @@ char* json_encode(const struct json *node, struct json_error *error) {
   // Without memory it gives NULL, also when there was none for the buffer itself.
   char *text = str_buffer_finish(&buffer);
   if (text == NULL) {
-    json_refuse(error, JSON_NO_MEMORY, "the memory is missing");
+    json_refuse(error, JSON_NO_MEMORY, "there is not enough memory");
   } else {
     json_internal_clear_error(error);
   }

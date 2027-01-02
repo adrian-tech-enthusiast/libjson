@@ -30,7 +30,7 @@
  * other characters stay as they are.
  *
  * @param struct str_buffer *buffer
- *   The buffer. It remembers when the memory is missing.
+ *   The buffer. It remembers when there is not enough memory.
  * @param const char *text
  *   The characters of the string.
  */

@@ -62,7 +62,7 @@ size_t check_refused_documents(const char *subject, const char *const *documents
  *
  * @return char*
  *   The text, such as "1,[2]" or "a:1,b:2", which the caller frees with allocator_free(). NULL
- *   when a child has no text, or the memory is missing.
+ *   when a child has no text, or there is not enough memory.
  */
 static char* write_children(const struct json *container) {
   struct str_buffer *buffer = str_buffer_create(0);

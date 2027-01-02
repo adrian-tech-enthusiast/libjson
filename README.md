@@ -33,6 +33,8 @@ nodes, builds and searches that tree, and writes it back as text.
   path such as `/dev/zero` can't take all the memory.
 - **No surprises for your program:** the library prints nothing, and its memory comes from
   liballocator, so your program decides about both.
+- **Several threads** can use it at the same time, each with a tree of its own: the library keeps
+  nothing between two calls.
 
 ## Standards and papers
 

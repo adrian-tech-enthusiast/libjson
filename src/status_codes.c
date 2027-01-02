@@ -36,9 +36,9 @@ const char* json_status_text(enum json_status status) {
     case JSON_WRONG_FORM:
       return "The text isn't JSON.";
     case JSON_READ_FAILED:
-      return "The system could not read the file.";
+      return "The system couldn't read the file.";
     case JSON_WRITE_FAILED:
-      return "The system could not write the file.";
+      return "The system couldn't write the file.";
     case JSON_WRONG_TYPE:
       return "The value has another type.";
     case JSON_NOT_WHOLE:

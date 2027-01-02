@@ -123,7 +123,7 @@ void json_internal_remember_refusal(struct json *object, enum json_status refusa
  *   The characters, one block of liballocator. NULL when they couldn't be made.
  *
  * @return struct json*
- *   The node, which owns the characters. NULL when the memory is missing, and they are freed
+ *   The node, which owns the characters. NULL when there is not enough memory, and they are freed
  *   then.
  */
 struct json* json_internal_create_string(char *text);

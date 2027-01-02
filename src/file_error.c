@@ -25,7 +25,7 @@
 /** {@inheritdoc} */
 void json_internal_set_file_error(struct json_error *error, enum file_status file_status, enum json_status file_refusal, int system_error) {
   if (file_status == FILE_NO_MEMORY) {
-    json_refuse(error, JSON_NO_MEMORY, "the memory is missing");
+    json_refuse(error, JSON_NO_MEMORY, "there is not enough memory");
     return;
   }
 
