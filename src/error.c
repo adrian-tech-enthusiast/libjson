@@ -18,8 +18,8 @@
  * @brief Write down why a text, a tree or a file was refused, and make a message of it.
  */
 
-#include <stdio.h>
 #include <str_copy.h>
+#include <str_rule_exceptions.h>
 #include <utf8.h>
 #include "error.h"
 
@@ -60,7 +60,7 @@ void json_error_text(const struct json_error *error, char text_out[static JSON_E
   }
 
   // The room is enough for the reason with two numbers of 64 bits in front.
-  (void)snprintf(text_out, JSON_ERROR_TEXT_SIZE, "line %zu, column %zu: %s", error->line, error->column, error->reason);
+  str_format_text(text_out, JSON_ERROR_TEXT_SIZE, "line %zu, column %zu: %s", error->line, error->column, error->reason);
 }
 
 /** {@inheritdoc} */

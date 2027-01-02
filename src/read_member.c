@@ -23,8 +23,8 @@
 #include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
-#include <stdio.h>
 #include <string.h>
+#include <str_rule_exceptions.h>
 #include "../include/json_members.h"
 #include "member_call.h"
 #include "node.h"
@@ -128,7 +128,7 @@ static enum json_status refuse_length(const struct member_call *call, enum json_
 
   char what_is_wrong[LIMIT_REASON_SIZE];
   const char *order = (status == JSON_TOO_SMALL) ? "shorter" : "longer";
-  (void)snprintf(what_is_wrong, sizeof(what_is_wrong), "is %s than %zu %s", order, limit, (limit == 1) ? "byte" : "bytes"); // It fits.
+  str_format_text(what_is_wrong, sizeof(what_is_wrong), "is %s than %zu %s", order, limit, (limit == 1) ? "byte" : "bytes");
   return json_internal_refuse_member(call, status, what_is_wrong);
 }
 
