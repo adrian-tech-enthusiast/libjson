@@ -83,12 +83,12 @@ Only the tests need [libtest](https://github.com/adrian-tech-enthusiast/libtest)
 
 The newest version is on the
 [releases page](https://github.com/adrian-tech-enthusiast/libjson/releases). These commands install
-version 6.4.1:
+version 6.5.0:
 
 1. Download the library and its headers:
 
    ```bash
-   VERSION=v6.4.1
+   VERSION=v6.5.0
    sudo curl -fL https://github.com/adrian-tech-enthusiast/libjson/releases/download/$VERSION/libjson.so.6 -o /usr/local/lib/libjson.so.6
    sudo ln -sf libjson.so.6 /usr/local/lib/libjson.so
    for header in json json_file json_find json_members json_status_codes json_text json_tree; do
