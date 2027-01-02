@@ -58,7 +58,7 @@ static void set_read_error(struct json_error *error, enum file_status status, in
 /** {@inheritdoc} */
 struct json* json_open(const char *path, size_t max_length, struct json_error *error) {
   if (path == NULL || max_length == 0) {
-    json_refuse(error, JSON_BAD_ARGUMENT, (path == NULL) ? "there is no path" : "a limit of 0 bytes takes no file");
+    json_refuse(error, JSON_BAD_ARGUMENT, (path == NULL) ? "the path is NULL" : "a limit of 0 bytes takes no file");
     return NULL;
   }
 

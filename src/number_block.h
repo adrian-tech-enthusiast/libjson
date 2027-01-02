@@ -61,7 +61,7 @@ struct number_block {
  *   How many numbers it has. With 0, there is no room, and .numbers is NULL.
  *
  * @return struct number_block*
- *   The node, which json_destroy() frees. NULL when the memory is missing.
+ *   The node, which json_destroy() frees. NULL when there is not enough memory.
  */
 struct number_block* json_internal_create_block(size_t count);
 

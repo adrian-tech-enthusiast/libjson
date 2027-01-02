@@ -73,12 +73,12 @@ enum json_status {
   JSON_WRONG_FORM = 5,
 
   /**
-   * The system could not read the file. The error has the system's number.
+   * The system couldn't read the file. The error has the system's number.
    */
   JSON_READ_FAILED = 6,
 
   /**
-   * The system could not write the file, and an earlier one is as it was. The error has the
+   * The system couldn't write the file, and an earlier one is as it was. The error has the
    * system's number.
    */
   JSON_WRITE_FAILED = 7,
@@ -138,7 +138,7 @@ struct json_error {
 
   /**
    * The line of the text, from 1. 0 when the reason has no place: it is about a tree, a call or a
-   * member, the memory is missing, or the file can't be read.
+   * member, there is not enough memory, or the file can't be read.
    *
    * @var size_t line.
    */

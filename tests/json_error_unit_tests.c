@@ -328,7 +328,7 @@ static size_t check_missing_reasons(void) {
   tree = json_decode(NULL, &error);
   failure_count += check_refusal("json_decode() of NULL", tree, &error, JSON_BAD_ARGUMENT, "there is no text");
   tree = json_open(NULL, JSON_NO_LIMIT, &error);
-  failure_count += check_refusal("json_open() of NULL", tree, &error, JSON_BAD_ARGUMENT, "there is no path");
+  failure_count += check_refusal("json_open() of NULL", tree, &error, JSON_BAD_ARGUMENT, "the path is NULL");
   tree = json_decode("[1", NULL);
   failure_count += unit_test_report("json_decode()", "a wrong text is refused without a place for the reason", tree == NULL);
   json_destroy(&tree);

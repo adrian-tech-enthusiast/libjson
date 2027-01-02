@@ -31,7 +31,7 @@ enum json_status json_save(const struct json *node, const char *path, struct jso
   struct json_error own_error;
   struct json_error *result = (error != NULL) ? error : &own_error;
   if (path == NULL) {
-    json_refuse(result, JSON_BAD_ARGUMENT, "there is no path");
+    json_refuse(result, JSON_BAD_ARGUMENT, "the path is NULL");
     return result->status;
   }
 
