@@ -21,6 +21,7 @@
 #include <stdbool.h>
 #include <stddef.h>
 #include <string.h>
+#include <allocator_size.h>
 #include "../include/json_find.h"
 #include "../include/json_members.h"
 #include "error.h"
@@ -46,6 +47,9 @@ static const char* find_wrong_argument(const struct json *object, const char *co
   }
   if (names == NULL && name_count > 0) {
     return "there is no list of names";
+  }
+  if (!allocator_is_possible(name_count, sizeof(*names))) {
+    return "the number of names is above what a list can have";
   }
   for (size_t i = 0; i < name_count; i++) {
     if (names[i] == NULL) {

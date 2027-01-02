@@ -55,7 +55,7 @@ struct status_case {
  */
 static const struct status_case status_cases[] = {
   {"the sentence of JSON_OK", JSON_OK, "It worked."},
-  {"the sentence of JSON_BAD_ARGUMENT", JSON_BAD_ARGUMENT, "The call is wrong: something that it needs is NULL, or a limit makes no sense."},
+  {"the sentence of JSON_BAD_ARGUMENT", JSON_BAD_ARGUMENT, "The call is wrong: something that it needs is NULL, or a limit or a count makes no sense."},
   {"the sentence of JSON_NO_MEMORY", JSON_NO_MEMORY, "There is not enough memory."},
   {"the sentence of JSON_NOT_FINITE", JSON_NOT_FINITE, "A number is NaN or infinite, and JSON has neither."},
   {"the sentence of JSON_TOO_LARGE", JSON_TOO_LARGE, "Something is above a limit."},

@@ -26,7 +26,7 @@ const char* json_status_text(enum json_status status) {
     case JSON_OK:
       return "It worked.";
     case JSON_BAD_ARGUMENT:
-      return "The call is wrong: something that it needs is NULL, or a limit makes no sense.";
+      return "The call is wrong: something that it needs is NULL, or a limit or a count makes no sense.";
     case JSON_NO_MEMORY:
       return "There is not enough memory.";
     case JSON_NOT_FINITE:

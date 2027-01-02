@@ -77,8 +77,9 @@
  * @return enum json_status
  *   JSON_OK when each member has a name of the list, and no name stands twice.
  *   JSON_MEMBER_UNKNOWN for a member with another name, and JSON_MEMBER_TWICE for the second one
- *   with a name. JSON_WRONG_TYPE for a node that is no object, and JSON_BAD_ARGUMENT for an object,
- *   a list or a name in the list that is NULL.
+ *   with a name. JSON_WRONG_TYPE for a node that is no object. JSON_BAD_ARGUMENT for an object, a
+ *   list or a name in the list that is NULL, and for more names than a list can have, such as a
+ *   count that went below 0.
  */
 enum json_status json_check_members(const struct json *object, const char *const *names, const struct json **wrong_out, size_t name_count, struct json_error *error);
 
